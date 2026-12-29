@@ -11,7 +11,7 @@ keywords:
   - typescript
 metadata:
   library: "@stainless-code/vue-layers"
-  library_version: "0.2.5"
+  library_version: "0.2.6"
   framework: "vue"
 sources:
   - https://stainless-code.com/layers/adapters/vue

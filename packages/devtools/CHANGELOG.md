@@ -1,5 +1,15 @@
 # @stainless-code/layers-devtools
 
+## 0.2.6
+
+### Patch Changes
+
+- [#89](https://github.com/stainless-code/layers/pull/89) [`d2bc2c2`](https://github.com/stainless-code/layers/commit/d2bc2c2a732323d6059c1d3cc2a2f1b4f8a6a3fd) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - Installs `solid-js` 1.9.21, which comes with a `seroval` without the known security problems.
+
+- [#88](https://github.com/stainless-code/layers/pull/88) [`ea1d530`](https://github.com/stainless-code/layers/commit/ea1d53057e5ca7502b3f0cc4fa2a8c0195ad41f3) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - Layers that are leaving no longer get in the way: `open` goes behind the layers that already wait, a waiting layer mounts only when nothing is leaving any more, and `upsert` and a handle's `dismiss` and `update` skip a layer that was already answered. `upsert` of a waiting key updates that entry instead of adding a second one.
+- Updated dependencies [[`199e77a`](https://github.com/stainless-code/layers/commit/199e77add11c4f5e5c4bb0fe05ccfc06356dfa69), [`ea1d530`](https://github.com/stainless-code/layers/commit/ea1d53057e5ca7502b3f0cc4fa2a8c0195ad41f3)]:
+  - @stainless-code/layers@0.2.5
+
 ## 0.2.5
 
 ### Patch Changes

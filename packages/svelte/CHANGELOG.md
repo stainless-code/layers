@@ -1,5 +1,12 @@
 # @stainless-code/svelte-layers
 
+## 0.2.6
+
+### Patch Changes
+
+- Updated dependencies [[`199e77a`](https://github.com/stainless-code/layers/commit/199e77add11c4f5e5c4bb0fe05ccfc06356dfa69), [`ea1d530`](https://github.com/stainless-code/layers/commit/ea1d53057e5ca7502b3f0cc4fa2a8c0195ad41f3)]:
+  - @stainless-code/layers@0.2.5
+
 ## 0.2.5
 
 ### Patch Changes
