@@ -216,6 +216,24 @@ describe("createLayer — dismiss while waiting", () => {
     expect(await answer).toBe("y");
   });
 
+  it("an id that is undefined names no layer: dismiss and update do nothing", async () => {
+    const { handle, waiting } = setup();
+    void handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    expect(handle.current).toBeNull();
+    const id = handle.current?.id;
+    expect(await handle.dismiss("x", { id })).toBe(false);
+    expect(await handle.dismiss("x", { id, force: true })).toBe(false);
+    handle.update({ n: 9 }, { id });
+    expect(handle.stack.getSnapshot().map((l) => l.payload.n)).toEqual([1]);
+    expect(handle.stack.getSnapshot()[0]?.phase).toBe("active");
+    expect(waiting()).toEqual([2]);
+
+    handle.update({ n: 3 }, {});
+    expect(handle.stack.getSnapshot()[0]?.payload.n).toBe(3);
+    expect(await handle.dismiss("y", { force: true })).toBe(true);
+  });
+
   it("a double dismiss by key leaves the next layer with that key unanswered", async () => {
     for (const exitingDelay of [0, 50]) {
       const client = new LayerClient();

@@ -125,9 +125,12 @@ const confirm = layerOptions<ConfirmPayload, ConfirmResponse>({
 });
 
 const c = createLayer(confirm, client);
-const ok = await c.open({ title: "Remove?" });
-c.dismiss(false, { id: c.current?.id });
+const answer = c.open({ title: "Remove?" });
+c.dismiss(false, { id: c.current?.id }); // exactly the layer opened here, once it is mounted
+const ok = await answer;
 ```
+
+A key means what is on screen, and an id means exactly that layer. `c.dismiss(false)` takes the topmost mounted layer with the key. `c.current` is `null` while the layer waits in a serial queue, and `{ id: undefined }` dismisses nothing and returns `false`. For a waiting layer, take the id from `c.stack.getQueuedSnapshot()`.
 
 Stack-level ops via `c.stack.*`. `current` is live-checked. Validated I/O: [glossary](../../../../docs/glossary.md).
 

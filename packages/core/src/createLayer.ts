@@ -43,11 +43,16 @@ export interface LayerHandle<P, R, E, D, RP> {
   /**
    * Dismiss the topmost live layer with this key, or exactly the layer with `{ id }`.
    * A key means what is on screen, so only `{ id }` reaches a waiting layer.
+   * `{ id: undefined }` names no layer and dismisses nothing.
    * Resolves `false` when vetoed or when no such layer matches.
    * Response optional iff `undefined extends R` ({@link HandleDismissArgs} /
    * {@link EndArgs} gate).
    */
   dismiss: (...args: HandleDismissArgs<R>) => Promise<boolean>;
+  /**
+   * Patch the topmost live layer with this key, or exactly the mounted layer with `{ id }`.
+   * `{ id: undefined }` names no layer and updates nothing.
+   */
   update: (patch: Partial<P>, opts?: { id?: string }) => void;
   /**
    * Resolves and removes a serially queued layer without mounting (skips blockers).
@@ -146,8 +151,11 @@ export function createLayer<
     validate: opts.validate,
   });
 
-  const target = (id?: string): Layer<P, R, E, D> | undefined => {
-    const l = id ? stack.getLayer(id) : stack.find(opts.key);
+  // `{ id: undefined }` names a layer that is not there; only no `id` at all means the key.
+  const byKey = (o?: { id?: string }): boolean => !o || !("id" in o);
+
+  const target = (o?: { id?: string }): Layer<P, R, E, D> | undefined => {
+    const l = byKey(o) ? stack.find(opts.key) : stack.getLayer(o?.id ?? "");
     return l && keySignature(l.key) === sig && l.state.phase !== "dismissed"
       ? l
       : undefined;
@@ -164,13 +172,15 @@ export function createLayer<
     },
     dismiss: (...args) => {
       const [response, o] = args;
-      const l = o?.id ? stack.findUnanswered(opts.key, o.id) : target();
+      const l = byKey(o)
+        ? target()
+        : stack.findUnanswered(opts.key, o?.id ?? "");
       return l
         ? stack.dismiss(l, response as R, { force: o?.force })
         : Promise.resolve(false);
     },
     update: (patch, o) => {
-      const l = target(o?.id);
+      const l = target(o);
       if (l) stack.update(l, patch);
     },
     cancelQueued: (...args) => {
