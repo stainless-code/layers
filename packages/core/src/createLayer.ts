@@ -41,7 +41,8 @@ export interface LayerHandle<P, R, E, D, RP> {
   open: (payload: PayloadArg<P>["payload"]) => Promise<R>;
   upsert: (payload: PayloadArg<P>["payload"]) => Promise<R>;
   /**
-   * Dismiss the topmost live layer with this key, else the newest waiting one (or `{ id }`).
+   * Dismiss the topmost live layer with this key, or exactly the layer with `{ id }`.
+   * A key means what is on screen, so only `{ id }` reaches a waiting layer.
    * Resolves `false` when vetoed or when no such layer matches.
    * Response optional iff `undefined extends R` ({@link HandleDismissArgs} /
    * {@link EndArgs} gate).
@@ -163,7 +164,7 @@ export function createLayer<
     },
     dismiss: (...args) => {
       const [response, o] = args;
-      const l = stack.findUnanswered(opts.key, o?.id);
+      const l = o?.id ? stack.findUnanswered(opts.key, o.id) : target();
       return l
         ? stack.dismiss(l, response as R, { force: o?.force })
         : Promise.resolve(false);

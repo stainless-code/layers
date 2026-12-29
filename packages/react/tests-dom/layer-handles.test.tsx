@@ -8,6 +8,7 @@ import type {
   WiredValidatedLayerHandle,
 } from "@stainless-code/react-layers";
 import {
+  StackOutlet,
   StackProvider,
   useLayer,
   useLayerQueuedState,
@@ -15,7 +16,13 @@ import {
   useQueuedStack,
   useStack,
 } from "@stainless-code/react-layers";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 afterEach(() => {
@@ -73,6 +80,53 @@ const validatedOptions = {
 };
 
 describe("React adapter — layer handles", () => {
+  it("a double click on handle.dismiss(true) does not answer the next confirm", async () => {
+    for (const exitingDelay of [0, 50]) {
+      const client = new LayerClient();
+      const stack = client.ensureStack("confirm", {
+        scope: { strategy: "serial" },
+      });
+      const options = layerOptions<{ n: number }, boolean>({
+        stack: "confirm",
+        key: ["confirm"],
+        component: Confirm,
+        exitingDelay,
+      });
+      function Confirm({
+        payload,
+      }: LayerComponentProps<{ n: number }, boolean>) {
+        const confirm = useLayer(options);
+        return (
+          <button type="button" onClick={() => void confirm.dismiss(true)}>
+            Yes {payload.n}
+          </button>
+        );
+      }
+      const view = render(
+        <StackProvider client={client}>
+          <StackOutlet stack="confirm" />
+        </StackProvider>,
+      );
+      const first = client.open({ ...options, payload: { n: 1 } });
+      const answered: unknown[] = [];
+      void client
+        .open({ ...options, payload: { n: 2 } })
+        .then((answer) => answered.push(answer));
+
+      const yes = await screen.findByText("Yes 1");
+      fireEvent.click(yes);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(yes.isConnected).toBe(exitingDelay > 0);
+      expect(stack.getQueuedSnapshot()).toHaveLength(exitingDelay ? 1 : 0);
+      fireEvent.click(yes);
+      expect(await first).toBe(true);
+      expect(await screen.findByText("Yes 2")).toBeTruthy();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(answered).toEqual([]);
+      view.unmount();
+    }
+  });
+
   it("useLayer open/dismiss/update/state/queued/top/current", async () => {
     const client = new LayerClient();
     let handle!: WiredLayerHandle<{ msg: string }, void>;

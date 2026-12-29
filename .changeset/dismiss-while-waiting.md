@@ -7,4 +7,4 @@
 "@stainless-code/lit-layers": patch
 ---
 
-A layer that is dismissed while it waits in a serial queue leaves the queue and never mounts. This also holds for a handle's `dismiss` and for an `AppLayer` that is closed or unmounted while it waits.
+A layer that is dismissed while it waits in a serial queue leaves the queue and never mounts. This also holds for a handle's `dismiss` with `{ id }` and for an `AppLayer` that is closed or unmounted while it waits. A key means what is on screen, and an id means exactly that layer, so `dismiss` without `{ id }` never answers a waiting layer.

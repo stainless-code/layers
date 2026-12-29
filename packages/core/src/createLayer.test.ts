@@ -203,20 +203,46 @@ describe("createLayer — dismiss while waiting", () => {
     expect(waiting()).toEqual([2]);
   });
 
-  it("dismiss by key takes the mounted layer first, then the newest waiting one", async () => {
-    const { handle, waiting } = setup();
-    const answers = [1, 2, 3].map((n) => handle.open({ n }));
-    await handle.dismiss("mounted");
-    expect(await answers[0]).toBe("mounted");
-    expect(waiting()).toEqual([2, 3]);
+  it("dismiss by key never answers a waiting layer", async () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    const answer = handle.open({ n: 1 });
+    expect(await handle.dismiss("x")).toBe(false);
+    expect(await handle.dismiss("x", { force: true })).toBe(false);
+    expect(waiting()).toEqual([1]);
 
-    await handle.dismiss("newest");
-    expect(await answers[2]).toBe("newest");
-    expect(waiting()).toEqual([2]);
-    await handle.dismiss("last");
-    expect(await answers[1]).toBe("last");
-    expect(waiting()).toEqual([]);
-    expect(await handle.dismiss("nobody")).toBe(false);
+    await other.dismiss();
+    expect(await handle.dismiss("y")).toBe(true);
+    expect(await answer).toBe("y");
+  });
+
+  it("a double dismiss by key leaves the next layer with that key unanswered", async () => {
+    for (const exitingDelay of [0, 50]) {
+      const client = new LayerClient();
+      client.ensureStack("s", { scope: { strategy: "serial" } });
+      const confirm = createLayer(
+        layerOptions<{ n: number }, boolean>({
+          stack: "s",
+          key: ["confirm"],
+          exitingDelay,
+        }),
+        client,
+      );
+      const first = confirm.open({ n: 1 });
+      const second = confirm.stack.open({
+        key: ["confirm"],
+        payload: { n: 2 },
+      });
+      await Promise.all([confirm.dismiss(true), confirm.dismiss(true)]);
+      expect(await first).toBe(true);
+      if (exitingDelay) {
+        expect(await confirm.dismiss(true)).toBe(false);
+        expect(second.state.phase).toBe("queued");
+        confirm.stack.settle(confirm.stack.find(["confirm"])!);
+      }
+      expect(second.state.phase).toBe("active");
+      expect(second.promise.settled).toBe(false);
+    }
   });
 });
 
