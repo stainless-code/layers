@@ -527,30 +527,39 @@ describe("AppLayer — open() rejects", () => {
     }
   });
 
-  it("with upsert, reopening while the close is undecided gets its own layer", async () => {
-    const { client, stack, onResolved, setOpen } = setup(
-      { upsert: true },
-      { scope: { strategy: "serial" } },
-    );
-    void client.open({ stack: "modal", key: ["first"], payload: 0 });
-    let release!: () => void;
-    const gate = new Promise<boolean>((r) => {
-      release = () => r(true);
-    });
-    await setOpen(true);
-    const stop = stack.addBlocker(() => gate);
-    await setOpen(false);
-    await setOpen(true);
-    expect(stack.getQueuedSnapshot()).toHaveLength(2);
-    release();
-    stop();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(stack.getQueuedSnapshot()).toHaveLength(1);
-    expect(onResolved).not.toHaveBeenCalled();
-    await stack.dismiss(stack.find(["first"])!, undefined);
-    expect(stack.getSnapshot().map((l) => [l.key, l.phase])).toEqual([
-      [["modal", "rejects"], "active"],
-    ]);
+  it("with upsert, reopening while the close is undecided keeps one layer", async () => {
+    for (const allow of [false, true]) {
+      const { client, stack, onResolved, setOpen } = setup(
+        { upsert: true },
+        { scope: { strategy: "serial" } },
+      );
+      void client.open({ stack: "modal", key: ["first"], payload: 0 });
+      let decide!: (allow: boolean) => void;
+      const gate = new Promise<boolean>((r) => {
+        decide = r;
+      });
+      await setOpen(true);
+      const stop = stack.addBlocker(() => gate);
+      await setOpen(false);
+      await setOpen(true);
+      stop();
+      expect(stack.getQueuedSnapshot()).toHaveLength(1);
+      decide(allow);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(stack.getQueuedSnapshot()).toHaveLength(allow ? 0 : 1);
+      expect(onResolved.mock.calls).toEqual(allow ? [[undefined]] : []);
+
+      await stack.dismiss(stack.find(["first"])!, undefined);
+      if (allow) {
+        await setOpen(false);
+        await setOpen(true);
+      }
+      expect(stack.getSnapshot().map((l) => [l.key, l.phase])).toEqual([
+        [["modal", "rejects"], "active"],
+      ]);
+      await setOpen(false);
+      expect(stack.getSnapshot()).toHaveLength(0);
+    }
   });
 
   it("after a failed validation, closing asks no blocker", async () => {

@@ -966,6 +966,28 @@ describe("LayerStack — dismiss while waiting", () => {
     }
   });
 
+  it("dismissAll and cancelAll end it too, and the stack opens again", async () => {
+    for (const end of ["dismissAll", "cancelAll"]) {
+      const { stack, open, waiting, mounted } = serial();
+      const a = open("a");
+      const b = open("b");
+      const c = open("c");
+      b.addBlocker(() => new Promise<boolean>(() => {}));
+      void stack.dismiss(b, 1);
+      await stack.dismiss(a, 1);
+      if (end === "dismissAll") await stack.dismissAll(2);
+      else await stack.cancelAll();
+      expect(waiting()).toEqual([]);
+      for (const layer of [b, c]) {
+        const answer = await layer.promise.promise.catch((e: unknown) => e);
+        if (end === "dismissAll") expect(answer).toBe(2);
+        else expect(isLayerCancelledError(answer)).toBe(true);
+      }
+      const d = open("d");
+      expect(mounted()).toEqual([d.id]);
+    }
+  });
+
   it("the first answer wins when the queue is cleared while a blocker thinks", async () => {
     const { stack, open } = serial();
     open("a");
@@ -984,25 +1006,22 @@ describe("LayerStack — dismiss while waiting", () => {
     await expect(c.promise.promise).rejects.toBeInstanceOf(LayerCancelledError);
   });
 
-  it("upsert does not reuse a layer whose dismissal is under way", async () => {
+  it("upsert skips a layer that nothing can keep any more", async () => {
     const { stack, open } = serial();
-    const upsert = (key: string) =>
-      stack.open({ key: [key], payload: { n: 2 }, upsert: true });
     const a = open("a");
     const b = open("b");
-    const gate = deferred<boolean>();
-    stack.addBlocker(() => gate.promise);
     const dismissed = [stack.dismiss(a, 1), stack.dismiss(b, 1)];
-    const nextA = upsert("a");
-    const nextB = upsert("b");
-    expect(nextA).not.toBe(a);
-    expect(nextB).not.toBe(b);
-    expect(upsert("b")).toBe(nextB);
-    gate.resolve(true);
+    for (const old of [a, b]) {
+      const next = stack.open({
+        key: old.key,
+        payload: { n: 2 },
+        upsert: true,
+      });
+      expect(next).not.toBe(old);
+      expect(old.state.payload.n).toBe(0);
+      expect(next.promise.settled).toBe(false);
+    }
     await Promise.all(dismissed);
-    expect(a.state.payload.n).toBe(0);
-    expect(nextA.state.phase).toBe("active");
-    expect(nextB.state.phase).toBe("queued");
   });
 
   it("cancelQueued with an id that is undefined names nobody", () => {
@@ -1023,6 +1042,69 @@ describe("LayerStack — dismiss while waiting", () => {
     expect(next).not.toBe(b);
     expect(waiting()).toEqual([next.id]);
     expect(next.promise.settled).toBe(false);
+  });
+});
+
+describe("LayerStack — upsert while blockers decide", () => {
+  function setup(where: "serial" | "parallel" | "waiting") {
+    const stack = new LayerStack<{ pct: number }, string>("s", {
+      scope: { strategy: where === "parallel" ? "parallel" : "serial" },
+    });
+    if (where === "waiting") stack.open({ key: ["a"], payload: { pct: 0 } });
+    const progress = (pct: number) =>
+      stack.open({ key: ["upload"], payload: { pct }, upsert: true });
+    const shown = () =>
+      [...stack.getSnapshot(), ...stack.getQueuedSnapshot()]
+        .filter((l) => l.key[0] === "upload")
+        .map((l) => l.payload.pct);
+    return { stack, progress, shown };
+  }
+
+  it("a veto leaves one layer with the newest payload", async () => {
+    for (const where of ["serial", "parallel", "waiting"] as const) {
+      const { stack, progress, shown } = setup(where);
+      const first = progress(10);
+      const gate = deferred<boolean>();
+      const stop = stack.addBlocker(() => gate.promise);
+      const cancelled = stack.dismiss(first, "cancel");
+      stop();
+      expect(progress(50)).toBe(first);
+      expect(shown()).toEqual([50]);
+      gate.resolve(false);
+      expect(await cancelled).toBe(false);
+      expect(progress(90)).toBe(first);
+      expect(shown()).toEqual([90]);
+    }
+  });
+
+  it("a blocker added while the dismissal starts can still keep the layer for upsert", async () => {
+    const { stack, progress, shown } = setup("parallel");
+    const first = progress(10);
+    const stop = stack.subscribe(() => {
+      stop();
+      first.addBlocker(() => false);
+    });
+    expect(await stack.dismiss(first, "cancel")).toBe(false);
+    expect(progress(90)).toBe(first);
+    expect(shown()).toEqual([90]);
+  });
+
+  it("if they allow it, both callers get the same answer; the next upsert opens anew", async () => {
+    for (const where of ["serial", "parallel", "waiting"] as const) {
+      const { stack, progress, shown } = setup(where);
+      const first = progress(10);
+      const gate = deferred<boolean>();
+      first.addBlocker(() => gate.promise);
+      const cancelled = stack.dismiss(first, "cancel");
+      const second = progress(50);
+      gate.resolve(true);
+      expect(await cancelled).toBe(true);
+      expect(await first.promise.promise).toBe("cancel");
+      expect(await second.promise.promise).toBe("cancel");
+      expect(shown()).toEqual([]);
+      expect(progress(90)).not.toBe(first);
+      expect(shown()).toEqual([90]);
+    }
   });
 });
 

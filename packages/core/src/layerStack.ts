@@ -68,6 +68,8 @@ export class LayerStack<
       layer.setPartial({ phase: "dismissed", transition: "settled" }),
   });
   #blockers = new Set<StackBlockerFn>();
+  /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
+  #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
   constructor(id: string, options: StackOptions = {}) {
     super();
@@ -101,15 +103,15 @@ export class LayerStack<
 
   /**
    * @internal The layer `id` names, mounted or waiting. Without `id`, the one
-   * `upsert` reuses: the topmost mounted, else the newest waiting, and never one
-   * whose dismissal is under way.
+   * `upsert` reuses: the topmost mounted, else the newest waiting. A layer that
+   * blockers still decide about counts, because a veto keeps it.
    */
   findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
     const matches = (l: Layer<P, R, E, D>) =>
       l.state.phase !== "dismissed" &&
       keySignature(l.key) === sig &&
-      (id === undefined ? !l.state.dismissing : l.id === id);
+      (id === undefined ? !this.#certainToLeave.has(l) : l.id === id);
     return (
       this.#layers.findLast(matches) ??
       this.#scopeQueue.findLast((entry) => matches(entry.layer))?.layer
@@ -279,7 +281,7 @@ export class LayerStack<
   /**
    * Resolves the caller and aborts in-flight loading.
    * Exiting layers remain mounted until their transition settles.
-   * A waiting layer follows the same rule, but leaves the queue at once and never mounts.
+   * A waiting layer follows the same rule, but leaves the queue without mounting.
    * While its blockers decide it keeps its place, and the queue waits for the decision
    * when its turn comes.
    * Response may be omitted when `undefined extends R` ({@link EndArgs}).
@@ -294,13 +296,13 @@ export class LayerStack<
     if (layer.dismissPending) {
       return layer.dismissPending;
     }
-    if (
-      layer.state.phase === "queued" &&
-      layer.blockers.size + this.#blockers.size === 0
-    ) {
-      // Nobody to ask: leave now, before the occupant can make room for it.
-      this.#commitDismiss(layer, r);
-      return Promise.resolve(true);
+    if (layer.blockers.size + this.#blockers.size === 0) {
+      this.#certainToLeave.add(layer);
+      if (layer.state.phase === "queued") {
+        // Leave now, before the occupant can make room for it.
+        this.#commitDismiss(layer, r);
+        return Promise.resolve(true);
+      }
     }
     layer.dismissPending = this.#guardedDismiss(layer, r).finally(() => {
       layer.dismissPending = undefined;
@@ -331,6 +333,7 @@ export class LayerStack<
     if (vetoed) {
       notifyManager.batch(() => {
         this.#dispatch("dismissVetoed", () => {
+          this.#certainToLeave.delete(layer);
           layer.setPartial({ dismissing: false });
           this.#flush();
         });
