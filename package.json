@@ -18,6 +18,7 @@
   ],
   "type": "module",
   "scripts": {
+    "audit:check": "bun scripts/check-audit/index.ts",
     "build": "bun run build:core && bun run --filter '@stainless-code/*-layers' build && bun run --filter '@stainless-code/*-devtools' build",
     "build:core": "bun run --filter '@stainless-code/layers' build",
     "changeset": "changeset",
@@ -53,7 +54,7 @@
     "prepare": "husky || true",
     "release": "bun scripts/release.ts",
     "size": "size-limit",
-    "test": "bun run --filter '*' test && bun test --isolate scripts/upgrade-packages",
+    "test": "bun run --filter '*' test && bun test --isolate scripts/upgrade-packages scripts/check-audit",
     "test:coverage": "bun run --filter '*' test:coverage",
     "test:dom": "bun run --filter '*' test:dom",
     "test:types": "bun run --filter '*' typecheck",
@@ -66,7 +67,7 @@
     "@changesets/changelog-github": "1.0.0",
     "@changesets/cli": "3.0.1",
     "@size-limit/preset-small-lib": "13.0.3",
-    "@stainless-code/codemap": "0.11.4",
+    "@stainless-code/codemap": "0.17.0",
     "@tanstack/intent": "0.3.6",
     "@types/bun": "1.4.0",
     "@types/node": "26.1.2",
@@ -88,7 +89,11 @@
     "devalue": ">=5.9.4",
     "nanoid": "3.3.18",
     "path-to-regexp": "6.3.0",
-    "yuku-parser": "0.6.5"
+    "takumi-js": "2.13.7",
+    "tar": "8.0.5",
+    "tinypool": "2.1.2",
+    "yuku-parser": "0.6.5",
+    "zod": "4.6.7"
   },
   "engines": {
     "bun": ">=1.4.0",
