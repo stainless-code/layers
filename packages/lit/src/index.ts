@@ -1537,9 +1537,14 @@ export class AppLayerController<
         { ...this.options, stack: this.#stackId },
         this.#client,
       );
-      const pending = mine.open(this.payload);
       this.#mine = mine;
-      this.#pendingOpen = pending;
+      const pending = mine.open(this.payload);
+      if (this.#opened && this.#mine === mine) {
+        this.#pendingOpen = pending;
+      } else if (mine.current) {
+        // Closed while it opened, before `mine.current` was set.
+        mine.stack.dismiss(mine.current, undefined as R);
+      }
       void pending.then(
         (response) => {
           if (this.#pendingOpen !== pending) return;

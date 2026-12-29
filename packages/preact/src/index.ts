@@ -652,7 +652,12 @@ export function createStackHook<HostProps extends object = object>(
           c,
         );
         openedRef.current = mine;
-        void mine.open(payloadRef.current).then(
+        const answer = mine.open(payloadRef.current);
+        // Unmounted while it opened, before `mine.current` was set.
+        if (openedRef.current !== mine && mine.current) {
+          mine.stack.dismiss(mine.current, undefined as R);
+        }
+        void answer.then(
           (response) => {
             // A newer open has taken over.
             if (openedRef.current && openedRef.current !== mine) return;

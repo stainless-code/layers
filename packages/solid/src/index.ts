@@ -666,7 +666,12 @@ export function createStackHook<HostProps extends object = object>(
           client,
         );
         opened = mine;
-        void mine.open(untrack(() => props.payload)).then(
+        const answer = mine.open(untrack(() => props.payload));
+        // Unmounted while it opened, before `mine.current` was set.
+        if (opened !== mine && mine.current) {
+          mine.stack.dismiss(mine.current, undefined as R);
+        }
+        void answer.then(
           (response) => {
             // A newer open has taken over.
             if (opened && opened !== mine) return;

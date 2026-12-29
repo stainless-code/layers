@@ -507,6 +507,16 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(1);
   });
 
+  it("unmounting while it opens leaves no layer behind", async () => {
+    const { stack, click } = setup({});
+    const stop = stack.subscribe(() => {
+      stop();
+      cleanup();
+    });
+    await click("Show");
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, click } = setup({});
     const unhandled = await collectUnhandled(async () => {

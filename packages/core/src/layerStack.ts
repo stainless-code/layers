@@ -107,7 +107,8 @@ export class LayerStack<
     }
     const sig = keySignature(key);
     return this.#scopeQueue.findLast(
-      (entry) => keySignature(entry.layer.key) === sig,
+      ({ layer }) =>
+        layer.state.phase === "queued" && keySignature(layer.key) === sig,
     )?.layer;
   }
 

@@ -420,6 +420,21 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(1);
   });
 
+  it("closing or disconnecting while it opens leaves no layer behind", async () => {
+    for (const leave of ["close", "disconnect"]) {
+      const { host, stack, setOpen } = setup({});
+      const stop = stack.subscribe(() => {
+        stop();
+        if (leave === "close") host.layer.open = false;
+        else host.remove();
+      });
+      host.layer.open = true;
+      await new Promise((r) => setTimeout(r, 0));
+      expect(stack.getSnapshot()).toHaveLength(0);
+      if (leave === "close") await setOpen(false);
+    }
+  });
+
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, setOpen } = setup({});
     const unhandled = await collectUnhandled(async () => {

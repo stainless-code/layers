@@ -424,6 +424,18 @@ describe("LayerStack — scope serial", () => {
     expect(await second.promise.promise).toBe(false);
   });
 
+  it("upsert does not reuse a waiting entry that was already answered", async () => {
+    const stack = new LayerStack<{ n: number }, number>("s", {
+      scope: { strategy: "serial" },
+    });
+    stack.open({ key: ["a"], payload: { n: 0 } });
+    const answered = stack.open({ key: ["t"], payload: { n: 1 } });
+    await stack.dismiss(answered, 7);
+    const next = stack.open({ key: ["t"], payload: { n: 2 }, upsert: true });
+    expect(next).not.toBe(answered);
+    expect(next.promise.settled).toBe(false);
+  });
+
   it("upsert of a waiting key loads with the newest payload", async () => {
     const loaded: number[] = [];
     const stack = new LayerStack<{ n: number }, boolean>("s", {

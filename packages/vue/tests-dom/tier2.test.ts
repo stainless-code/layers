@@ -537,7 +537,7 @@ describe("AppLayer — open() rejects", () => {
       ...options,
     };
     const open = ref(false);
-    mount(
+    const wrapper = mount(
       defineComponent({
         setup: () => () =>
           h(StackProvider, { client }, () => [
@@ -557,7 +557,7 @@ describe("AppLayer — open() rejects", () => {
       await nextTick();
       await flushPromises();
     };
-    return { client, stack, onResolved, setOpen };
+    return { client, stack, wrapper, onResolved, setOpen };
   }
 
   it("a quick close and reopen keeps control of the new layer", async () => {
@@ -614,6 +614,16 @@ describe("AppLayer — open() rejects", () => {
     });
     await setOpen(false);
     expect(stack.getSnapshot()).toHaveLength(1);
+  });
+
+  it("unmounting while it opens leaves no layer behind", async () => {
+    const { stack, wrapper, setOpen } = setup({});
+    const stop = stack.subscribe(() => {
+      stop();
+      wrapper.unmount();
+    });
+    await setOpen(true);
+    expect(stack.getSnapshot()).toHaveLength(0);
   });
 
   it("cancelAll is quiet, and the layer opens again", async () => {
