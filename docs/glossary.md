@@ -28,7 +28,7 @@ Ubiquitous language for the `@stainless-code/layers` domain. Keep terms stable a
 - **addBlocker** — register a blocker; returns a disposer. `call.addBlocker(fn)` — instance scope (`() => boolean | Promise<boolean>`). `stack.addBlocker(fn)` — stack policy (`(layer) => boolean | Promise<boolean>`).
 - **dismissing** — `LayerState.dismissing`: `true` while a user-intent dismiss is consulting blockers; `false` on veto or removal. Use to disable close UI during async confirm.
 - **dismiss mode** — `DismissAllMode` for `stack.dismissAll`: `"skipBlocked"` (default — close permitted, leave blocked open), `"stopAtBlocked"` (halt at first blocked), `"force"` (bypass blockers). Default per stack via `StackOptions.dismissAllMode`.
-- **upsert** — reusing an active key updates its payload instead of stacking (singleton toasts/progress).
+- **upsert** — reusing the key of a mounted or waiting layer replaces its payload instead of stacking; a layer that is already leaving is not reused (singleton toasts/progress).
 - **scope** — per-stack queueing on `StackOptions`: `scope: { strategy: "serial" | "parallel", onLoadError?: "block" | "advance" }` (`parallel` / `block` when omitted); `serial` = one occupying layer at a time, `parallel` = stack freely. Serial `onLoadError`: `block` keeps a failed `loadFn` as `phase: "error"` until dismiss; `advance` removes it and drains the queue.
 - **gcTime** — keep dismissed layers in a cache so re-opening the same key restores `data` without re-running `loadFn`. One slot per key (last-dismissed-wins); evicted after `gcTime` with explicit teardown.
 - **loadFn** — optional async load run on `open`; cancelable via `AbortController`; `pending` → `active` with `data` on success, `error` on throw.

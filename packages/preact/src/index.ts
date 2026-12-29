@@ -22,6 +22,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -627,7 +628,13 @@ export function createStackHook<HostProps extends object = object>(
 
   function AppLayer<P, R = void>(props: AppLayerProps<P, R>): null {
     const client = useLayerClient();
-    const openedRef = useRef(false);
+    const openedRef = useRef<LayerHandle<
+      P,
+      R,
+      DefaultLayerError,
+      unknown,
+      unknown
+    > | null>(null);
     const clientRef = useRef(client);
     clientRef.current = client;
     const optionsRef = useRef(props.options);
@@ -640,36 +647,48 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(() => {
       const c = clientRef.current;
       if (props.open && !openedRef.current) {
-        openedRef.current = true;
-        void c
-          .open<P, R>({
-            ...optionsRef.current,
-            stack: stackId,
-            payload: payloadRef.current,
-          } as OpenLayerOptions<P, R>)
-          .then((response) => {
-            openedRef.current = false;
-            onResolvedRef.current?.(response);
-          });
-      } else if (!props.open && openedRef.current) {
-        const stack = c.getStack(stackId);
-        const layer = stack.find(optionsRef.current.key);
-        if (layer) {
-          stack.dismiss(layer, undefined);
+        const mine = createLayer<P, R>(
+          { ...optionsRef.current, stack: stackId },
+          c,
+        );
+        openedRef.current = mine;
+        const answer = mine.open(payloadRef.current);
+        // Unmounted while it opened, before `mine.current` was set.
+        if (openedRef.current !== mine && mine.current) {
+          mine.stack.dismiss(mine.current, undefined as R);
         }
-        openedRef.current = false;
+        void answer.then(
+          (response) => {
+            // A newer open has taken over.
+            if (openedRef.current && openedRef.current !== mine) return;
+            openedRef.current = null;
+            onResolvedRef.current?.(response);
+          },
+          (error: unknown) => {
+            // A failed load stays mounted, and closing must still dismiss it.
+            if (openedRef.current === mine && !mine.current)
+              openedRef.current = null;
+            // Real errors stay unhandled rejections, as with `void open()`.
+            if (!isLayerCancelledError(error)) throw error;
+          },
+        );
+      } else if (!props.open && openedRef.current) {
+        const { stack, current } = openedRef.current;
+        if (current) {
+          stack.dismiss(current, undefined as R);
+        }
+        openedRef.current = null;
       }
     }, [props.open]);
 
     useEffect(
       () => () => {
         if (openedRef.current) {
-          const stack = clientRef.current.getStack(stackId);
-          const layer = stack.find(optionsRef.current.key);
-          if (layer) {
-            stack.dismiss(layer, undefined);
+          const { stack, current } = openedRef.current;
+          if (current) {
+            stack.dismiss(current, undefined as R);
           }
-          openedRef.current = false;
+          openedRef.current = null;
         }
       },
       [],

@@ -20,6 +20,7 @@ const DISMISS_ALL_MODES: DismissAllMode[] = [
 export function StackActions(props: {
   stackId: string;
   hasActive: boolean;
+  hasLive: boolean;
   hasQueued: boolean;
 }) {
   const [dismissAllMode, setDismissAllMode] =
@@ -46,7 +47,7 @@ export function StackActions(props: {
     >
       <Button
         variant="secondary"
-        disabled={!props.hasActive}
+        disabled={!props.hasLive}
         onClick={() =>
           withClient((client) => {
             void softDismissTop(client, props.stackId);
@@ -68,7 +69,7 @@ export function StackActions(props: {
       </Button>
       <Button
         variant="danger"
-        disabled={!props.hasActive}
+        disabled={!props.hasLive}
         onClick={() =>
           withClient((client) => {
             if (

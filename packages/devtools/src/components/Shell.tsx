@@ -206,6 +206,9 @@ export function Shell(props: ShellProps) {
                       <StackActions
                         stackId={stackId()}
                         hasActive={snapshot.active.length > 0}
+                        hasLive={snapshot.active.some(
+                          (l) => l.phase !== "dismissed",
+                        )}
                         hasQueued={snapshot.queued.length > 0}
                       />
                     )}

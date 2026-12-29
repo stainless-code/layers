@@ -71,7 +71,7 @@ class LayerStack {
   getQueuedSnapshot(): LayerState[];
   subscribe(listener: () => void): () => void;
 
-  find(key: LayerKey): Layer | undefined; // topmost same-key (findLast)
+  find(key: LayerKey): Layer | undefined; // topmost same-key, live before leaving
   getLayer(id: string): Layer | undefined;
   dismiss(layer, ...args: EndArgs<R>): Promise<boolean>;
   dismissAll(...args: DismissAllArgs<R>): Promise<void>;
@@ -89,7 +89,7 @@ class LayerStack {
 | `getSnapshot`       | Stable-ref snapshot of mounted layers (`pending`/`active`/`dismissed`/`error`)                                            |
 | `getQueuedSnapshot` | Serial-scope queue — layers waiting behind the occupying layer                                                            |
 | `subscribe`         | Register for snapshot changes (batched via `notifyManager`)                                                               |
-| `find`              | Topmost mounted layer for a logical key (key signature; `findLast`)                                                       |
+| `find`              | Topmost live layer for a logical key (key signature); a leaving layer only when no live one has the key                   |
 | `dismiss`           | Resolve one layer; response optional when `undefined extends R` (`EndArgs`); blockers may veto                            |
 | `cancelQueued`      | Resolve a serial `queued` layer without mounting; same response gate; omit `{ id }` → FIFO, `{ id }` → exact match      |
 | `addBlocker`        | Stack-scoped dismiss gate; returns a disposer                                                                             |

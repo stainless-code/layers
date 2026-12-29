@@ -24,6 +24,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -1467,6 +1468,7 @@ export class AppLayerController<
   #opened = false;
   #connected = false;
   #pendingOpen: Promise<R> | null = null;
+  #mine: LayerHandle<P, R, DefaultLayerError, unknown, unknown> | null = null;
 
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
@@ -1511,46 +1513,56 @@ export class AppLayerController<
   hostDisconnected(): void {
     this.#connected = false;
     if (!this.#opened || !this.#client) return;
-    const client = this.#client;
-    const stackId = this.#stackId;
-    const key = this.options.key;
+    const mine = this.#mine;
     const pending = this.#pendingOpen;
     this.#opened = false;
     this.#pendingOpen = null;
+    if (!pending || !mine) return;
 
     const dismissIfMounted = (): void => {
-      const stack = client.getStack(stackId);
-      const layer = stack.find(key);
-      if (layer) stack.dismiss(layer, undefined as never);
+      const layer = mine.current;
+      if (layer) mine.stack.dismiss(layer, undefined as R);
     };
 
     dismissIfMounted();
     // Open may still be mounting — dismiss once it lands so the layer cannot leak.
-    if (pending) {
-      void pending.then(dismissIfMounted, dismissIfMounted);
-    }
+    void pending.then(dismissIfMounted, dismissIfMounted);
   }
 
   #sync(): void {
     if (!this.#client) return;
     if (this.#open && !this.#opened) {
       this.#opened = true;
-      const pending = this.#client.open({
-        ...this.options,
-        stack: this.#stackId,
-        payload: this.payload,
-      } as OpenLayerOptions<P, R>) as Promise<R>;
-      this.#pendingOpen = pending;
-      void pending.then((response) => {
-        if (this.#pendingOpen !== pending) return;
-        this.#opened = false;
-        this.#pendingOpen = null;
-        this.onResolved?.(response);
-      });
+      const mine = createLayer<P, R>(
+        { ...this.options, stack: this.#stackId },
+        this.#client,
+      );
+      this.#mine = mine;
+      const pending = mine.open(this.payload);
+      if (this.#opened && this.#mine === mine) {
+        this.#pendingOpen = pending;
+      } else if (mine.current) {
+        // Closed while it opened, before `mine.current` was set.
+        mine.stack.dismiss(mine.current, undefined as R);
+      }
+      void pending.then(
+        (response) => {
+          if (this.#pendingOpen !== pending) return;
+          this.#opened = false;
+          this.#pendingOpen = null;
+          this.onResolved?.(response);
+        },
+        (error: unknown) => {
+          // Real errors stay unhandled rejections, as with `void open()`.
+          if (!isLayerCancelledError(error)) throw error;
+          // `#opened` stays set: hosts assign `.open` on every render, and a
+          // cancelled layer must not come back until `.open` was `false`.
+          if (this.#pendingOpen === pending) this.#pendingOpen = null;
+        },
+      );
     } else if (!this.#open && this.#opened) {
-      const stack = this.#client.getStack(this.#stackId);
-      const layer = stack.find(this.options.key);
-      if (layer) stack.dismiss(layer, undefined as never);
+      const layer = this.#mine?.current;
+      if (layer) this.#mine?.stack.dismiss(layer, undefined as R);
       this.#opened = false;
       this.#pendingOpen = null;
     }

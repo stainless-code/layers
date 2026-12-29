@@ -22,6 +22,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -674,30 +675,48 @@ export function createStackHook<HostProps extends object = object>(
     },
     setup(props) {
       const client = useLayerClient();
-      let opened = false;
+      let opened: LayerHandle<
+        unknown,
+        unknown,
+        DefaultLayerError,
+        unknown,
+        unknown
+      > | null = null;
 
       watch(
         () => props.open,
         (isOpen) => {
           if (isOpen && !opened) {
-            opened = true;
-            void client
-              .open({
-                ...props.options,
-                stack: stackId,
-                payload: props.payload,
-              } as OpenLayerOptions<unknown, unknown>)
-              .then((response) => {
-                opened = false;
-                props.onResolved?.(response);
-              });
-          } else if (!isOpen && opened) {
-            const stack = client.getStack(stackId);
-            const layer = stack.find(props.options.key);
-            if (layer) {
-              stack.dismiss(layer, undefined);
+            const mine = createLayer<unknown, unknown>(
+              { ...props.options, stack: stackId },
+              client,
+            );
+            opened = mine;
+            const answer = mine.open(props.payload);
+            // Unmounted while it opened, before `mine.current` was set.
+            if (opened !== mine && mine.current) {
+              mine.stack.dismiss(mine.current, undefined);
             }
-            opened = false;
+            void answer.then(
+              (response) => {
+                // A newer open has taken over.
+                if (opened && opened !== mine) return;
+                opened = null;
+                props.onResolved?.(response);
+              },
+              (error: unknown) => {
+                // A failed load stays mounted, and closing must still dismiss it.
+                if (opened === mine && !mine.current) opened = null;
+                // Real errors stay unhandled rejections, as with `void open()`.
+                if (!isLayerCancelledError(error)) throw error;
+              },
+            );
+          } else if (!isOpen && opened) {
+            const { stack, current } = opened;
+            if (current) {
+              stack.dismiss(current, undefined);
+            }
+            opened = null;
           }
         },
         { immediate: true },
@@ -705,12 +724,11 @@ export function createStackHook<HostProps extends object = object>(
 
       onScopeDispose(() => {
         if (opened) {
-          const stack = client.getStack(stackId);
-          const layer = stack.find(props.options.key);
-          if (layer) {
-            stack.dismiss(layer, undefined);
+          const { stack, current } = opened;
+          if (current) {
+            stack.dismiss(current, undefined);
           }
-          opened = false;
+          opened = null;
         }
       });
 
