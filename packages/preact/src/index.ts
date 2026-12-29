@@ -22,6 +22,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -627,7 +628,7 @@ export function createStackHook<HostProps extends object = object>(
 
   function AppLayer<P, R = void>(props: AppLayerProps<P, R>): null {
     const client = useLayerClient();
-    const openedRef = useRef(false);
+    const openedRef = useRef<Promise<R> | null>(null);
     const clientRef = useRef(client);
     clientRef.current = client;
     const optionsRef = useRef(props.options);
@@ -640,24 +641,30 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(() => {
       const c = clientRef.current;
       if (props.open && !openedRef.current) {
-        openedRef.current = true;
-        void c
-          .open<P, R>({
-            ...optionsRef.current,
-            stack: stackId,
-            payload: payloadRef.current,
-          } as OpenLayerOptions<P, R>)
-          .then((response) => {
-            openedRef.current = false;
+        const pending = c.open<P, R>({
+          ...optionsRef.current,
+          stack: stackId,
+          payload: payloadRef.current,
+        } as OpenLayerOptions<P, R>);
+        openedRef.current = pending;
+        void pending.then(
+          (response) => {
+            openedRef.current = null;
             onResolvedRef.current?.(response);
-          });
+          },
+          (error: unknown) => {
+            // Real errors stay unhandled rejections, as with `void open()`.
+            if (!isLayerCancelledError(error)) throw error;
+            if (openedRef.current === pending) openedRef.current = null;
+          },
+        );
       } else if (!props.open && openedRef.current) {
         const stack = c.getStack(stackId);
         const layer = stack.find(optionsRef.current.key);
         if (layer) {
           stack.dismiss(layer, undefined);
         }
-        openedRef.current = false;
+        openedRef.current = null;
       }
     }, [props.open]);
 
@@ -669,7 +676,7 @@ export function createStackHook<HostProps extends object = object>(
           if (layer) {
             stack.dismiss(layer, undefined);
           }
-          openedRef.current = false;
+          openedRef.current = null;
         }
       },
       [],

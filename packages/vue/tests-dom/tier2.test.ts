@@ -1,5 +1,9 @@
-import type { LayerComponentProps } from "@stainless-code/layers";
-import { LayerClient, layerOptions } from "@stainless-code/layers";
+import type { LayerComponentProps, LayerOptions } from "@stainless-code/layers";
+import {
+  isPayloadValidationError,
+  LayerClient,
+  layerOptions,
+} from "@stainless-code/layers";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
@@ -12,6 +16,23 @@ import {
   useMutationFlow,
 } from "../src/index";
 import type { AppLayerProps } from "../src/index";
+
+/** Collects unhandled rejections; the runner's own listeners are parked meanwhile. */
+async function collectUnhandled(run: () => Promise<void>): Promise<unknown[]> {
+  const seen: unknown[] = [];
+  const collect = (reason: unknown) => void seen.push(reason);
+  const parked = process.listeners("unhandledRejection");
+  process.removeAllListeners("unhandledRejection");
+  process.on("unhandledRejection", collect);
+  try {
+    await run();
+    await new Promise((r) => setTimeout(r, 10));
+  } finally {
+    process.off("unhandledRejection", collect);
+    for (const listener of parked) process.on("unhandledRejection", listener);
+  }
+  return seen;
+}
 
 function createDeferred(): {
   promise: Promise<void>;
@@ -492,5 +513,109 @@ describe("Vue adapter — createStackHook", () => {
 
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(client.getStack("modal").getSnapshot()).toHaveLength(0);
+  });
+});
+
+describe("AppLayer — open() rejects", () => {
+  function setup(options: Partial<LayerOptions<{ title: string }, boolean>>) {
+    const client = new LayerClient();
+    const onResolved = vi.fn();
+    const { StackProvider, AppHost, AppLayer } = createStackHook({
+      stack: "modal",
+    });
+    const layerOpts: LayerOptions<{ title: string }, boolean> = {
+      key: ["modal", "rejects"],
+      component: ModalDialog,
+      ...options,
+    };
+    const open = ref(false);
+    mount(
+      defineComponent({
+        setup: () => () =>
+          h(StackProvider, { client }, () => [
+            h(AppHost),
+            h(AppLayer, {
+              options: layerOpts as LayerOptions<unknown, unknown>,
+              open: open.value,
+              payload: { title: "Controlled" },
+              onResolved,
+            }),
+          ]),
+      }),
+    );
+    const stack = client.getStack("modal");
+    const setOpen = async (value: boolean) => {
+      open.value = value;
+      await nextTick();
+      await flushPromises();
+    };
+    return { client, stack, onResolved, setOpen };
+  }
+
+  it("cancelAll is quiet, and the layer opens again", async () => {
+    const { stack, onResolved, setOpen } = setup({});
+    const unhandled = await collectUnhandled(async () => {
+      await setOpen(true);
+      expect(stack.getSnapshot()).toHaveLength(1);
+      await stack.cancelAll();
+    });
+    expect(unhandled).toEqual([]);
+    expect(onResolved).not.toHaveBeenCalled();
+    expect(stack.getSnapshot()).toHaveLength(0);
+
+    await setOpen(false);
+    await setOpen(true);
+    expect(stack.getSnapshot()).toHaveLength(1);
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("after cancelAll, closing leaves another same-key layer alone", async () => {
+    const { client, stack, setOpen } = setup({});
+    await collectUnhandled(async () => {
+      await setOpen(true);
+      await stack.cancelAll();
+    });
+    void client.open({
+      stack: "modal",
+      key: ["modal", "rejects"],
+      payload: { title: "Other" },
+      component: ModalDialog,
+    });
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(1);
+  });
+
+  it("a failed loadFn is reported once; the failed layer closes and opens again", async () => {
+    const error = new Error("load failed");
+    const loadFn = vi.fn().mockRejectedValueOnce(error).mockResolvedValue(1);
+    const { stack, setOpen } = setup({ loadFn });
+    const unhandled = await collectUnhandled(() => setOpen(true));
+    expect(unhandled).toEqual([error]);
+    expect(stack.getSnapshot()[0]?.phase).toBe("error");
+
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    await setOpen(true);
+    expect(stack.getSnapshot()[0]?.phase).toBe("active");
+  });
+
+  it("a failed validation is reported once; it opens again", async () => {
+    let valid = false;
+    const { stack, setOpen } = setup({
+      validate: (input) => {
+        if (!valid) throw new Error("invalid");
+        return input as { title: string };
+      },
+    });
+    const unhandled = await collectUnhandled(() => setOpen(true));
+    expect(unhandled).toHaveLength(1);
+    expect(isPayloadValidationError(unhandled[0])).toBe(true);
+    expect(stack.getSnapshot()).toHaveLength(0);
+
+    valid = true;
+    await setOpen(false);
+    await setOpen(true);
+    expect(stack.getSnapshot()).toHaveLength(1);
   });
 });

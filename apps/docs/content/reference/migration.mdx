@@ -22,9 +22,9 @@ The old `useLayer` was observe-only and returned a single `LayerState | null`. I
 
 <Diff
   lang="tsx"
-  old={`const layer = useLayer("confirm");
+  old={`const layer = useLayer(["confirm"]);
 if (layer) { /* render */ }`}
-  new={`const layers = useLayerState({ key: "confirm" });
+  new={`const layers = useLayerState({ key: ["confirm"] });
 // layers.length === 0 when closed`}
 />
 

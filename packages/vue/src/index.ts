@@ -22,6 +22,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -674,30 +675,36 @@ export function createStackHook<HostProps extends object = object>(
     },
     setup(props) {
       const client = useLayerClient();
-      let opened = false;
+      let opened: Promise<unknown> | null = null;
 
       watch(
         () => props.open,
         (isOpen) => {
           if (isOpen && !opened) {
-            opened = true;
-            void client
-              .open({
-                ...props.options,
-                stack: stackId,
-                payload: props.payload,
-              } as OpenLayerOptions<unknown, unknown>)
-              .then((response) => {
-                opened = false;
+            const pending = client.open({
+              ...props.options,
+              stack: stackId,
+              payload: props.payload,
+            } as OpenLayerOptions<unknown, unknown>);
+            opened = pending;
+            void pending.then(
+              (response) => {
+                opened = null;
                 props.onResolved?.(response);
-              });
+              },
+              (error: unknown) => {
+                // Real errors stay unhandled rejections, as with `void open()`.
+                if (!isLayerCancelledError(error)) throw error;
+                if (opened === pending) opened = null;
+              },
+            );
           } else if (!isOpen && opened) {
             const stack = client.getStack(stackId);
             const layer = stack.find(props.options.key);
             if (layer) {
               stack.dismiss(layer, undefined);
             }
-            opened = false;
+            opened = null;
           }
         },
         { immediate: true },
@@ -710,7 +717,7 @@ export function createStackHook<HostProps extends object = object>(
           if (layer) {
             stack.dismiss(layer, undefined);
           }
-          opened = false;
+          opened = null;
         }
       });
 

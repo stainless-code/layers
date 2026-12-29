@@ -24,6 +24,7 @@ import {
   createCallContext,
   createLayer,
   createLayerGroup,
+  isLayerCancelledError,
   keySignature,
   shallowArrayEqual,
   LayerClient,
@@ -1517,8 +1518,11 @@ export class AppLayerController<
     const pending = this.#pendingOpen;
     this.#opened = false;
     this.#pendingOpen = null;
+    if (!pending) return;
 
     const dismissIfMounted = (): void => {
+      // A moved host has reconnected and opened anew; that layer stays.
+      if (this.#opened) return;
       const stack = client.getStack(stackId);
       const layer = stack.find(key);
       if (layer) stack.dismiss(layer, undefined as never);
@@ -1526,9 +1530,7 @@ export class AppLayerController<
 
     dismissIfMounted();
     // Open may still be mounting — dismiss once it lands so the layer cannot leak.
-    if (pending) {
-      void pending.then(dismissIfMounted, dismissIfMounted);
-    }
+    void pending.then(dismissIfMounted, dismissIfMounted);
   }
 
   #sync(): void {
@@ -1541,16 +1543,27 @@ export class AppLayerController<
         payload: this.payload,
       } as OpenLayerOptions<P, R>) as Promise<R>;
       this.#pendingOpen = pending;
-      void pending.then((response) => {
-        if (this.#pendingOpen !== pending) return;
-        this.#opened = false;
-        this.#pendingOpen = null;
-        this.onResolved?.(response);
-      });
+      void pending.then(
+        (response) => {
+          if (this.#pendingOpen !== pending) return;
+          this.#opened = false;
+          this.#pendingOpen = null;
+          this.onResolved?.(response);
+        },
+        (error: unknown) => {
+          // Real errors stay unhandled rejections, as with `void open()`.
+          if (!isLayerCancelledError(error)) throw error;
+          // `#opened` stays set: hosts assign `.open` on every render, and a
+          // cancelled layer must not come back until `.open` was `false`.
+          if (this.#pendingOpen === pending) this.#pendingOpen = null;
+        },
+      );
     } else if (!this.#open && this.#opened) {
-      const stack = this.#client.getStack(this.#stackId);
-      const layer = stack.find(this.options.key);
-      if (layer) stack.dismiss(layer, undefined as never);
+      if (this.#pendingOpen) {
+        const stack = this.#client.getStack(this.#stackId);
+        const layer = stack.find(this.options.key);
+        if (layer) stack.dismiss(layer, undefined as never);
+      }
       this.#opened = false;
       this.#pendingOpen = null;
     }

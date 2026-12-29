@@ -235,6 +235,46 @@ describe("LayerStack — instance identity", () => {
     expect(snap).toHaveLength(1);
     expect(snap[0]?.payload.msg).toBe("b");
   });
+
+  it("upsert while the same-key layer leaves opens a new layer", async () => {
+    const stack = new LayerStack<{ msg: string }, number>("s");
+    const first = stack.open({
+      key: ["toast"],
+      payload: { msg: "a" },
+      upsert: true,
+      exitingDelay: 50,
+    });
+    await stack.dismiss(first, 1);
+    const second = stack.open({
+      key: ["toast"],
+      payload: { msg: "b" },
+      upsert: true,
+    });
+    expect(second).not.toBe(first);
+    expect(first.state.payload.msg).toBe("a");
+    expect(second.promise.settled).toBe(false);
+
+    stack.settle(first);
+    expect(stack.getSnapshot().map((l) => l.payload.msg)).toEqual(["b"]);
+    await stack.dismiss(second, 2);
+    expect(await first.promise.promise).toBe(1);
+    expect(await second.promise.promise).toBe(2);
+  });
+
+  it("find prefers a live layer over a leaving one above it", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s");
+    const first = stack.open({ key: ["dup"], payload: { n: 1 } });
+    const second = stack.open({
+      key: ["dup"],
+      payload: { n: 2 },
+      exitingDelay: 50,
+    });
+    await stack.dismiss(second, true);
+    expect(stack.find(["dup"])).toBe(first);
+    await stack.dismiss(first, true);
+    expect(stack.find(["dup"])).toBe(second);
+    stack.settle(second);
+  });
 });
 
 describe("LayerStack — loadFn", () => {
@@ -313,6 +353,70 @@ describe("LayerStack — scope serial", () => {
     const bp = b.promise.promise;
     await stack.dismiss(b, false);
     expect(await bp).toBe(false);
+  });
+
+  it("open while the occupant leaves goes behind the waiting layer", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial" },
+    });
+    const a = stack.open({ key: ["a"], payload: { n: 1 }, exitingDelay: 50 });
+    const b = stack.open({ key: ["b"], payload: { n: 2 } });
+    await stack.dismiss(a, true);
+    const c = stack.open({ key: ["c"], payload: { n: 3 } });
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([a.id]);
+    expect(stack.getQueuedSnapshot().map((l) => l.id)).toEqual([b.id, c.id]);
+
+    stack.settle(a);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([b.id]);
+    await stack.dismiss(b, true);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([c.id]);
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+  });
+
+  it("open while the occupant leaves mounts at once when nobody waits", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial" },
+    });
+    const a = stack.open({ key: ["a"], payload: { n: 1 }, exitingDelay: 50 });
+    await stack.dismiss(a, true);
+    const b = stack.open({ key: ["b"], payload: { n: 2 } });
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([a.id, b.id]);
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    stack.settle(a);
+  });
+
+  it("upsert of a waiting key updates that entry; both callers get its answer", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial" },
+    });
+    const a = stack.open({ key: ["a"], payload: { n: 0 } });
+    const first = stack.open({ key: ["t"], payload: { n: 1 }, upsert: true });
+    const second = stack.open({ key: ["t"], payload: { n: 2 }, upsert: true });
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    expect(stack.getQueuedSnapshot()[0]?.payload.n).toBe(2);
+    expect(stack.getQueuedSnapshot()[0]?.phase).toBe("queued");
+
+    await stack.dismiss(a, true);
+    expect(stack.getSnapshot()).toHaveLength(1);
+    expect(stack.getSnapshot()[0]?.payload.n).toBe(2);
+    await stack.dismiss(stack.find(["t"])!, false);
+    expect(await first.promise.promise).toBe(false);
+    expect(await second.promise.promise).toBe(false);
+  });
+
+  it("upsert of a waiting key loads with the newest payload", async () => {
+    const loaded: number[] = [];
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial" },
+    });
+    const loadFn = ({ payload }: { payload: { n: number } }) => {
+      loaded.push(payload.n);
+    };
+    const a = stack.open({ key: ["a"], payload: { n: 0 } });
+    stack.open({ key: ["t"], payload: { n: 1 }, upsert: true, loadFn });
+    stack.open({ key: ["t"], payload: { n: 2 }, upsert: true, loadFn });
+    await stack.dismiss(a, true);
+    expect(loaded).toEqual([2]);
   });
 
   it("dismissAll resolves queued layers without mounting them", async () => {
@@ -877,6 +981,28 @@ describe("LayerStack — transitions", () => {
     expect(stack.getSnapshot()[0]?.dismissing).toBe(false);
   });
 
+  it("force on a leaving layer changes nothing; the next exit keeps its time", async () => {
+    const stack = new LayerStack<{ n: number }, number>("s", {
+      scope: { strategy: "serial" },
+    });
+    const open = (key: string, exitingDelay = 0) =>
+      stack.open({ key: [key], payload: { n: 0 }, exitingDelay });
+    const a = open("a", 40);
+    await stack.dismiss(a, 1);
+    expect(await stack.dismiss(a, 2, { force: true })).toBe(true);
+    expect(a.state.response).toBe(1);
+
+    stack.settle(a);
+    const b = open("b", 200);
+    const c = open("c");
+    await stack.dismiss(b, 3);
+    await new Promise<void>((r) => setTimeout(r, 60));
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([b.id]);
+    expect(stack.getQueuedSnapshot().map((l) => l.id)).toEqual([c.id]);
+    stack.settle(b);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([c.id]);
+  });
+
   it("settle during entering leaves phase untouched (pending load)", async () => {
     const stack = new LayerStack<{ id: number }, void, Error, string>("s");
     const layer = stack.open({
@@ -1028,6 +1154,35 @@ describe("LayerStack — validate", () => {
     expect(isPayloadValidationError(err)).toBe(true);
     expect(stack.getSnapshot()).toHaveLength(1);
     expect(stack.getSnapshot()[0]?.payload).toEqual({ id: 1 });
+  });
+
+  it("upsert with invalid payload rejects and leaves the waiting layer unchanged", async () => {
+    const stack = new LayerStack<{ id: number }, void>("s", {
+      scope: { strategy: "serial" },
+    });
+    const validate = (input: unknown) => {
+      const { id } = input as { id: string };
+      if (id === "bad") throw new Error("invalid");
+      return { id: Number(id) };
+    };
+    const open = (id: string) =>
+      stack.open({
+        key: ["toast"],
+        payload: raw({ id }),
+        validate,
+        upsert: true,
+      });
+    stack.open({ key: ["a"], payload: { id: 0 } });
+    open("1");
+    open("2");
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([
+      { id: 2 },
+    ]);
+    const err = await open("bad").promise.promise.catch((e: unknown) => e);
+    expect(isPayloadValidationError(err)).toBe(true);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([
+      { id: 2 },
+    ]);
   });
 });
 

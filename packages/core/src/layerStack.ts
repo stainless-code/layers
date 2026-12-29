@@ -90,9 +90,25 @@ export class LayerStack<
     return this.#layers.find((l) => l.id === id);
   }
 
+  /** Topmost mounted layer for the key; a leaving layer only when no live one is left. */
   find(key: LayerKey): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
-    return this.#layers.findLast((l) => keySignature(l.key) === sig);
+    const matches = this.#layers.filter((l) => keySignature(l.key) === sig);
+    return (
+      matches.findLast((l) => l.state.phase !== "dismissed") ?? matches.at(-1)
+    );
+  }
+
+  /** The unanswered layer `upsert` reuses: mounted first, then waiting. */
+  #findUnanswered(key: LayerKey): Layer<P, R, E, D> | undefined {
+    const mounted = this.find(key);
+    if (mounted && mounted.state.phase !== "dismissed") {
+      return mounted;
+    }
+    const sig = keySignature(key);
+    return this.#scopeQueue.findLast(
+      (entry) => keySignature(entry.layer.key) === sig,
+    )?.layer;
   }
 
   addBlocker(fn: StackBlockerFn): () => void {
@@ -136,7 +152,7 @@ export class LayerStack<
       }
 
       if (opts.upsert) {
-        const existing = this.find(opts.key);
+        const existing = this.#findUnanswered(opts.key);
         if (existing) {
           this.#dispatch("update", () => {
             existing.setPartial({ payload });
@@ -164,7 +180,7 @@ export class LayerStack<
 
       const commit = () => this.#commit(layer, loadFn);
 
-      if (this.#serial && this.#hasActive()) {
+      if (this.#serial && (this.#hasActive() || this.#scopeQueue.length > 0)) {
         this.#dispatch("queue", () => {
           this.#scopeQueue.push({ layer, commit });
           layer.setPartial({ phase: "queued" });
@@ -331,6 +347,9 @@ export class LayerStack<
   }
 
   #commitDismiss(layer: Layer<P, R, E, D>, response: R): void {
+    if (layer.state.phase === "dismissed") {
+      return;
+    }
     notifyManager.batch(() => {
       this.#dispatch("dismiss", () => {
         layer.abort();

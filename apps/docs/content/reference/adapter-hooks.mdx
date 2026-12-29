@@ -22,7 +22,7 @@ search:
 Wired handles take a full `layerOptions` bag (including `key`) and expose payload-only `open` / `upsert`:
 
 ```tsx
-const confirm = useLayer(layerOptions({ key: "confirm", component: Confirm }));
+const confirm = useLayer(layerOptions({ key: ["confirm"], component: Confirm }));
 const ok = await confirm.open({ title: "Remove?" });
 // confirm.state — mounted same-key layers
 // confirm.top — topmost mounted same-key layer (or null)
@@ -31,7 +31,7 @@ const ok = await confirm.open({ title: "Remove?" });
 Observe hooks take an options bag and never add imperative ops. Per-key hooks default to `LayerState[]` — empty when nothing matches, not `null`:
 
 ```tsx
-const layers = useLayerState({ key: "confirm", stack: "default" });
+const layers = useLayerState({ key: ["confirm"], stack: "default" });
 // layers.length === 0 when closed
 ```
 

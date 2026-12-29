@@ -16,8 +16,7 @@ export function softDismissTop(
   if (!stack) {
     return false;
   }
-  const snapshot = stack.getSnapshot();
-  const top = snapshot[snapshot.length - 1];
+  const top = stack.getSnapshot().findLast((l) => l.phase !== "dismissed");
   if (!top) {
     return false;
   }
@@ -54,8 +53,7 @@ export function forceDismissTop(
   if (!stack) {
     return false;
   }
-  const snapshot = stack.getSnapshot();
-  const top = snapshot[snapshot.length - 1];
+  const top = stack.getSnapshot().findLast((l) => l.phase !== "dismissed");
   if (!top) {
     return false;
   }

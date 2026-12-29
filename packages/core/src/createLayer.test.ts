@@ -96,6 +96,28 @@ describe("createLayer — control surface", () => {
     expect(snap[0]?.payload.msg).toBe("a");
   });
 
+  it("dismiss and update without id skip a leaving same-key layer", async () => {
+    const client = new LayerClient();
+    const opts = layerOptions<{ n: number }, boolean>({
+      key: ["dup"],
+      exitingDelay: 50,
+    });
+    const handle = createLayer(opts, client);
+
+    const firstPending = handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    await handle.dismiss(true);
+    handle.update({ n: 9 });
+    expect(handle.stack.getSnapshot().map((l) => l.payload.n)).toEqual([9, 2]);
+
+    await handle.dismiss(false);
+    expect(handle.stack.getSnapshot().map((l) => l.phase)).toEqual([
+      "dismissed",
+      "dismissed",
+    ]);
+    expect(await firstPending).toBe(false);
+  });
+
   it("no-op dismiss returns false when no target", async () => {
     const client = new LayerClient();
     const handle = createLayer(

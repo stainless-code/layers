@@ -36,7 +36,7 @@ Every adapter exposes the same primitives (client context, `useLayerClient`, wir
 
 **Drive vs observe:** `useLayer` / `createLayer` drive; `useLayerState` / `useLayerQueuedState` / `useStack` / `useQueuedStack` observe only. Stack-level ops route via `handle.stack.*` (not re-delegated onto the handle). Terms: [glossary](./glossary.md).
 
-**Array observe + topmost find:** observe hooks return `LayerState[]` (all same-key). `LayerStack.find` is **topmost** (`findLast`); `cancelQueued` without `{ id }` is first-queued (FIFO), with `{ id }` the exact queued instance — different collections, different defaults.
+**Array observe + topmost find:** observe hooks return `LayerState[]` (all same-key). `LayerStack.find` is **topmost** (`findLast`), and returns a leaving layer only when no live one has the key; `cancelQueued` without `{ id }` is first-queued (FIFO), with `{ id }` the exact queued instance — different collections, different defaults.
 
 | Capability                                             | React | Preact | Vue | Solid | Angular | Lit | Alpine | Svelte (runes) | Svelte (store) |
 | ------------------------------------------------------ | :---: | :----: | :-: | :---: | :-----: | :-: | :----: | :------------: | :------------: |

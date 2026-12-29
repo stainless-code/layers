@@ -27,6 +27,23 @@ describe("live-actions", () => {
     expect(client.getStack("default").getSnapshot()).toHaveLength(0);
   });
 
+  it("dismiss-top actions skip a layer that is already leaving", async () => {
+    const client = new LayerClient();
+    const a = client.open<object, void>({ key: ["a"], payload: {} });
+    const b = client.open<object, void>({ key: ["b"], payload: {} });
+    void client.open({ key: ["c"], payload: {}, exitingDelay: 50 });
+
+    await softDismissTop(client, "default");
+    await softDismissTop(client, "default");
+    await b;
+    await forceDismissTop(client, "default");
+    await a;
+
+    expect(client.getStack("default").getSnapshot()).toHaveLength(1);
+    expect(softDismissTop(client, "default")).toBe(false);
+    expect(forceDismissTop(client, "default")).toBe(false);
+  });
+
   it("softDismissTop returns false when the stack is empty", () => {
     const client = new LayerClient();
     client.ensureStack("default");
