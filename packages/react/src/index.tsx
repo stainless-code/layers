@@ -686,8 +686,6 @@ export function createStackHook<HostProps extends object = object>(
           payload: payloadRef.current,
         });
         mine.layer = layer;
-        // Closed while it opened, before `mine.layer` was set.
-        if (openedRef.current !== mine) stack.dismiss(layer, undefined as R);
         void layer.promise.promise.then(
           (response) => {
             // A newer open has taken over.

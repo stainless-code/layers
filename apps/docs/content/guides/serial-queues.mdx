@@ -103,6 +103,8 @@ On a wired handle, `confirmLayer.cancelQueued(false)` is FIFO for the bound key;
 
 `dismiss` on a waiting layer follows the same rule as on a mounted one: blockers may veto it and `open()` resolves with the response, but the layer leaves the queue at once and never mounts. A key means what is on screen, and an id means exactly that layer: `confirmLayer.dismiss(false)` never answers a waiting layer, `confirmLayer.dismiss(false, { id })` does.
 
+While its blockers decide, a waiting layer keeps its place and does not mount. When its turn comes, the queue waits for the decision: a veto mounts it, otherwise the next one mounts. A blocker that never answers holds the queue until `{ force: true }` or `cancelQueued` ends it.
+
 ## Handle failed loads
 
 By default (`onLoadError: "block"`), a rejecting `loadFn` leaves `phase: "error"` mounted. That layer still occupies the lane — queued work waits, and further opens queue — until you dismiss it from error UI or `catch`.

@@ -100,15 +100,16 @@ export class LayerStack<
   }
 
   /**
-   * @internal Topmost live mounted layer for the key, else the newest waiting
-   * one. `id` narrows it to one instance.
+   * @internal The layer `id` names, mounted or waiting. Without `id`, the one
+   * `upsert` reuses: the topmost mounted, else the newest waiting, and never one
+   * whose dismissal is under way.
    */
   findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
     const matches = (l: Layer<P, R, E, D>) =>
       l.state.phase !== "dismissed" &&
       keySignature(l.key) === sig &&
-      (id === undefined || l.id === id);
+      (id === undefined ? !l.state.dismissing : l.id === id);
     return (
       this.#layers.findLast(matches) ??
       this.#scopeQueue.findLast((entry) => matches(entry.layer))?.layer
@@ -279,6 +280,8 @@ export class LayerStack<
    * Resolves the caller and aborts in-flight loading.
    * Exiting layers remain mounted until their transition settles.
    * A waiting layer follows the same rule, but leaves the queue at once and never mounts.
+   * While its blockers decide it keeps its place, and the queue waits for the decision
+   * when its turn comes.
    * Response may be omitted when `undefined extends R` ({@link EndArgs}).
    */
   dismiss(layer: Layer<P, R, E, D>, ...args: EndArgs<R>): Promise<boolean> {
@@ -290,6 +293,14 @@ export class LayerStack<
     }
     if (layer.dismissPending) {
       return layer.dismissPending;
+    }
+    if (
+      layer.state.phase === "queued" &&
+      layer.blockers.size + this.#blockers.size === 0
+    ) {
+      // Nobody to ask: leave now, before the occupant can make room for it.
+      this.#commitDismiss(layer, r);
+      return Promise.resolve(true);
     }
     layer.dismissPending = this.#guardedDismiss(layer, r).finally(() => {
       layer.dismissPending = undefined;
@@ -323,6 +334,7 @@ export class LayerStack<
           layer.setPartial({ dismissing: false });
           this.#flush();
         });
+        this.#mountNext();
       });
       return false;
     }
@@ -355,11 +367,12 @@ export class LayerStack<
     if (layer.state.phase === "dismissed") {
       return;
     }
-    const queue = this.#scopeQueue.filter((entry) => entry.layer !== layer);
-    const waiting = queue.length < this.#scopeQueue.length;
+    const waiting = layer.state.phase === "queued";
     notifyManager.batch(() => {
       this.#dispatch("dismiss", () => {
-        this.#scopeQueue = queue;
+        this.#scopeQueue = this.#scopeQueue.filter(
+          (entry) => entry.layer !== layer,
+        );
         layer.abort();
         layer.resolve(response);
         layer.setPartial({
@@ -513,7 +526,7 @@ export class LayerStack<
 
   /**
    * Resolves and removes a serially queued layer without mounting it (skips blockers).
-   * No `id` → FIFO head for the key; `{ id }` → exact queued match.
+   * No `id` → FIFO head for the key; `{ id }` → exact queued match (`undefined` matches nobody).
    * Response may be omitted when `undefined extends R` ({@link CancelQueuedArgs} /
    * {@link EndArgs} gate).
    */
@@ -525,8 +538,7 @@ export class LayerStack<
         const sig = keySignature(key);
         const idx = this.#scopeQueue.findIndex((entry) => {
           if (keySignature(entry.layer.key) !== sig) return false;
-          if (opts?.id !== undefined) return entry.layer.id === opts.id;
-          return true;
+          return opts && "id" in opts ? entry.layer.id === opts.id : true;
         });
         if (idx === -1) {
           return false;
@@ -542,6 +554,7 @@ export class LayerStack<
         });
         this.#scopeQueue.splice(idx, 1);
         this.#flush();
+        this.#mountNext();
         return true;
       });
     });
@@ -572,15 +585,20 @@ export class LayerStack<
         this.#reindex();
         this.#flush();
         this.#gcCache.maybeStore(layer);
-        if (this.#serial && this.#layers.length === 0) {
-          const next = this.#scopeQueue.shift();
-          if (next) {
-            this.#dispatch("open", () => {
-              next.commit();
-            });
-          }
-        }
+        this.#mountNext();
       });
+    });
+  }
+
+  /** Mounts the head of the queue once the stack is empty and nobody decides about it. */
+  #mountNext(): void {
+    const next = this.#scopeQueue[0];
+    if (!next || this.#layers.length > 0 || next.layer.state.dismissing) {
+      return;
+    }
+    this.#scopeQueue.shift();
+    this.#dispatch("open", () => {
+      next.commit();
     });
   }
 

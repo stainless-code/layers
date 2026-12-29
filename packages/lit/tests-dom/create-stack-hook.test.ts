@@ -490,6 +490,82 @@ describe("AppLayer — open() rejects", () => {
     expect(onResolved.mock.calls).toEqual([[true]]);
   });
 
+  it("two on a serial stack, closed or unmounted together: the second never mounts", async () => {
+    for (const leave of ["close", "unmount"]) {
+      const client = new LayerClient();
+      const stack = client.ensureStack("modal", {
+        scope: { strategy: "serial" },
+      });
+      const loadFn = vi.fn(() => 1);
+      const tick = () => new Promise((r) => setTimeout(r, 20));
+      const { AppLayer } = createStackHook({ client, stack: "modal" });
+      class Host extends LitElement {
+        layers = ["a", "b"].map(
+          (key) =>
+            new AppLayer(this, {
+              options: { key: [key], loadFn },
+              open: true,
+              payload: 1,
+            }),
+        );
+      }
+      const tag = `test-lit-two-${leave}`;
+      customElements.define(tag, Host);
+      const host = document.createElement(tag) as Host;
+      document.body.appendChild(host);
+      await tick();
+      expect(stack.getSnapshot()).toHaveLength(1);
+      expect(stack.getQueuedSnapshot()).toHaveLength(1);
+      loadFn.mockClear();
+      if (leave === "close")
+        for (const layer of host.layers) layer.open = false;
+      else host.remove();
+      await tick();
+      expect(loadFn).not.toHaveBeenCalled();
+      expect(stack.getSnapshot()).toHaveLength(0);
+      expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    }
+  });
+
+  it("with upsert, reopening while the close is undecided gets its own layer", async () => {
+    const { client, stack, onResolved, setOpen } = setup(
+      { upsert: true },
+      { scope: { strategy: "serial" } },
+    );
+    void client.open({ stack: "modal", key: ["first"], payload: 0 });
+    let release!: () => void;
+    const gate = new Promise<boolean>((r) => {
+      release = () => r(true);
+    });
+    await setOpen(true);
+    const stop = stack.addBlocker(() => gate);
+    await setOpen(false);
+    await setOpen(true);
+    expect(stack.getQueuedSnapshot()).toHaveLength(2);
+    release();
+    stop();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    expect(onResolved).not.toHaveBeenCalled();
+    await stack.dismiss(stack.find(["first"])!, undefined);
+    expect(stack.getSnapshot().map((l) => [l.key, l.phase])).toEqual([
+      [["modal", "rejects"], "active"],
+    ]);
+  });
+
+  it("after a failed validation, closing asks no blocker", async () => {
+    const { stack, setOpen } = setup({
+      validate: () => {
+        throw new Error("invalid");
+      },
+    });
+    const blocker = vi.fn(() => true);
+    stack.addBlocker(blocker);
+    await collectUnhandled(() => setOpen(true));
+    await setOpen(false);
+    expect(blocker).not.toHaveBeenCalled();
+  });
+
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, setOpen } = setup({});
     const unhandled = await collectUnhandled(async () => {

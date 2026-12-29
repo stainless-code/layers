@@ -216,6 +216,16 @@ describe("createLayer — dismiss while waiting", () => {
     expect(await answer).toBe("y");
   });
 
+  it("cancelQueued with an id that is undefined leaves the other caller's layer", () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    void handle.stack.open({ key: ["w"], payload: { n: 1 } });
+    void handle.open({ n: 2 });
+    const id = handle.current?.id;
+    expect(handle.cancelQueued("NO", { id })).toBe(false);
+    expect(waiting()).toEqual([1, 2]);
+  });
+
   it("an id that is undefined names no layer: dismiss and update do nothing", async () => {
     const { handle, waiting } = setup();
     void handle.open({ n: 1 });

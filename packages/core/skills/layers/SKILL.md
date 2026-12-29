@@ -130,7 +130,7 @@ c.dismiss(false, { id: c.current?.id }); // exactly the layer opened here, once 
 const ok = await answer;
 ```
 
-A key means what is on screen, and an id means exactly that layer. `c.dismiss(false)` takes the topmost mounted layer with the key. `c.current` is `null` while the layer waits in a serial queue, and `{ id: undefined }` dismisses nothing and returns `false`. For a waiting layer, take the id from `c.stack.getQueuedSnapshot()`.
+For `dismiss`, a key means what is on screen, and an id means exactly that layer, mounted or waiting. `c.dismiss(false)` takes the topmost mounted layer with the key. `c.update(patch, { id })` reaches only a mounted layer. `c.current` is `null` while the layer waits in a serial queue, and `{ id: undefined }` names nobody in `dismiss`, `update` and `cancelQueued`. For a waiting layer, take the id from `c.stack.getQueuedSnapshot()`.
 
 Stack-level ops via `c.stack.*`. `current` is live-checked. Validated I/O: [glossary](../../../../docs/glossary.md).
 
@@ -241,7 +241,7 @@ stack.getQueuedSnapshot(); // inspect queued layers
 stack.cancelQueued(["confirm", "remove"], false); // FIFO head; pass `{ id }` for exact queued
 ```
 
-Serial scope allows only one occupying layer (`pending`, `active`, or `error` when `onLoadError` is `"block"`, the default); later opens remain unmounted until their turn. With `onLoadError: "advance"`, a rejecting `loadFn` removes the failed layer and drains the next queued open. `cancelQueued` resolves a waiting caller without mounting (FIFO, or `{ id }` for exact) and skips blockers; `stack.dismiss(layer)` or a handle's `dismiss(response, { id })` on a waiting layer does the same but asks blockers first. A handle's `dismiss` without `{ id }` reaches only mounted layers. `gcTime` caches dismissed data after removal, so reopening the same key restores `data` without rerunning `loadFn`.
+Serial scope allows only one occupying layer (`pending`, `active`, or `error` when `onLoadError` is `"block"`, the default); later opens remain unmounted until their turn. With `onLoadError: "advance"`, a rejecting `loadFn` removes the failed layer and drains the next queued open. `cancelQueued` resolves a waiting caller without mounting (FIFO, or `{ id }` for exact) and skips blockers; `stack.dismiss(layer)` or a handle's `dismiss(response, { id })` on a waiting layer does the same but asks blockers first. While they decide, the layer does not mount and the queue waits at its turn; `{ force: true }` ends that. A handle's `dismiss` without `{ id }` reaches only mounted layers. `gcTime` caches dismissed data after removal, so reopening the same key restores `data` without rerunning `loadFn`.
 
 ## Nested layers
 

@@ -46,7 +46,7 @@ const ok = await confirmLayer.open({ title: "Remove?" });
 //    ^? boolean
 ```
 
-Pass `{ id: state.id }` on `dismiss`/`update`/`cancelQueued` when targeting a specific instance — `current` on the handle is the caller's last `open`, not an implicit default for stack ops. For `dismiss` and `update`, `{ id: undefined }` names no layer: nothing changes, and `dismiss` returns `false`.
+Pass `{ id: state.id }` on `dismiss`/`update`/`cancelQueued` when targeting a specific instance — `current` on the handle is the caller's last `open`, not an implicit default for stack ops. `{ id: undefined }` names no layer: nothing changes, and `dismiss` and `cancelQueued` return `false`.
 
 Bag-form `client.open({ …layerOptions, payload })` stays valid — see [Migration](/reference/migration).
 

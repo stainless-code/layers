@@ -56,7 +56,7 @@ export interface LayerHandle<P, R, E, D, RP> {
   update: (patch: Partial<P>, opts?: { id?: string }) => void;
   /**
    * Resolves and removes a serially queued layer without mounting (skips blockers).
-   * No `id` → FIFO head for this key; `{ id }` → exact queued match.
+   * No `id` → FIFO head for this key; `{ id }` → exact queued match (`undefined` matches nobody).
    * Response may be omitted when `undefined extends R` ({@link CancelQueuedArgs} /
    * {@link EndArgs} gate).
    */
