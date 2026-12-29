@@ -1,5 +1,9 @@
 import { cleanup, render, screen } from "@solidjs/testing-library";
-import type { LayerComponentProps, LayerOptions } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerOptions,
+  StackOptions,
+} from "@stainless-code/layers";
 import {
   isPayloadValidationError,
   LayerClient,
@@ -399,8 +403,12 @@ describe("Solid adapter — createStackHook", () => {
 });
 
 describe("AppLayer — open() rejects", () => {
-  function setup(options: Partial<LayerOptions<{ title: string }, boolean>>) {
+  function setup(
+    options: Partial<LayerOptions<{ title: string }, boolean>>,
+    stackOptions?: StackOptions,
+  ) {
     const client = new LayerClient();
+    client.ensureStack("modal", stackOptions);
     const onResolved = vi.fn();
     const { StackProvider, AppHost, AppLayer } = createStackHook({
       stack: "modal",
@@ -442,6 +450,62 @@ describe("AppLayer — open() rejects", () => {
     };
     return { client, stack, onResolved, click };
   }
+
+  it("a quick close and reopen keeps control of the new layer", async () => {
+    const { stack, onResolved, click } = setup({});
+    let release!: () => void;
+    const gate = new Promise<boolean>((r) => {
+      release = () => r(true);
+    });
+    stack.addBlocker(() => gate);
+    await click("Show");
+    await click("Hide");
+    await click("Show");
+    expect(stack.getSnapshot()).toHaveLength(2);
+
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(1);
+    expect(onResolved).not.toHaveBeenCalled();
+    await click("Hide");
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved).toHaveBeenCalledTimes(1);
+  });
+
+  it("after a failed validation, closing leaves another same-key layer alone", async () => {
+    const { client, stack, click } = setup({
+      validate: () => {
+        throw new Error("invalid");
+      },
+    });
+    expect(await collectUnhandled(() => click("Show"))).toHaveLength(1);
+    void client.open({
+      stack: "modal",
+      key: ["modal", "rejects"],
+      payload: { title: "Other" },
+      component: ModalDialog,
+    });
+    await click("Hide");
+    expect(stack.getSnapshot()).toHaveLength(1);
+  });
+
+  it("after onLoadError advance, closing leaves another same-key layer alone", async () => {
+    const error = new Error("load failed");
+    const { client, stack, click } = setup(
+      { loadFn: () => Promise.reject(error) },
+      { scope: { strategy: "serial", onLoadError: "advance" } },
+    );
+    expect(await collectUnhandled(() => click("Show"))).toEqual([error]);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    void client.open({
+      stack: "modal",
+      key: ["modal", "rejects"],
+      payload: { title: "Other" },
+      component: ModalDialog,
+    });
+    await click("Hide");
+    expect(stack.getSnapshot()).toHaveLength(1);
+  });
 
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, click } = setup({});

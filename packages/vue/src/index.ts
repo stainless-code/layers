@@ -675,34 +675,41 @@ export function createStackHook<HostProps extends object = object>(
     },
     setup(props) {
       const client = useLayerClient();
-      let opened: Promise<unknown> | null = null;
+      let opened: LayerHandle<
+        unknown,
+        unknown,
+        DefaultLayerError,
+        unknown,
+        unknown
+      > | null = null;
 
       watch(
         () => props.open,
         (isOpen) => {
           if (isOpen && !opened) {
-            const pending = client.open({
-              ...props.options,
-              stack: stackId,
-              payload: props.payload,
-            } as OpenLayerOptions<unknown, unknown>);
-            opened = pending;
-            void pending.then(
+            const mine = createLayer<unknown, unknown>(
+              { ...props.options, stack: stackId },
+              client,
+            );
+            opened = mine;
+            void mine.open(props.payload).then(
               (response) => {
+                // A newer open has taken over.
+                if (opened && opened !== mine) return;
                 opened = null;
                 props.onResolved?.(response);
               },
               (error: unknown) => {
+                // A failed load stays mounted, and closing must still dismiss it.
+                if (opened === mine && !mine.current) opened = null;
                 // Real errors stay unhandled rejections, as with `void open()`.
                 if (!isLayerCancelledError(error)) throw error;
-                if (opened === pending) opened = null;
               },
             );
           } else if (!isOpen && opened) {
-            const stack = client.getStack(stackId);
-            const layer = stack.find(props.options.key);
-            if (layer) {
-              stack.dismiss(layer, undefined);
+            const { stack, current } = opened;
+            if (current) {
+              stack.dismiss(current, undefined);
             }
             opened = null;
           }
@@ -712,10 +719,9 @@ export function createStackHook<HostProps extends object = object>(
 
       onScopeDispose(() => {
         if (opened) {
-          const stack = client.getStack(stackId);
-          const layer = stack.find(props.options.key);
-          if (layer) {
-            stack.dismiss(layer, undefined);
+          const { stack, current } = opened;
+          if (current) {
+            stack.dismiss(current, undefined);
           }
           opened = null;
         }

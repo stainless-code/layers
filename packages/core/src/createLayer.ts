@@ -41,7 +41,8 @@ export interface LayerHandle<P, R, E, D, RP> {
   open: (payload: PayloadArg<P>["payload"]) => Promise<R>;
   upsert: (payload: PayloadArg<P>["payload"]) => Promise<R>;
   /**
-   * Dismiss the bound instance (or `{ id }`).
+   * Dismiss the topmost live layer with this key (or `{ id }`).
+   * Resolves `false` when vetoed or when no live layer matches.
    * Response optional iff `undefined extends R` ({@link HandleDismissArgs} /
    * {@link EndArgs} gate).
    */
@@ -145,11 +146,10 @@ export function createLayer<
   });
 
   const target = (id?: string): Layer<P, R, E, D> | undefined => {
-    if (id) {
-      const l = stack.getLayer(id);
-      return l && keySignature(l.key) === sig ? l : undefined;
-    }
-    return stack.find(opts.key);
+    const l = id ? stack.getLayer(id) : stack.find(opts.key);
+    return l && keySignature(l.key) === sig && l.state.phase !== "dismissed"
+      ? l
+      : undefined;
   };
 
   return {

@@ -6,4 +6,4 @@
 "@stainless-code/lit-layers": patch
 ---
 
-`AppLayer` treats a cancelled layer as closed and no longer leaves an unhandled rejection behind. Errors from `loadFn` and `validate` are still reported.
+`AppLayer` closes only its own layer, stays in control after a quick close and reopen, and no longer leaves an unhandled rejection behind when it is cancelled. Errors from `loadFn` and `validate` are still reported.

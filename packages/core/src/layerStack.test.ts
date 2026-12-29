@@ -385,6 +385,26 @@ describe("LayerStack — scope serial", () => {
     stack.settle(a);
   });
 
+  it("a waiting layer mounts only when no layer is leaving any more", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial" },
+    });
+    const open = (key: string, exitingDelay = 0) =>
+      stack.open({ key: [key], payload: { n: 0 }, exitingDelay });
+    const a = open("a", 50);
+    await stack.dismiss(a, true);
+    const b = open("b", 50);
+    const c = open("c");
+    await stack.dismiss(b, true);
+
+    stack.settle(a);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([b.id]);
+    expect(stack.getQueuedSnapshot().map((l) => l.id)).toEqual([c.id]);
+    stack.settle(b);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([c.id]);
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+  });
+
   it("upsert of a waiting key updates that entry; both callers get its answer", async () => {
     const stack = new LayerStack<{ n: number }, boolean>("s", {
       scope: { strategy: "serial" },

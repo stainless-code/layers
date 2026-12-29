@@ -1468,6 +1468,7 @@ export class AppLayerController<
   #opened = false;
   #connected = false;
   #pendingOpen: Promise<R> | null = null;
+  #mine: LayerHandle<P, R, DefaultLayerError, unknown, unknown> | null = null;
 
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
@@ -1512,20 +1513,15 @@ export class AppLayerController<
   hostDisconnected(): void {
     this.#connected = false;
     if (!this.#opened || !this.#client) return;
-    const client = this.#client;
-    const stackId = this.#stackId;
-    const key = this.options.key;
+    const mine = this.#mine;
     const pending = this.#pendingOpen;
     this.#opened = false;
     this.#pendingOpen = null;
-    if (!pending) return;
+    if (!pending || !mine) return;
 
     const dismissIfMounted = (): void => {
-      // A moved host has reconnected and opened anew; that layer stays.
-      if (this.#opened) return;
-      const stack = client.getStack(stackId);
-      const layer = stack.find(key);
-      if (layer) stack.dismiss(layer, undefined as never);
+      const layer = mine.current;
+      if (layer) mine.stack.dismiss(layer, undefined as R);
     };
 
     dismissIfMounted();
@@ -1537,11 +1533,12 @@ export class AppLayerController<
     if (!this.#client) return;
     if (this.#open && !this.#opened) {
       this.#opened = true;
-      const pending = this.#client.open({
-        ...this.options,
-        stack: this.#stackId,
-        payload: this.payload,
-      } as OpenLayerOptions<P, R>) as Promise<R>;
+      const mine = createLayer<P, R>(
+        { ...this.options, stack: this.#stackId },
+        this.#client,
+      );
+      const pending = mine.open(this.payload);
+      this.#mine = mine;
       this.#pendingOpen = pending;
       void pending.then(
         (response) => {
@@ -1559,11 +1556,8 @@ export class AppLayerController<
         },
       );
     } else if (!this.#open && this.#opened) {
-      if (this.#pendingOpen) {
-        const stack = this.#client.getStack(this.#stackId);
-        const layer = stack.find(this.options.key);
-        if (layer) stack.dismiss(layer, undefined as never);
-      }
+      const layer = this.#mine?.current;
+      if (layer) this.#mine?.stack.dismiss(layer, undefined as R);
       this.#opened = false;
       this.#pendingOpen = null;
     }

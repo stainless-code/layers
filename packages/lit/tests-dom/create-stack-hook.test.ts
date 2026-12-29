@@ -1,4 +1,8 @@
-import type { LayerComponentProps, LayerOptions } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerOptions,
+  StackOptions,
+} from "@stainless-code/layers";
 import { isPayloadValidationError, LayerClient } from "@stainless-code/layers";
 import { LitElement, html } from "lit";
 import { describe, expect, it, vi } from "vitest";
@@ -311,8 +315,12 @@ describe("Lit adapter — createStackHook", () => {
 describe("AppLayer — open() rejects", () => {
   let hostCount = 0;
 
-  function setup(options: Partial<LayerOptions<{ title: string }, boolean>>) {
+  function setup(
+    options: Partial<LayerOptions<{ title: string }, boolean>>,
+    stackOptions?: StackOptions,
+  ) {
     const client = new LayerClient();
+    client.ensureStack("modal", stackOptions);
     const onResolved = vi.fn();
     const { AppLayer } = createStackHook({ client, stack: "modal" });
     const layerOpts: LayerOptions<{ title: string }, boolean> = {
@@ -353,6 +361,64 @@ describe("AppLayer — open() rejects", () => {
     };
     return { client, host, stack, onResolved, setOpen };
   }
+
+  it("disconnecting closes only its own layer, not a live one with the same key", async () => {
+    const { client, host, stack, setOpen } = setup({ exitingDelay: 50 });
+    const answered = vi.fn();
+    void client
+      .open<{ title: string }, boolean>({
+        stack: "modal",
+        key: ["modal", "rejects"],
+        payload: { title: "Other" },
+        component: ModalDialogEl,
+      })
+      .then(answered);
+    await setOpen(true);
+    const phases = () =>
+      stack
+        .getSnapshot()
+        .map((l) => `${(l.payload as { title: string }).title}:${l.phase}`);
+    expect(phases()).toEqual(["Other:active", "Controlled:active"]);
+    host.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(phases()).toEqual(["Other:active", "Controlled:dismissed"]);
+    expect(answered).not.toHaveBeenCalled();
+  });
+
+  it("after a failed validation, closing leaves another same-key layer alone", async () => {
+    const { client, stack, setOpen } = setup({
+      validate: () => {
+        throw new Error("invalid");
+      },
+    });
+    expect(await collectUnhandled(() => setOpen(true))).toHaveLength(1);
+    void client.open({
+      stack: "modal",
+      key: ["modal", "rejects"],
+      payload: { title: "Other" },
+      component: ModalDialogEl,
+    });
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(1);
+  });
+
+  it("after onLoadError advance, closing leaves another same-key layer alone", async () => {
+    const error = new Error("load failed");
+    const { client, stack, setOpen } = setup(
+      { loadFn: () => Promise.reject(error) },
+      { scope: { strategy: "serial", onLoadError: "advance" } },
+    );
+    expect(await collectUnhandled(() => setOpen(true))).toEqual([error]);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    void client.open({
+      stack: "modal",
+      key: ["modal", "rejects"],
+      payload: { title: "Other" },
+      component: ModalDialogEl,
+    });
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(1);
+  });
 
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, setOpen } = setup({});

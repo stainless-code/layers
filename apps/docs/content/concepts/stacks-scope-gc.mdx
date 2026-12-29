@@ -31,9 +31,9 @@ Use serial scope for one-at-a-time flows — onboarding steps, queued confirms, 
 
 ## upsert and update
 
-**`upsert`** — with `upsert: true` on `layerOptions` (or via handle `.upsert(payload)`), reusing an active key updates its payload instead of stacking. Ideal for singleton toasts, snackbars, or progress indicators.
+**`upsert`** — with `upsert: true` on `layerOptions` (or via handle `.upsert(payload)`), reusing the key of a mounted or waiting layer replaces its payload instead of stacking. A layer that is already leaving is not reused; a new one opens. Ideal for singleton toasts, snackbars, or progress indicators.
 
-**`update`** — patch a mounted layer's payload (`stack.update(layer, patch)` or `call.update(patch)`). The stack API takes a **layer instance**; a handle's `.update(patch, { id? })` finds by key when `id` is omitted.
+**`update`** — patch a mounted layer's payload (`stack.update(layer, patch)` or `call.update(patch)`). The stack API takes a **layer instance**; a handle's `.update(patch, { id? })` finds the topmost live layer by key when `id` is omitted, and skips a layer that is already leaving.
 
 ## gcTime — dismissed-layer cache
 

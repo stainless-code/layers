@@ -118,6 +118,26 @@ describe("createLayer — control surface", () => {
     expect(await firstPending).toBe(false);
   });
 
+  it("dismiss and update do nothing when only a leaving layer has the key", async () => {
+    const client = new LayerClient();
+    const opts = layerOptions<{ n: number }, boolean>({
+      key: ["dup"],
+      exitingDelay: 50,
+    });
+    const handle = createLayer(opts, client);
+    const pending = handle.open({ n: 1 });
+    const id = handle.current!.id;
+    expect(await handle.dismiss(true)).toBe(true);
+
+    handle.update({ n: 2 });
+    handle.update({ n: 3 }, { id });
+    expect(handle.stack.getSnapshot()[0]?.payload.n).toBe(1);
+    expect(await handle.dismiss(false)).toBe(false);
+    expect(await handle.dismiss(false, { id, force: true })).toBe(false);
+    expect(handle.stack.find(["dup"])?.id).toBe(id);
+    expect(await pending).toBe(true);
+  });
+
   it("no-op dismiss returns false when no target", async () => {
     const client = new LayerClient();
     const handle = createLayer(

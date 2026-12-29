@@ -564,7 +564,7 @@ export class LayerStack<
         this.#reindex();
         this.#flush();
         this.#gcCache.maybeStore(layer);
-        if (this.#serial && !this.#hasActive()) {
+        if (this.#serial && this.#layers.length === 0) {
           const next = this.#scopeQueue.shift();
           if (next) {
             this.#dispatch("open", () => {

@@ -656,7 +656,13 @@ export function createStackHook<HostProps extends object = object>(
     onResolved,
   }: AppLayerProps<P, R>): null {
     const client = useLayerClient();
-    const openedRef = useRef<Promise<R> | null>(null);
+    const openedRef = useRef<LayerHandle<
+      P,
+      R,
+      DefaultLayerError,
+      unknown,
+      unknown
+    > | null>(null);
     const clientRef = useRef(client);
     clientRef.current = client;
     const optionsRef = useRef(options);
@@ -669,28 +675,30 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(() => {
       const c = clientRef.current;
       if (open && !openedRef.current) {
-        const pending = c.open<P, R>({
-          ...optionsRef.current,
-          stack: stackId,
-          payload: payloadRef.current,
-        } as OpenLayerOptions<P, R>);
-        openedRef.current = pending;
-        void pending.then(
+        const mine = createLayer<P, R>(
+          { ...optionsRef.current, stack: stackId },
+          c,
+        );
+        openedRef.current = mine;
+        void mine.open(payloadRef.current).then(
           (response) => {
+            // A newer open has taken over.
+            if (openedRef.current && openedRef.current !== mine) return;
             openedRef.current = null;
             onResolvedRef.current?.(response);
           },
           (error: unknown) => {
+            // A failed load stays mounted, and closing must still dismiss it.
+            if (openedRef.current === mine && !mine.current)
+              openedRef.current = null;
             // Real errors stay unhandled rejections, as with `void open()`.
             if (!isLayerCancelledError(error)) throw error;
-            if (openedRef.current === pending) openedRef.current = null;
           },
         );
       } else if (!open && openedRef.current) {
-        const stack = c.getStack(stackId);
-        const layer = stack.find(optionsRef.current.key);
-        if (layer) {
-          stack.dismiss(layer, undefined);
+        const { stack, current } = openedRef.current;
+        if (current) {
+          stack.dismiss(current, undefined as R);
         }
         openedRef.current = null;
       }
@@ -699,10 +707,9 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(
       () => () => {
         if (openedRef.current) {
-          const stack = clientRef.current.getStack(stackId);
-          const layer = stack.find(optionsRef.current.key);
-          if (layer) {
-            stack.dismiss(layer, undefined);
+          const { stack, current } = openedRef.current;
+          if (current) {
+            stack.dismiss(current, undefined as R);
           }
           openedRef.current = null;
         }

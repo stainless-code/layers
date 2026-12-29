@@ -655,36 +655,35 @@ export function createStackHook<HostProps extends object = object>(
 
   function AppLayer<P, R = void>(props: AppLayerProps<P, R>): null {
     const client = useLayerClient();
-    let opened: Promise<R> | null = null;
+    let opened: LayerHandle<P, R, DefaultLayerError, unknown, unknown> | null =
+      null;
 
     createEffect(() => {
       const isOpen = props.open;
       if (isOpen && !opened) {
-        const pending = client.open<P, R>(
-          untrack(() => ({
-            ...props.options,
-            stack: stackId,
-            payload: props.payload,
-          })) as OpenLayerOptions<P, R>,
+        const mine = createLayer<P, R>(
+          untrack(() => ({ ...props.options, stack: stackId })),
+          client,
         );
-        opened = pending;
-        void pending.then(
+        opened = mine;
+        void mine.open(untrack(() => props.payload)).then(
           (response) => {
+            // A newer open has taken over.
+            if (opened && opened !== mine) return;
             opened = null;
             untrack(() => props.onResolved)?.(response);
           },
           (error: unknown) => {
+            // A failed load stays mounted, and closing must still dismiss it.
+            if (opened === mine && !mine.current) opened = null;
             // Real errors stay unhandled rejections, as with `void open()`.
             if (!isLayerCancelledError(error)) throw error;
-            if (opened === pending) opened = null;
           },
         );
       } else if (!isOpen && opened) {
-        const opts = untrack(() => props.options);
-        const stack = client.getStack(stackId);
-        const layer = stack.find(opts.key);
-        if (layer) {
-          stack.dismiss(layer, undefined);
+        const { stack, current } = opened;
+        if (current) {
+          stack.dismiss(current, undefined as R);
         }
         opened = null;
       }
@@ -692,11 +691,9 @@ export function createStackHook<HostProps extends object = object>(
 
     onCleanup(() => {
       if (opened) {
-        const opts = untrack(() => props.options);
-        const stack = client.getStack(stackId);
-        const layer = stack.find(opts.key);
-        if (layer) {
-          stack.dismiss(layer, undefined);
+        const { stack, current } = opened;
+        if (current) {
+          stack.dismiss(current, undefined as R);
         }
         opened = null;
       }
