@@ -1,0 +1,20 @@
+[
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "package": "domutils",
+    "reason": "Only builds the website, through epub-gen-memory in Blume. The fix is in domutils 4, which it doesn't accept.",
+    "expires": "2027-03-02"
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "package": "domutils",
+    "reason": "Only builds the website, through epub-gen-memory in Blume. The fix is in domutils 4, which it doesn't accept.",
+    "expires": "2027-03-02"
+  },
+  {
+    "id": "GHSA-wp8c-jm64-5g84",
+    "package": "parse5",
+    "reason": "Only compiles the devtools panel, from our own source, through babel-preset-solid. The fix is in parse5 8, which it doesn't accept.",
+    "expires": "2027-03-02"
+  }
+]
