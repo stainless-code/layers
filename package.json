@@ -90,7 +90,7 @@
     "nanoid": "3.3.18",
     "path-to-regexp": "6.3.0",
     "takumi-js": "2.13.7",
-    "tar": "8.0.5",
+    "tar": "8.1.6",
     "tinypool": "2.1.2",
     "yuku-parser": "0.6.5",
     "zod": "4.6.7"
