@@ -101,6 +101,8 @@ stack.cancelQueued(["confirm", "remove"], false, { id: queuedState.id }); // [!c
 
 On a wired handle, `confirmLayer.cancelQueued(false)` is FIFO for the bound key; `confirmLayer.cancelQueued(false, { id })` targets one row.
 
+`dismiss` on a waiting layer follows the same rule as on a mounted one: blockers may veto it and `open()` resolves with the response, but the layer leaves the queue at once and never mounts. `confirmLayer.dismiss(false)` takes the mounted layer with the bound key first, then the newest waiting one.
+
 ## Handle failed loads
 
 By default (`onLoadError: "block"`), a rejecting `loadFn` leaves `phase: "error"` mounted. That layer still occupies the lane — queued work waits, and further opens queue — until you dismiss it from error UI or `catch`.

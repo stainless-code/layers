@@ -90,7 +90,7 @@ class LayerStack {
 | `getQueuedSnapshot` | Serial-scope queue — layers waiting behind the occupying layer                                                            |
 | `subscribe`         | Register for snapshot changes (batched via `notifyManager`)                                                               |
 | `find`              | Topmost live layer for a logical key (key signature); a leaving layer only when no live one has the key                   |
-| `dismiss`           | Resolve one layer; response optional when `undefined extends R` (`EndArgs`); blockers may veto                            |
+| `dismiss`           | Resolve one layer, mounted or waiting; response optional when `undefined extends R` (`EndArgs`); blockers may veto        |
 | `cancelQueued`      | Resolve a serial `queued` layer without mounting; same response gate; omit `{ id }` → FIFO, `{ id }` → exact match      |
 | `addBlocker`        | Stack-scoped dismiss gate; returns a disposer                                                                             |
 

@@ -165,3 +165,37 @@ describe("createLayerGroup — dispose", () => {
     void childPending;
   });
 });
+
+describe("createLayerGroup — waiting layers", () => {
+  it("a parent that goes takes waiting children along", async () => {
+    for (const parentWaits of [false, true]) {
+      const client = new LayerClient();
+      const drawer = client.ensureStack("drawer", {
+        scope: { strategy: "serial" },
+      });
+      if (parentWaits) drawer.open({ key: ["first"], payload: {} });
+      const parent = drawer.open({ key: ["parent"], payload: {} });
+      const owner = { stackId: drawer.id, layerId: parent.id };
+      const childStack = client.ensureStack(childStackId(owner), {
+        scope: { strategy: "serial" },
+      });
+      const group = createLayerGroup(client, owner);
+      const children = ["a", "b", "c"].map((key) =>
+        group.open({ key: [key], payload: {} }).catch((e: unknown) => e),
+      );
+      const middle = childStack.getQueuedSnapshot()[0]!;
+      expect(
+        childStack.cancelQueued(middle.key, undefined, { id: middle.id }),
+      ).toBe(true);
+
+      await drawer.dismiss(parent, undefined);
+      expect(drawer.getQueuedSnapshot()).toHaveLength(0);
+      expect(childStack.getSnapshot()).toHaveLength(0);
+      expect(childStack.getQueuedSnapshot()).toHaveLength(0);
+      const [a, b, c] = await Promise.all(children);
+      expect(isLayerCancelledError(a)).toBe(true);
+      expect(b).toBeUndefined();
+      expect(isLayerCancelledError(c)).toBe(true);
+    }
+  });
+});

@@ -170,6 +170,56 @@ describe("createLayer — control surface", () => {
   });
 });
 
+describe("createLayer — dismiss while waiting", () => {
+  function setup() {
+    const client = new LayerClient();
+    client.ensureStack("s", { scope: { strategy: "serial" } });
+    const handle = createLayer(
+      layerOptions<{ n: number }, string>({
+        stack: "s",
+        key: ["w"],
+        exitingDelay: 50,
+      }),
+      client,
+    );
+    const other = createLayer(
+      layerOptions<void, void>({ stack: "s", key: ["other"] }),
+      client,
+    );
+    const waiting = () =>
+      handle.stack.getQueuedSnapshot().map((l) => l.payload.n);
+    return { handle, other, waiting };
+  }
+
+  it("dismiss by id takes exactly that waiting layer", async () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    const first = handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    const { id } = handle.stack.getQueuedSnapshot()[0]!;
+    expect(await other.dismiss(undefined, { id })).toBe(false);
+    expect(await handle.dismiss("x", { id })).toBe(true);
+    expect(await first).toBe("x");
+    expect(waiting()).toEqual([2]);
+  });
+
+  it("dismiss by key takes the mounted layer first, then the newest waiting one", async () => {
+    const { handle, waiting } = setup();
+    const answers = [1, 2, 3].map((n) => handle.open({ n }));
+    await handle.dismiss("mounted");
+    expect(await answers[0]).toBe("mounted");
+    expect(waiting()).toEqual([2, 3]);
+
+    await handle.dismiss("newest");
+    expect(await answers[2]).toBe("newest");
+    expect(waiting()).toEqual([2]);
+    await handle.dismiss("last");
+    expect(await answers[1]).toBe("last");
+    expect(waiting()).toEqual([]);
+    expect(await handle.dismiss("nobody")).toBe(false);
+  });
+});
+
 describe("createLayer — cancelQueued", () => {
   it("cancelQueued() omits response for void R", async () => {
     const client = new LayerClient({

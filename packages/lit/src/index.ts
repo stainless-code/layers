@@ -5,6 +5,7 @@ import type {
   DefaultLayerError,
   ErrorOf,
   InferValidatorOutput,
+  Layer,
   LayerCallContext,
   LayerComponentProps,
   LayerGroupOptions,
@@ -1454,6 +1455,12 @@ export interface AppLayerProps<P, R = unknown> {
   onResolved?: (response: R) => void;
 }
 
+/** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
+interface Opened<P, R> {
+  stack: LayerStack<P, R>;
+  layer?: Layer<P, R>;
+}
+
 /**
  * Reactive controller for a controlled layer bound to one stack. Set `.open` to
  * `true` to open and `false` to dismiss; `.payload` / `.options` / `.onResolved`
@@ -1468,7 +1475,7 @@ export class AppLayerController<
   #opened = false;
   #connected = false;
   #pendingOpen: Promise<R> | null = null;
-  #mine: LayerHandle<P, R, DefaultLayerError, unknown, unknown> | null = null;
+  #mine: Opened<P, R> | null = null;
 
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
@@ -1520,8 +1527,8 @@ export class AppLayerController<
     if (!pending || !mine) return;
 
     const dismissIfMounted = (): void => {
-      const layer = mine.current;
-      if (layer) mine.stack.dismiss(layer, undefined as R);
+      const { stack, layer } = mine;
+      if (layer) stack.dismiss(layer, undefined as R);
     };
 
     dismissIfMounted();
@@ -1533,17 +1540,19 @@ export class AppLayerController<
     if (!this.#client) return;
     if (this.#open && !this.#opened) {
       this.#opened = true;
-      const mine = createLayer<P, R>(
-        { ...this.options, stack: this.#stackId },
-        this.#client,
-      );
+      const stack = this.#client.getStack(
+        this.#stackId,
+      ) as unknown as LayerStack<P, R>;
+      const mine: Opened<P, R> = { stack };
       this.#mine = mine;
-      const pending = mine.open(this.payload);
+      const layer = stack.open({ ...this.options, payload: this.payload });
+      mine.layer = layer;
+      const pending = layer.promise.promise;
       if (this.#opened && this.#mine === mine) {
         this.#pendingOpen = pending;
-      } else if (mine.current) {
-        // Closed while it opened, before `mine.current` was set.
-        mine.stack.dismiss(mine.current, undefined as R);
+      } else {
+        // Closed while it opened, before `mine.layer` was set.
+        stack.dismiss(layer, undefined as R);
       }
       void pending.then(
         (response) => {
@@ -1553,6 +1562,8 @@ export class AppLayerController<
           this.onResolved?.(response);
         },
         (error: unknown) => {
+          // A failed load stays mounted, and closing must still dismiss it.
+          if (!stack.getLayer(layer.id)) mine.layer = undefined;
           // Real errors stay unhandled rejections, as with `void open()`.
           if (!isLayerCancelledError(error)) throw error;
           // `#opened` stays set: hosts assign `.open` on every render, and a
@@ -1561,7 +1572,7 @@ export class AppLayerController<
         },
       );
     } else if (!this.#open && this.#opened) {
-      const layer = this.#mine?.current;
+      const layer = this.#mine?.layer;
       if (layer) this.#mine?.stack.dismiss(layer, undefined as R);
       this.#opened = false;
       this.#pendingOpen = null;

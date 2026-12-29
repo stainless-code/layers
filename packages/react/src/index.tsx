@@ -3,6 +3,7 @@ import type {
   DefaultLayerError,
   ErrorOf,
   InferValidatorOutput,
+  Layer,
   LayerCallContext,
   LayerComponentProps,
   LayerGroupOptions,
@@ -601,6 +602,12 @@ export interface StackHook<HostProps> {
   AppLayer: <P, R = void>(props: AppLayerProps<P, R>) => null;
 }
 
+/** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
+interface Opened<P, R> {
+  stack: LayerStack<P, R>;
+  layer?: Layer<P, R>;
+}
+
 /** Create provider, host, controlled-layer, and access hooks bound to one stack. */
 export function createStackHook<HostProps extends object = object>(
   config: {
@@ -656,13 +663,8 @@ export function createStackHook<HostProps extends object = object>(
     onResolved,
   }: AppLayerProps<P, R>): null {
     const client = useLayerClient();
-    const openedRef = useRef<LayerHandle<
-      P,
-      R,
-      DefaultLayerError,
-      unknown,
-      unknown
-    > | null>(null);
+    const openedRef = useRef<Opened<P, R> | null>(null);
+    const latestRef = useRef<Opened<P, R> | null>(null);
     const clientRef = useRef(client);
     clientRef.current = client;
     const optionsRef = useRef(options);
@@ -675,30 +677,36 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(() => {
       const c = clientRef.current;
       if (open && !openedRef.current) {
-        const mine = createLayer<P, R>(
-          { ...optionsRef.current, stack: stackId },
-          c,
-        );
+        const stack = c.getStack(stackId) as unknown as LayerStack<P, R>;
+        const mine: Opened<P, R> = { stack };
         openedRef.current = mine;
-        void mine.open(payloadRef.current).then(
+        latestRef.current = mine;
+        const layer = stack.open({
+          ...optionsRef.current,
+          payload: payloadRef.current,
+        });
+        mine.layer = layer;
+        // Closed while it opened, before `mine.layer` was set.
+        if (openedRef.current !== mine) stack.dismiss(layer, undefined as R);
+        void layer.promise.promise.then(
           (response) => {
             // A newer open has taken over.
-            if (openedRef.current && openedRef.current !== mine) return;
+            if (latestRef.current !== mine) return;
             openedRef.current = null;
             onResolvedRef.current?.(response);
           },
           (error: unknown) => {
             // A failed load stays mounted, and closing must still dismiss it.
-            if (openedRef.current === mine && !mine.current)
+            if (openedRef.current === mine && !stack.getLayer(layer.id))
               openedRef.current = null;
             // Real errors stay unhandled rejections, as with `void open()`.
             if (!isLayerCancelledError(error)) throw error;
           },
         );
       } else if (!open && openedRef.current) {
-        const { stack, current } = openedRef.current;
-        if (current) {
-          stack.dismiss(current, undefined as R);
+        const { stack, layer } = openedRef.current;
+        if (layer) {
+          stack.dismiss(layer, undefined as R);
         }
         openedRef.current = null;
       }
@@ -707,9 +715,9 @@ export function createStackHook<HostProps extends object = object>(
     useEffect(
       () => () => {
         if (openedRef.current) {
-          const { stack, current } = openedRef.current;
-          if (current) {
-            stack.dismiss(current, undefined as R);
+          const { stack, layer } = openedRef.current;
+          if (layer) {
+            stack.dismiss(layer, undefined as R);
           }
           openedRef.current = null;
         }

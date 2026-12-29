@@ -99,17 +99,20 @@ export class LayerStack<
     );
   }
 
-  /** The unanswered layer `upsert` reuses: mounted first, then waiting. */
-  #findUnanswered(key: LayerKey): Layer<P, R, E, D> | undefined {
-    const mounted = this.find(key);
-    if (mounted && mounted.state.phase !== "dismissed") {
-      return mounted;
-    }
+  /**
+   * @internal Topmost live mounted layer for the key, else the newest waiting
+   * one. `id` narrows it to one instance.
+   */
+  findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
-    return this.#scopeQueue.findLast(
-      ({ layer }) =>
-        layer.state.phase === "queued" && keySignature(layer.key) === sig,
-    )?.layer;
+    const matches = (l: Layer<P, R, E, D>) =>
+      l.state.phase !== "dismissed" &&
+      keySignature(l.key) === sig &&
+      (id === undefined || l.id === id);
+    return (
+      this.#layers.findLast(matches) ??
+      this.#scopeQueue.findLast((entry) => matches(entry.layer))?.layer
+    );
   }
 
   addBlocker(fn: StackBlockerFn): () => void {
@@ -153,7 +156,7 @@ export class LayerStack<
       }
 
       if (opts.upsert) {
-        const existing = this.#findUnanswered(opts.key);
+        const existing = this.findUnanswered(opts.key);
         if (existing) {
           this.#dispatch("update", () => {
             existing.setPartial({ payload });
@@ -275,6 +278,7 @@ export class LayerStack<
   /**
    * Resolves the caller and aborts in-flight loading.
    * Exiting layers remain mounted until their transition settles.
+   * A waiting layer follows the same rule, but leaves the queue at once and never mounts.
    * Response may be omitted when `undefined extends R` ({@link EndArgs}).
    */
   dismiss(layer: Layer<P, R, E, D>, ...args: EndArgs<R>): Promise<boolean> {
@@ -351,13 +355,16 @@ export class LayerStack<
     if (layer.state.phase === "dismissed") {
       return;
     }
+    const queue = this.#scopeQueue.filter((entry) => entry.layer !== layer);
+    const waiting = queue.length < this.#scopeQueue.length;
     notifyManager.batch(() => {
       this.#dispatch("dismiss", () => {
+        this.#scopeQueue = queue;
         layer.abort();
         layer.resolve(response);
         layer.setPartial({
           phase: "dismissed",
-          transition: "exiting",
+          transition: waiting ? "settled" : "exiting",
           ended: true,
           response,
           dismissing: false,
@@ -366,7 +373,7 @@ export class LayerStack<
         this.onLayerDismiss?.(layer);
       });
     });
-    if (layer.exitingDelay > 0) {
+    if (layer.exitingDelay > 0 && !waiting) {
       layer.exitTimer = setTimeout(
         () => this.#remove(layer),
         layer.exitingDelay,

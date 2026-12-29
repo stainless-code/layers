@@ -359,6 +359,61 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(1);
   });
 
+  it("closing while it waits takes it out of the queue; it opens again", async () => {
+    const { client, stack, onResolved, click } = setup(
+      { exitingDelay: 50 },
+      { scope: { strategy: "serial" } },
+    );
+    void client.open({ stack: "modal", key: ["first"], payload: 0 });
+    await click("Show");
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    await click("Hide");
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    expect(onResolved.mock.calls).toEqual([[undefined]]);
+
+    await click("Show");
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    await stack.dismiss(stack.find(["first"])!, undefined);
+    expect(stack.getSnapshot().map((l) => l.key)).toEqual([
+      ["modal", "rejects"],
+    ]);
+  });
+
+  it("unmounting while it waits takes it out of the queue", async () => {
+    const { client, stack, click } = setup(
+      {},
+      { scope: { strategy: "serial" } },
+    );
+    void client.open({ stack: "modal", key: ["first"], payload: 0 });
+    await click("Show");
+    cleanup();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    await stack.dismiss(stack.find(["first"])!, undefined);
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("the late answer of an old open does not reach onResolved", async () => {
+    const { stack, onResolved, click } = setup({});
+    let release!: () => void;
+    const gate = new Promise<boolean>((r) => {
+      release = () => r(true);
+    });
+    await click("Show");
+    const old = stack.getSnapshot()[0]!.id;
+    stack.addBlocker((l) => (l.id === old ? gate : true));
+    await click("Hide");
+    await click("Show");
+    const next = stack.getSnapshot()[1]!.id;
+    await stack.dismiss(stack.getLayer(next)!, true as never);
+    expect(onResolved.mock.calls).toEqual([[true]]);
+
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved.mock.calls).toEqual([[true]]);
+  });
+
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, click } = setup({});
     const unhandled = await collectUnhandled(async () => {
