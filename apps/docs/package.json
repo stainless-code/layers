@@ -27,8 +27,8 @@
     "react-dom": "19.2.7"
   },
   "devDependencies": {
-    "@analogjs/astro-angular": "2.6.3",
-    "@angular/core": "22.0.7",
+    "@analogjs/astro-angular": "3.2.1",
+    "@angular/core": "22.3.4",
     "@astrojs/preact": "6.0.1",
     "@astrojs/solid-js": "7.0.1",
     "@astrojs/svelte": "9.0.1",
@@ -47,10 +47,10 @@
     "lit": "3.3.3",
     "preact": "10.29.7",
     "react-aria-components": "1.19.0",
-    "solid-js": "1.9.14",
+    "solid-js": "1.9.21",
     "svelte": "5.56.6",
     "svelte-check": "4.7.3",
-    "vue": "3.5.40",
+    "vue": "3.5.48",
     "vue-tsc": "3.3.7"
   }
 }

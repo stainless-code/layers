@@ -60,16 +60,16 @@
     "@stainless-code/layers": "workspace:*"
   },
   "devDependencies": {
-    "@analogjs/vite-plugin-angular": "2.6.3",
-    "@analogjs/vitest-angular": "2.6.3",
-    "@angular/build": "22.0.7",
-    "@angular/common": "22.0.7",
-    "@angular/compiler": "22.0.7",
-    "@angular/compiler-cli": "22.0.7",
-    "@angular/core": "22.0.7",
-    "@angular/platform-browser": "22.0.7",
+    "@analogjs/vite-plugin-angular": "3.2.1",
+    "@analogjs/vitest-angular": "3.2.1",
+    "@angular/build": "22.3.2",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/compiler-cli": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
     "jsdom": "29.1.1",
-    "vitest": "4.1.10",
+    "vitest": "4.1.12",
     "zone.js": "^0.16.2"
   },
   "peerDependencies": {
