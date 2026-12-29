@@ -337,6 +337,139 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(0);
   });
 
+  it("closing while it waits takes it out of the queue; it opens again", async () => {
+    const { client, stack, onResolved, click } = setup(
+      { exitingDelay: 50 },
+      { scope: { strategy: "serial" } },
+    );
+    void client.open({ stack: "modal", key: ["first"], payload: 0 });
+    await click("Show");
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    await click("Hide");
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    expect(onResolved.mock.calls).toEqual([[undefined]]);
+
+    await click("Show");
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    await stack.dismiss(stack.find(["first"])!, undefined);
+    expect(stack.getSnapshot().map((l) => l.key)).toEqual([
+      ["modal", "rejects"],
+    ]);
+  });
+
+  it("unmounting while it waits takes it out of the queue", async () => {
+    const { client, stack, click } = setup(
+      {},
+      { scope: { strategy: "serial" } },
+    );
+    void client.open({ stack: "modal", key: ["first"], payload: 0 });
+    await click("Show");
+    cleanup();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    await stack.dismiss(stack.find(["first"])!, undefined);
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("the late answer of an old open does not reach onResolved", async () => {
+    const { stack, onResolved, click } = setup({});
+    let release!: () => void;
+    const gate = new Promise<boolean>((r) => {
+      release = () => r(true);
+    });
+    await click("Show");
+    const old = stack.getSnapshot()[0]!.id;
+    stack.addBlocker((l) => (l.id === old ? gate : true));
+    await click("Hide");
+    await click("Show");
+    const next = stack.getSnapshot()[1]!.id;
+    await stack.dismiss(stack.getLayer(next)!, true as never);
+    expect(onResolved.mock.calls).toEqual([[true]]);
+
+    release();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved.mock.calls).toEqual([[true]]);
+  });
+
+  it("two on a serial stack, closed or unmounted together: the second never mounts", async () => {
+    for (const leave of ["close", "unmount"]) {
+      const client = new LayerClient();
+      const stack = client.ensureStack("modal", {
+        scope: { strategy: "serial" },
+      });
+      const loadFn = vi.fn(() => 1);
+      const tick = () => new Promise((r) => setTimeout(r, 20));
+      const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+      const ui = (open: boolean) => (
+        <StackProvider client={client}>
+          <AppLayer options={{ key: ["a"], loadFn }} open={open} payload={1} />
+          <AppLayer options={{ key: ["b"], loadFn }} open={open} payload={2} />
+        </StackProvider>
+      );
+      const view = render(ui(true));
+      await tick();
+      expect(stack.getSnapshot()).toHaveLength(1);
+      expect(stack.getQueuedSnapshot()).toHaveLength(1);
+      loadFn.mockClear();
+      if (leave === "close") view.rerender(ui(false));
+      else view.unmount();
+      await tick();
+      expect(loadFn).not.toHaveBeenCalled();
+      expect(stack.getSnapshot()).toHaveLength(0);
+      expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    }
+  });
+
+  it("with upsert, reopening while the close is undecided keeps one layer", async () => {
+    for (const allow of [false, true]) {
+      const { client, stack, onResolved, click } = setup(
+        { upsert: true },
+        { scope: { strategy: "serial" } },
+      );
+      void client.open({ stack: "modal", key: ["first"], payload: 0 });
+      let decide!: (allow: boolean) => void;
+      const gate = new Promise<boolean>((r) => {
+        decide = r;
+      });
+      await click("Show");
+      const stop = stack.addBlocker(() => gate);
+      await click("Hide");
+      await click("Show");
+      stop();
+      expect(stack.getQueuedSnapshot()).toHaveLength(1);
+      decide(allow);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(stack.getQueuedSnapshot()).toHaveLength(allow ? 0 : 1);
+      expect(onResolved.mock.calls).toEqual(allow ? [[undefined]] : []);
+
+      await stack.dismiss(stack.find(["first"])!, undefined);
+      if (allow) {
+        await click("Hide");
+        await click("Show");
+      }
+      expect(stack.getSnapshot().map((l) => [l.key, l.phase])).toEqual([
+        [["modal", "rejects"], "active"],
+      ]);
+      await click("Hide");
+      expect(stack.getSnapshot()).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  it("after a failed validation, closing asks no blocker", async () => {
+    const { stack, click } = setup({
+      validate: () => {
+        throw new Error("invalid");
+      },
+    });
+    const blocker = vi.fn(() => true);
+    stack.addBlocker(blocker);
+    await collectUnhandled(() => click("Show"));
+    await click("Hide");
+    expect(blocker).not.toHaveBeenCalled();
+  });
+
   it("cancelAll is quiet, and the layer opens again", async () => {
     const { stack, onResolved, click } = setup({});
     const unhandled = await collectUnhandled(async () => {

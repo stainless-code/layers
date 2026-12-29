@@ -67,6 +67,23 @@ describe("live-actions", () => {
     await a;
   });
 
+  it("actions skip a layer that was dismissed while it waited", async () => {
+    const client = new LayerClient();
+    const stack = client.ensureStack("default", {
+      scope: { strategy: "serial" },
+    });
+    const [a, b, c] = ["a", "b", "c"].map((key) =>
+      stack.open({ key: [key], payload: {} }),
+    );
+    await stack.dismiss(b!, undefined);
+    expect(cancelQueuedHead(client, "default")).toBe(true);
+    expect(c!.state.phase).toBe("dismissed");
+    expect(cancelQueuedHead(client, "default")).toBe(false);
+    await softDismissTop(client, "default");
+    expect(a!.state.phase).toBe("dismissed");
+    expect(softDismissTop(client, "default")).toBe(false);
+  });
+
   it("forceDismissTop bypasses blockers", async () => {
     const client = new LayerClient();
     const openPromise = client.open({

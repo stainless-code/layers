@@ -127,7 +127,7 @@ call.dismiss(...args: EndArgs<R>): Promise<boolean>;
 
 Response optional when `undefined extends R` (same gate as `PayloadArg`). Return value = "did it dismiss?". `{ force: true }` bypasses blockers. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately. Predicate throw/reject = veto (fail-closed; dev warning).
 
-**Paths** — honor blockers: `end`/`dismiss` (user intent). Skip: `cancelQueued` (serial, never mounted), `cancelAll` (system teardown). **Layer-group cascade** (`onLayerDismiss` → `#drainChildStacks` → `cancelAll`) rejects child `open()` with `LayerCancelledError` — guard the parent instead.
+**Paths** — honor blockers: `end`/`dismiss` (user intent), also on a waiting layer named by instance or id, which keeps its place and holds the queue at its turn until they decide. Skip: `cancelQueued` (serial, never mounted), `cancelAll` (system teardown). **Layer-group cascade** (`onLayerDismiss` → `#drainChildStacks` → `cancelAll`) rejects child `open()` with `LayerCancelledError` — guard the parent instead.
 
 **`dismissAll` modes** — `stack.dismissAll(...args: DismissAllArgs<R>)` is async:
 

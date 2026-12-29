@@ -836,6 +836,278 @@ describe("LayerStack — scope serial", () => {
   });
 });
 
+describe("LayerStack — dismiss while waiting", () => {
+  function serial() {
+    const stack = new LayerStack<{ n: number }, number | undefined>("s", {
+      scope: { strategy: "serial" },
+    });
+    const open = (key: string, extra: { exitingDelay?: number } = {}) =>
+      stack.open({ key: [key], payload: { n: 0 }, ...extra });
+    const waiting = () => stack.getQueuedSnapshot().map((l) => l.id);
+    const mounted = () => stack.getSnapshot().map((l) => l.id);
+    return { stack, open, waiting, mounted };
+  }
+
+  it("resolves with the response, leaves the queue at once and never mounts", async () => {
+    const { stack, open, waiting, mounted } = serial();
+    const a = open("a");
+    const b = open("b", { exitingDelay: 50 });
+    const c = open("c");
+    expect(await stack.dismiss(b, 7)).toBe(true);
+    expect(await b.promise.promise).toBe(7);
+    expect(b.state.phase).toBe("dismissed");
+    expect(b.state.transition).toBe("settled");
+    expect(mounted()).toEqual([a.id]);
+    expect(waiting()).toEqual([c.id]);
+
+    await stack.dismiss(c);
+    expect(await c.promise.promise).toBeUndefined();
+    expect(waiting()).toEqual([]);
+    await stack.dismiss(a, 1);
+    expect(mounted()).toEqual([]);
+  });
+
+  it("blockers can veto it; force skips them", async () => {
+    const { stack, open, waiting } = serial();
+    open("a");
+    const b = open("b");
+    const c = open("c");
+    const stop = stack.addBlocker((l) => l.id !== b.id);
+    c.addBlocker(() => false);
+    expect(await stack.dismiss(b, 1)).toBe(false);
+    expect(await stack.dismiss(c, 1)).toBe(false);
+    expect(waiting()).toEqual([b.id, c.id]);
+    expect(stack.getQueuedSnapshot()[0]?.dismissing).toBe(false);
+
+    expect(await stack.dismiss(c, 2, { force: true })).toBe(true);
+    expect(waiting()).toEqual([b.id]);
+    stop();
+    expect(await stack.dismiss(b, 3)).toBe(true);
+    expect(waiting()).toEqual([]);
+  });
+
+  it("dismissed in the same tick as the occupant, it never mounts or loads", async () => {
+    const { stack, open, mounted, waiting } = serial();
+    const loaded: string[] = [];
+    const a = open("a");
+    const b = stack.open({
+      key: ["b"],
+      payload: { n: 0 },
+      loadFn: () => loaded.push("b"),
+    });
+    const c = open("c");
+    const first = stack.dismiss(a, 1);
+    const second = stack.dismiss(b, 2);
+    expect(b.state.phase).toBe("dismissed");
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(loaded).toEqual([]);
+    expect(mounted()).toEqual([c.id]);
+    expect(waiting()).toEqual([]);
+  });
+
+  it("does not mount while its blockers decide; the queue behind it waits too", async () => {
+    const { stack, open, waiting, mounted } = serial();
+    const a = open("a");
+    const b = open("b");
+    const c = open("c");
+    const gate = deferred<boolean>();
+    b.addBlocker(() => gate.promise);
+    const dismissed = stack.dismiss(b, 1);
+    await stack.dismiss(a, 1);
+    const d = open("d");
+    expect(mounted()).toEqual([]);
+    expect(waiting()).toEqual([b.id, c.id, d.id]);
+
+    gate.resolve(true);
+    expect(await dismissed).toBe(true);
+    expect(mounted()).toEqual([c.id]);
+    expect(waiting()).toEqual([d.id]);
+  });
+
+  it("a late veto mounts it at once when its turn has come, else at its turn", async () => {
+    const { stack, open, waiting, mounted } = serial();
+    const a = open("a");
+    const b = open("b");
+    const c = open("c");
+    const gates = [deferred<boolean>(), deferred<boolean>()] as const;
+    b.addBlocker(() => gates[0].promise);
+    c.addBlocker(() => gates[1].promise);
+    const answers = [stack.dismiss(b, 1), stack.dismiss(c, 1)];
+    await stack.dismiss(a, 1);
+    gates[1].resolve(false);
+    expect(await answers[1]).toBe(false);
+    expect(mounted()).toEqual([]);
+    expect(waiting()).toEqual([b.id, c.id]);
+
+    gates[0].resolve(false);
+    expect(await answers[0]).toBe(false);
+    expect(mounted()).toEqual([b.id]);
+    expect(waiting()).toEqual([c.id]);
+    await stack.dismiss(b, 1, { force: true });
+    expect(mounted()).toEqual([c.id]);
+  });
+
+  it("force and cancelQueued end the wait for a blocker that never answers", async () => {
+    for (const end of ["force", "cancelQueued"]) {
+      const { stack, open, waiting, mounted } = serial();
+      const a = open("a");
+      const b = open("b", { exitingDelay: 50 });
+      const c = open("c");
+      b.addBlocker(() => new Promise<boolean>(() => {}));
+      void stack.dismiss(b, 1);
+      await stack.dismiss(a, 1);
+      expect(mounted()).toEqual([]);
+      if (end === "force") void stack.dismiss(b, 2, { force: true });
+      else stack.cancelQueued(["b"], 2);
+      expect(mounted()).toEqual([c.id]);
+      expect(waiting()).toEqual([]);
+      expect(await b.promise.promise).toBe(2);
+    }
+  });
+
+  it("dismissAll and cancelAll end it too, and the stack opens again", async () => {
+    for (const end of ["dismissAll", "cancelAll"]) {
+      const { stack, open, waiting, mounted } = serial();
+      const a = open("a");
+      const b = open("b");
+      const c = open("c");
+      b.addBlocker(() => new Promise<boolean>(() => {}));
+      void stack.dismiss(b, 1);
+      await stack.dismiss(a, 1);
+      if (end === "dismissAll") await stack.dismissAll(2);
+      else await stack.cancelAll();
+      expect(waiting()).toEqual([]);
+      for (const layer of [b, c]) {
+        const answer = await layer.promise.promise.catch((e: unknown) => e);
+        if (end === "dismissAll") expect(answer).toBe(2);
+        else expect(isLayerCancelledError(answer)).toBe(true);
+      }
+      const d = open("d");
+      expect(mounted()).toEqual([d.id]);
+    }
+  });
+
+  it("the first answer wins when the queue is cleared while a blocker thinks", async () => {
+    const { stack, open } = serial();
+    open("a");
+    const b = open("b");
+    const c = open("c");
+    const gate = deferred<boolean>();
+    stack.addBlocker(() => gate.promise);
+    const first = stack.dismiss(b, 1);
+    const second = stack.dismiss(c, 1);
+    expect(stack.cancelQueued(["b"], 2)).toBe(true);
+    await stack.cancelAll();
+    gate.resolve(true);
+    expect(await first).toBe(true);
+    expect(await second).toBe(true);
+    expect(await b.promise.promise).toBe(2);
+    await expect(c.promise.promise).rejects.toBeInstanceOf(LayerCancelledError);
+  });
+
+  it("upsert skips a layer that nothing can keep any more", async () => {
+    const { stack, open } = serial();
+    const a = open("a");
+    const b = open("b");
+    const dismissed = [stack.dismiss(a, 1), stack.dismiss(b, 1)];
+    for (const old of [a, b]) {
+      const next = stack.open({
+        key: old.key,
+        payload: { n: 2 },
+        upsert: true,
+      });
+      expect(next).not.toBe(old);
+      expect(old.state.payload.n).toBe(0);
+      expect(next.promise.settled).toBe(false);
+    }
+    await Promise.all(dismissed);
+  });
+
+  it("cancelQueued with an id that is undefined names nobody", () => {
+    const { stack, open, waiting } = serial();
+    open("a");
+    const b = open("b");
+    expect(stack.cancelQueued(["b"], 1, { id: undefined })).toBe(false);
+    expect(waiting()).toEqual([b.id]);
+    expect(stack.cancelQueued(["b"], 1, {})).toBe(true);
+  });
+
+  it("upsert afterwards opens a new layer", async () => {
+    const { stack, open, waiting } = serial();
+    open("a");
+    const b = open("b");
+    await stack.dismiss(b, 1);
+    const next = stack.open({ key: ["b"], payload: { n: 2 }, upsert: true });
+    expect(next).not.toBe(b);
+    expect(waiting()).toEqual([next.id]);
+    expect(next.promise.settled).toBe(false);
+  });
+});
+
+describe("LayerStack — upsert while blockers decide", () => {
+  function setup(where: "serial" | "parallel" | "waiting") {
+    const stack = new LayerStack<{ pct: number }, string>("s", {
+      scope: { strategy: where === "parallel" ? "parallel" : "serial" },
+    });
+    if (where === "waiting") stack.open({ key: ["a"], payload: { pct: 0 } });
+    const progress = (pct: number) =>
+      stack.open({ key: ["upload"], payload: { pct }, upsert: true });
+    const shown = () =>
+      [...stack.getSnapshot(), ...stack.getQueuedSnapshot()]
+        .filter((l) => l.key[0] === "upload")
+        .map((l) => l.payload.pct);
+    return { stack, progress, shown };
+  }
+
+  it("a veto leaves one layer with the newest payload", async () => {
+    for (const where of ["serial", "parallel", "waiting"] as const) {
+      const { stack, progress, shown } = setup(where);
+      const first = progress(10);
+      const gate = deferred<boolean>();
+      const stop = stack.addBlocker(() => gate.promise);
+      const cancelled = stack.dismiss(first, "cancel");
+      stop();
+      expect(progress(50)).toBe(first);
+      expect(shown()).toEqual([50]);
+      gate.resolve(false);
+      expect(await cancelled).toBe(false);
+      expect(progress(90)).toBe(first);
+      expect(shown()).toEqual([90]);
+    }
+  });
+
+  it("a blocker added while the dismissal starts can still keep the layer for upsert", async () => {
+    const { stack, progress, shown } = setup("parallel");
+    const first = progress(10);
+    const stop = stack.subscribe(() => {
+      stop();
+      first.addBlocker(() => false);
+    });
+    expect(await stack.dismiss(first, "cancel")).toBe(false);
+    expect(progress(90)).toBe(first);
+    expect(shown()).toEqual([90]);
+  });
+
+  it("if they allow it, both callers get the same answer; the next upsert opens anew", async () => {
+    for (const where of ["serial", "parallel", "waiting"] as const) {
+      const { stack, progress, shown } = setup(where);
+      const first = progress(10);
+      const gate = deferred<boolean>();
+      first.addBlocker(() => gate.promise);
+      const cancelled = stack.dismiss(first, "cancel");
+      const second = progress(50);
+      gate.resolve(true);
+      expect(await cancelled).toBe(true);
+      expect(await first.promise.promise).toBe("cancel");
+      expect(await second.promise.promise).toBe("cancel");
+      expect(shown()).toEqual([]);
+      expect(progress(90)).not.toBe(first);
+      expect(shown()).toEqual([90]);
+    }
+  });
+});
+
 describe("LayerStack — gcTime", () => {
   it("restores data on re-open without re-running loadFn", async () => {
     let loadCalls = 0;

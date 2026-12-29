@@ -19,6 +19,7 @@ stateDiagram-v2
     queued --> pending: occupant leaves (has loadFn)
     queued --> active: occupant leaves (no loadFn)
     active --> dismissed: end / dismiss
+    queued --> [*]: dismiss / cancelQueued (never mounts)
     dismissed --> removed: exitingDelay or settle()
     removed --> cached: gcTime > 0, data set
     cached --> active: re-open same key

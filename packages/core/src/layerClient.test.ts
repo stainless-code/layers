@@ -215,6 +215,19 @@ describe("LayerClient — subscribeNotify", () => {
     expect(events.at(-1)?.queued).toHaveLength(0);
   });
 
+  it("emits dismiss without the layer when a waiting layer is dismissed", async () => {
+    const client = new LayerClient();
+    const stack = client.ensureStack("s", { scope: { strategy: "serial" } });
+    stack.open({ key: ["a"], payload: {} });
+    const b = stack.open({ key: ["b"], payload: {} });
+    const events: StackNotifyEvent[] = [];
+    client.subscribeNotify((e) => events.push(e));
+    await stack.dismiss(b, undefined, { force: true });
+    expect(events.map((e) => [e.action, e.queued.length])).toEqual([
+      ["dismiss", 0],
+    ]);
+  });
+
   it("emits dismissAll after dismissAll clears the stack", async () => {
     const client = new LayerClient({
       defaultStackOptions: {

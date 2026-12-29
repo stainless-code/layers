@@ -26,7 +26,7 @@ const disposeStack = stack.addBlocker((layer) => {
 });
 ```
 
-Both return a disposer. Predicates may be async; `dismiss` awaits them.
+Both return a disposer. Predicates may be async; `dismiss` awaits them. A confirm that a blocker opens needs a stack of its own: on the same serial stack it waits behind the layer it decides about, and neither can go on.
 
 ## Return value and force
 

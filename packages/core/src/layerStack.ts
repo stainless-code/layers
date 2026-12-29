@@ -68,6 +68,8 @@ export class LayerStack<
       layer.setPartial({ phase: "dismissed", transition: "settled" }),
   });
   #blockers = new Set<StackBlockerFn>();
+  /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
+  #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
   constructor(id: string, options: StackOptions = {}) {
     super();
@@ -99,17 +101,21 @@ export class LayerStack<
     );
   }
 
-  /** The unanswered layer `upsert` reuses: mounted first, then waiting. */
-  #findUnanswered(key: LayerKey): Layer<P, R, E, D> | undefined {
-    const mounted = this.find(key);
-    if (mounted && mounted.state.phase !== "dismissed") {
-      return mounted;
-    }
+  /**
+   * @internal The layer `id` names, mounted or waiting. Without `id`, the one
+   * `upsert` reuses: the topmost mounted, else the newest waiting. A layer that
+   * blockers still decide about counts, because a veto keeps it.
+   */
+  findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
-    return this.#scopeQueue.findLast(
-      ({ layer }) =>
-        layer.state.phase === "queued" && keySignature(layer.key) === sig,
-    )?.layer;
+    const matches = (l: Layer<P, R, E, D>) =>
+      l.state.phase !== "dismissed" &&
+      keySignature(l.key) === sig &&
+      (id === undefined ? !this.#certainToLeave.has(l) : l.id === id);
+    return (
+      this.#layers.findLast(matches) ??
+      this.#scopeQueue.findLast((entry) => matches(entry.layer))?.layer
+    );
   }
 
   addBlocker(fn: StackBlockerFn): () => void {
@@ -153,7 +159,7 @@ export class LayerStack<
       }
 
       if (opts.upsert) {
-        const existing = this.#findUnanswered(opts.key);
+        const existing = this.findUnanswered(opts.key);
         if (existing) {
           this.#dispatch("update", () => {
             existing.setPartial({ payload });
@@ -275,6 +281,9 @@ export class LayerStack<
   /**
    * Resolves the caller and aborts in-flight loading.
    * Exiting layers remain mounted until their transition settles.
+   * A waiting layer follows the same rule, but leaves the queue without mounting.
+   * While its blockers decide it keeps its place, and the queue waits for the decision
+   * when its turn comes.
    * Response may be omitted when `undefined extends R` ({@link EndArgs}).
    */
   dismiss(layer: Layer<P, R, E, D>, ...args: EndArgs<R>): Promise<boolean> {
@@ -286,6 +295,14 @@ export class LayerStack<
     }
     if (layer.dismissPending) {
       return layer.dismissPending;
+    }
+    if (layer.blockers.size + this.#blockers.size === 0) {
+      this.#certainToLeave.add(layer);
+      if (layer.state.phase === "queued") {
+        // Leave now, before the occupant can make room for it.
+        this.#commitDismiss(layer, r);
+        return Promise.resolve(true);
+      }
     }
     layer.dismissPending = this.#guardedDismiss(layer, r).finally(() => {
       layer.dismissPending = undefined;
@@ -316,9 +333,11 @@ export class LayerStack<
     if (vetoed) {
       notifyManager.batch(() => {
         this.#dispatch("dismissVetoed", () => {
+          this.#certainToLeave.delete(layer);
           layer.setPartial({ dismissing: false });
           this.#flush();
         });
+        this.#mountNext();
       });
       return false;
     }
@@ -351,13 +370,17 @@ export class LayerStack<
     if (layer.state.phase === "dismissed") {
       return;
     }
+    const waiting = layer.state.phase === "queued";
     notifyManager.batch(() => {
       this.#dispatch("dismiss", () => {
+        this.#scopeQueue = this.#scopeQueue.filter(
+          (entry) => entry.layer !== layer,
+        );
         layer.abort();
         layer.resolve(response);
         layer.setPartial({
           phase: "dismissed",
-          transition: "exiting",
+          transition: waiting ? "settled" : "exiting",
           ended: true,
           response,
           dismissing: false,
@@ -366,7 +389,7 @@ export class LayerStack<
         this.onLayerDismiss?.(layer);
       });
     });
-    if (layer.exitingDelay > 0) {
+    if (layer.exitingDelay > 0 && !waiting) {
       layer.exitTimer = setTimeout(
         () => this.#remove(layer),
         layer.exitingDelay,
@@ -506,7 +529,7 @@ export class LayerStack<
 
   /**
    * Resolves and removes a serially queued layer without mounting it (skips blockers).
-   * No `id` → FIFO head for the key; `{ id }` → exact queued match.
+   * No `id` → FIFO head for the key; `{ id }` → exact queued match (`undefined` matches nobody).
    * Response may be omitted when `undefined extends R` ({@link CancelQueuedArgs} /
    * {@link EndArgs} gate).
    */
@@ -518,8 +541,7 @@ export class LayerStack<
         const sig = keySignature(key);
         const idx = this.#scopeQueue.findIndex((entry) => {
           if (keySignature(entry.layer.key) !== sig) return false;
-          if (opts?.id !== undefined) return entry.layer.id === opts.id;
-          return true;
+          return opts && "id" in opts ? entry.layer.id === opts.id : true;
         });
         if (idx === -1) {
           return false;
@@ -535,6 +557,7 @@ export class LayerStack<
         });
         this.#scopeQueue.splice(idx, 1);
         this.#flush();
+        this.#mountNext();
         return true;
       });
     });
@@ -565,15 +588,20 @@ export class LayerStack<
         this.#reindex();
         this.#flush();
         this.#gcCache.maybeStore(layer);
-        if (this.#serial && this.#layers.length === 0) {
-          const next = this.#scopeQueue.shift();
-          if (next) {
-            this.#dispatch("open", () => {
-              next.commit();
-            });
-          }
-        }
+        this.#mountNext();
       });
+    });
+  }
+
+  /** Mounts the head of the queue once the stack is empty and nobody decides about it. */
+  #mountNext(): void {
+    const next = this.#scopeQueue[0];
+    if (!next || this.#layers.length > 0 || next.layer.state.dismissing) {
+      return;
+    }
+    this.#scopeQueue.shift();
+    this.#dispatch("open", () => {
+      next.commit();
     });
   }
 

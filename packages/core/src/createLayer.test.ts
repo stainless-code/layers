@@ -170,6 +170,110 @@ describe("createLayer — control surface", () => {
   });
 });
 
+describe("createLayer — dismiss while waiting", () => {
+  function setup() {
+    const client = new LayerClient();
+    client.ensureStack("s", { scope: { strategy: "serial" } });
+    const handle = createLayer(
+      layerOptions<{ n: number }, string>({
+        stack: "s",
+        key: ["w"],
+        exitingDelay: 50,
+      }),
+      client,
+    );
+    const other = createLayer(
+      layerOptions<void, void>({ stack: "s", key: ["other"] }),
+      client,
+    );
+    const waiting = () =>
+      handle.stack.getQueuedSnapshot().map((l) => l.payload.n);
+    return { handle, other, waiting };
+  }
+
+  it("dismiss by id takes exactly that waiting layer", async () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    const first = handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    const { id } = handle.stack.getQueuedSnapshot()[0]!;
+    expect(await other.dismiss(undefined, { id })).toBe(false);
+    expect(await handle.dismiss("x", { id })).toBe(true);
+    expect(await first).toBe("x");
+    expect(waiting()).toEqual([2]);
+  });
+
+  it("dismiss by key never answers a waiting layer", async () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    const answer = handle.open({ n: 1 });
+    expect(await handle.dismiss("x")).toBe(false);
+    expect(await handle.dismiss("x", { force: true })).toBe(false);
+    expect(waiting()).toEqual([1]);
+
+    await other.dismiss();
+    expect(await handle.dismiss("y")).toBe(true);
+    expect(await answer).toBe("y");
+  });
+
+  it("cancelQueued with an id that is undefined leaves the other caller's layer", () => {
+    const { handle, other, waiting } = setup();
+    void other.open();
+    void handle.stack.open({ key: ["w"], payload: { n: 1 } });
+    void handle.open({ n: 2 });
+    const id = handle.current?.id;
+    expect(handle.cancelQueued("NO", { id })).toBe(false);
+    expect(waiting()).toEqual([1, 2]);
+  });
+
+  it("an id that is undefined names no layer: dismiss and update do nothing", async () => {
+    const { handle, waiting } = setup();
+    void handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    expect(handle.current).toBeNull();
+    const id = handle.current?.id;
+    expect(await handle.dismiss("x", { id })).toBe(false);
+    expect(await handle.dismiss("x", { id, force: true })).toBe(false);
+    handle.update({ n: 9 }, { id });
+    expect(handle.stack.getSnapshot().map((l) => l.payload.n)).toEqual([1]);
+    expect(handle.stack.getSnapshot()[0]?.phase).toBe("active");
+    expect(waiting()).toEqual([2]);
+
+    handle.update({ n: 3 }, {});
+    expect(handle.stack.getSnapshot()[0]?.payload.n).toBe(3);
+    expect(await handle.dismiss("y", { force: true })).toBe(true);
+  });
+
+  it("a double dismiss by key leaves the next layer with that key unanswered", async () => {
+    for (const exitingDelay of [0, 50]) {
+      const client = new LayerClient();
+      client.ensureStack("s", { scope: { strategy: "serial" } });
+      const confirm = createLayer(
+        layerOptions<{ n: number }, boolean>({
+          stack: "s",
+          key: ["confirm"],
+          exitingDelay,
+        }),
+        client,
+      );
+      const first = confirm.open({ n: 1 });
+      const second = confirm.stack.open({
+        key: ["confirm"],
+        payload: { n: 2 },
+      });
+      await Promise.all([confirm.dismiss(true), confirm.dismiss(true)]);
+      expect(await first).toBe(true);
+      if (exitingDelay) {
+        expect(await confirm.dismiss(true)).toBe(false);
+        expect(second.state.phase).toBe("queued");
+        confirm.stack.settle(confirm.stack.find(["confirm"])!);
+      }
+      expect(second.state.phase).toBe("active");
+      expect(second.promise.settled).toBe(false);
+    }
+  });
+});
+
 describe("createLayer — cancelQueued", () => {
   it("cancelQueued() omits response for void R", async () => {
     const client = new LayerClient({
