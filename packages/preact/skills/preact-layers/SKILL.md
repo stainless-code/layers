@@ -11,7 +11,7 @@ keywords:
   - typescript
 metadata:
   library: "@stainless-code/preact-layers"
-  library_version: "0.2.4"
+  library_version: "0.2.5"
   framework: "preact"
 sources:
   - https://stainless-code.com/layers/adapters/preact
