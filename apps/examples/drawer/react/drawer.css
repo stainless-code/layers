@@ -1,0 +1,36 @@
+.drawer {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.drawer::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.drawer[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .drawer {
+    translate: 100% 0;
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}

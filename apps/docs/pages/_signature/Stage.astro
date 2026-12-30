@@ -55,14 +55,14 @@ const [first] = scenes;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: max(100svh, 47rem);
+    min-height: max(100svh, 48.5rem);
     margin-top: -4rem;
     overflow: clip;
   }
 
   .object {
     position: absolute;
-    top: 5.25rem;
+    top: 4.375rem;
     left: 50%;
     perspective: 130rem;
     perspective-origin: 50% 30%;
@@ -75,7 +75,7 @@ const [first] = scenes;
     grid-template-columns: minmax(0, 1fr) 23rem;
     align-items: end;
     gap: 2rem 4rem;
-    padding: 0 var(--edge) 2.25rem;
+    padding: 0 var(--edge) 1.75rem;
     pointer-events: none;
   }
 
@@ -172,7 +172,7 @@ const [first] = scenes;
   @media (max-width: 68rem) {
     .stage {
       display: grid;
-      gap: 1rem;
+      gap: 0.875rem;
       min-height: 0;
       padding: 4.75rem var(--gutter) 2rem;
     }
@@ -180,7 +180,7 @@ const [first] = scenes;
     .object {
       position: static;
       order: 2;
-      margin-top: -0.75rem;
+      margin-block: -0.5rem 0.625rem;
       perspective: 60rem;
       translate: none;
     }
@@ -196,7 +196,7 @@ const [first] = scenes;
       margin-block: 0;
     }
 
-    .words > :global(h1) {
+    .words > :global(:is(h1, .lead)) {
       order: 1;
     }
 

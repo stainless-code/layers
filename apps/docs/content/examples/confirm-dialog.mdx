@@ -12,6 +12,7 @@ related:
   - /guides/ask-before-closing
   - /guides/save-before-closing
   - /examples/form-dialog
+  - /ui/dialog-element
 ---
 
 <Frameworks />
@@ -27,9 +28,7 @@ const ok = await dialog.open({
 
 This line waits until somebody answers. Then `ok` is `true` or `false`, and the next line runs. You pass no flag down and get no callback back.
 
-<Live text="A button that asks first. Delete, Keep it and Escape each send an answer back to the button. This one is the React version.">
-  <ConfirmDialog />
-</Live>
+<Live example="confirm-dialog" text="A button that asks first. Delete, Keep it and Escape each send an answer back to the button. This one is the React version." />
 
 ## The whole program
 

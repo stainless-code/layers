@@ -26,6 +26,7 @@ const plugins: Record<Framework, () => Promise<PluginOption>> = {
   "svelte-store": async () => plugins.svelte(),
   angular: async () =>
     (await import("@analogjs/vite-plugin-angular")).default({
+      liveReload: false,
       tsconfig: join(import.meta.dirname, "tsconfig.angular.json"),
     }),
 };

@@ -10,6 +10,7 @@ related:
   - /examples/unsaved-changes
   - /guides/one-inside-another
   - /guides/close-everything
+  - /guides/save-before-closing
 ---
 
 Someone changes a text and presses Escape. Closing would throw the text away, so the dialog asks first.
@@ -24,13 +25,13 @@ const remove = call.addBlocker(() =>
 
 `true` closes the dialog, `false` keeps it open. Such a function is a **blocker**.
 
-<Live text="Change the name, then press Escape or Close. The question comes only when something has changed. Save closes without asking.">
-  <AskBeforeClosing />
-</Live>
+<Live example="ask-before-closing" text="Change the name, then press Escape or Close. The question comes only when something has changed. Save closes without asking." />
 
 ## The whole program
 
-This is React. The blocker is there only while the text differs from the first one, and `confirm.tsx` is the dialog from [Ask before you delete](/examples/confirm-dialog).
+<ReactOnly same="`call.addBlocker` is the same" />
+
+The blocker is there only while the text differs from the first one. `confirm.tsx` is the dialog from [Ask before you delete](/examples/confirm-dialog).
 
 ```package-install
 npm i @stainless-code/react-layers
@@ -197,7 +198,7 @@ export const confirm = layerOptions<Question, boolean>({
 
 {/* end */}
 
-`call.addBlocker` is the same in every framework. It returns the function that removes the blocker. What your framework calls the rest is in [Layers in your framework](/frameworks).
+`call.addBlocker` returns the function that removes the blocker, so an effect can return it.
 
 ## Who asks, and who doesn’t
 

@@ -543,7 +543,8 @@
   }
 
   .slab::before {
-    inset: 3rem 1rem 0.5rem;
+    inset: 3rem 1.5rem 1.75rem;
+    filter: blur(1.5rem);
   }
 
   .slab .face {

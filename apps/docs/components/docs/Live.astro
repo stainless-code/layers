@@ -2,17 +2,30 @@
 /**
  * A tested example, running in the page. The look comes from here and not from the
  * example, as in an app with a stylesheet of its own.
+ *
+ * It is drawn on the server. React loads when half of it is in view, or when somebody
+ * points at it or touches it, whichever comes first.
  */
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
+import { demos } from "./demos.ts";
+import type { Demo } from "./demos.ts";
+
 interface Props {
+  /** The folder in `apps/examples`. */
+  example: Demo;
   /** What one sees and can do, for the caption and for agents. */
   text: string;
 }
 
-const { text } = Astro.props;
+const { example, text } = Astro.props;
+const { default: App } = await demos[example]();
+const html = renderToString(createElement(App));
 ---
 
 <figure class="live not-prose">
-  <div class="app"><slot /></div>
+  <div class="app" data-live={example} set:html={html} />
   <figcaption>{text}</figcaption>
 </figure>
 
@@ -152,21 +165,55 @@ const { text } = Astro.props;
 </style>
 
 <script>
-  /**
-   * The example loads when it comes into view. Whoever presses a button before that would
-   * press in vain, so the click is kept and repeated.
-   */
-  document.addEventListener("click", ({ target }) => {
-    const button = (target as Element).closest<HTMLElement>(".live button");
-    const island = button?.closest("astro-island[ssr]");
-    if (!button || !island) return;
-    const at = [...island.querySelectorAll("button")].indexOf(
-      button as HTMLButtonElement,
+  import { demos } from "./demos.ts";
+  import type { Demo } from "./demos.ts";
+
+  const started = new WeakSet<Element>();
+
+  /** Puts the example to work, and repeats a click that came before it was ready. */
+  const start = async (stage: HTMLElement): Promise<void> => {
+    if (started.has(stage)) return;
+    started.add(stage);
+    let pressed = -1;
+    const keep = ({ target }: Event): void => {
+      const button = (target as Element).closest("button");
+      if (button) pressed = [...stage.querySelectorAll("button")].indexOf(button);
+    };
+    stage.addEventListener("click", keep);
+    const [{ createElement }, { createRoot }, { flushSync }, { default: App }] =
+      await Promise.all([
+        import("react"),
+        import("react-dom/client"),
+        import("react-dom"),
+        demos[stage.dataset.live as Demo](),
+      ]);
+    stage.removeEventListener("click", keep);
+    const focused = [...stage.querySelectorAll("button")].findIndex(
+      (button) => button === document.activeElement,
     );
-    new MutationObserver((_, observer) => {
-      if (island.hasAttribute("ssr")) return;
-      observer.disconnect();
-      island.querySelectorAll("button")[at]?.click();
-    }).observe(island, { attributeFilter: ["ssr"] });
+    flushSync(() => createRoot(stage).render(createElement(App)));
+    const buttons = stage.querySelectorAll("button");
+    buttons[focused]?.focus({ preventScroll: true });
+    buttons[pressed]?.click();
+  };
+
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (isIntersecting) void start(target as HTMLElement);
+      }
+    },
+    { threshold: 0.5 },
+  );
+  document.addEventListener("astro:page-load", () => {
+    for (const stage of document.querySelectorAll<HTMLElement>("[data-live]")) {
+      seen.observe(stage);
+      for (const event of ["pointerover", "touchstart", "focusin", "click"]) {
+        stage.addEventListener(event, () => void start(stage), {
+          once: true,
+          passive: true,
+        });
+      }
+    }
   });
 </script>

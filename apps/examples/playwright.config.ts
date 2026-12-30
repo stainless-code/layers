@@ -19,7 +19,10 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [...FRAMEWORKS, "alpine"].map((name) => ({ name })),
-  webServer: FRAMEWORKS.map((framework) => ({
+  // `ONLY=vue` starts one server instead of eight. Use it with `--project vue`.
+  webServer: FRAMEWORKS.filter(
+    (framework) => (process.env.ONLY ?? framework) === framework,
+  ).map((framework) => ({
     command: "vite",
     env: { FRAMEWORK: framework },
     port: portOf(framework),

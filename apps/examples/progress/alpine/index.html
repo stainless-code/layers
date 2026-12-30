@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload a photo</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        const toast = { stack: "toasts", key: ["upload"], upsert: true };
+
+        // Stands for your upload, and tells how far it is.
+        const send = async (onProgress) => {
+          for (let percent = 10; percent <= 100; percent += 10) {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            onProgress(percent);
+          }
+        };
+
+        Alpine.data("files", () => ({
+          status: "No photo yet.",
+          async upload() {
+            const show = (percent) =>
+              this.$layers.open({
+                ...toast,
+                payload: { file: "photo.jpg", percent },
+              });
+            show(0);
+            await send(show);
+            this.$layers.dismissAll("toasts");
+            this.status = "The photo is there.";
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="files">
+    <button @click="upload">Upload a photo</button>
+    <p role="status" x-text="status"></p>
+
+    <div class="toasts" aria-live="polite">
+      <template x-layer-outlet="'toasts'">
+        <label class="toast">
+          <span x-text="$layer.payload.file"></span>
+          <progress max="100" :value="$layer.payload.percent"></progress>
+        </label>
+      </template>
+    </div>
+  </body>
+</html>

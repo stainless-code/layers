@@ -176,6 +176,9 @@ for (const [route, { related = [] }] of pages) {
   if (!listed.includes(route) && !OUTSIDE.has(route)) {
     problems.push(`${route} isn't in navigation.ts`);
   }
+  if (related.length % 2 === 1) {
+    problems.push(`${route}: an odd number of related pages leaves a hole`);
+  }
   for (const target of related) {
     if (!pages.has(target)) problems.push(`${route}: no page ${target}`);
   }

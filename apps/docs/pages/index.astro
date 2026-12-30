@@ -13,7 +13,7 @@ import withLayers from "../../examples/home/react/with-layers.tsx?raw";
 import { product } from "../product.ts";
 import PageLayout from "../components/blume/PageLayout.astro";
 import { asks, choices, facts, steps, ways } from "./_home/content.ts";
-import Copy from "./_home/Copy.astro";
+import Install from "./_home/Install.astro";
 import { scenes } from "./_home/scenes.ts";
 import { share } from "./_signature/index.ts";
 import Stage from "./_signature/Stage.astro";
@@ -24,7 +24,6 @@ const homeUrl = `${config.site}${import.meta.env.BASE_URL.replace(/\/?$/, "/")}`
 const headline = ["Can my code", "wait for an answer?"];
 /** For search results: what kind of tool it is. A shared link asks the question. */
 const title = "Layers: open a dialog and await the answer";
-const { install } = product;
 const docs = contentHref("/start/introduction");
 const to = (href: string) => (href.startsWith("/") ? contentHref(href) : href);
 
@@ -72,8 +71,11 @@ const codeThemes = {
       Layers opens dialogs, drawers and toasts from any line of your code, and
       brings the answer back to that line.
     </p>
+    <p class="works">
+      For React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine.
+    </p>
     <div class="go">
-      <Copy text={install} />
+      <Install />
       <a class="sc-key" href={docs}>Read the docs</a>
     </div>
   </Stage>
@@ -169,7 +171,7 @@ const codeThemes = {
       <div>
         <h2>{headline[0]} <span>{headline[1]}</span></h2>
         <div class="go">
-          <Copy text={install} />
+          <Install />
           <a class="sc-key" href={docs}>Read the docs</a>
         </div>
       </div>
@@ -211,6 +213,28 @@ const codeThemes = {
     font-size: 1.125rem;
     line-height: 1.42;
     text-wrap: pretty;
+  }
+
+  .works {
+    margin: -0.625rem 0 1.25rem;
+    color: var(--sc-label-strong);
+    font-size: 0.9375rem;
+  }
+
+  @media (max-width: 68rem) {
+    .headline {
+      max-width: none;
+      font-size: clamp(1.75rem, 10.4vw, 4.5rem);
+    }
+
+    .lead,
+    .works {
+      margin: 0;
+    }
+
+    .lead {
+      font-size: 1.0625rem;
+    }
   }
 
   .go {

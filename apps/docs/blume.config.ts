@@ -76,10 +76,12 @@ export default defineConfig({
     llmsTxt: true,
     agentReadability: true,
     markdownComponents: {
-      AskBeforeClosing: () => "",
-      ConfirmDialog: () => "",
       Frameworks: () => "",
       Live: ({ props }) => `On the page, this runs: ${props.text}`,
+      ReactOnly: ({ props }) =>
+        `This program is in React. ${props.same} in every framework. How a dialog looks in yours: ${product.frameworks
+          .map((name) => `[${name}](/frameworks/${name.toLowerCase()})`)
+          .join(", ")}.`,
       View: ({ children, props }) => `### ${props.title}\n\n${children}`,
     },
   },
@@ -102,7 +104,8 @@ export default defineConfig({
     },
     rss: { enabled: true, types: ["changelog"] },
     sitemap: true,
-    robots: true,
+    // Crawlers only read the file at the root of the domain. The main site has it.
+    robots: false,
     structuredData: true,
     software: {
       license: "https://opensource.org/license/mit",

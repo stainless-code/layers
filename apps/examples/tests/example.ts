@@ -9,17 +9,19 @@ import { FRAMEWORKS, portOf } from "../frameworks";
 
 const app = join(import.meta.dirname, "..");
 
-/** What jsDelivr sends for `/+esm`: the package and what it imports, in one file. */
-let plugin: Promise<string> | undefined;
-const bundledPlugin = (): Promise<string> => {
-  plugin ??= build({
+/** What jsDelivr sends for `/+esm`: a package and what it imports, in one file. */
+const bundles = new Map<string, Promise<string>>();
+const bundled = (entry: string): Promise<string> => {
+  const known = bundles.get(entry);
+  if (known) return known;
+  const bundle = build({
     configFile: false,
     logLevel: "error",
     build: {
       write: false,
       minify: false,
       lib: {
-        entry: join(app, "../../packages/alpine/dist/cdn.mjs"),
+        entry: join(app, entry),
         formats: ["es"],
       },
     },
@@ -28,19 +30,27 @@ const bundledPlugin = (): Promise<string> => {
     if (!output || !("output" in output)) throw new Error("no bundle");
     return output.output[0].code;
   });
-  return plugin;
+  bundles.set(entry, bundle);
+  return bundle;
+};
+
+/** The four addresses that the pages use. */
+const CDN: Record<string, () => Promise<string> | string> = {
+  "@stainless-code/alpine-layers/cdn/+esm": () =>
+    bundled("../../packages/alpine/dist/cdn.mjs"),
+  "@stainless-code/alpine-layers/+esm": () =>
+    bundled("../../packages/alpine/dist/index.mjs"),
+  "alpinejs@3/dist/cdn.min.js": () =>
+    readFileSync(join(app, "node_modules/alpinejs/dist/cdn.min.js"), "utf8"),
+  "alpinejs@3/+esm": () => bundled("node_modules/alpinejs/dist/module.esm.js"),
 };
 
 /** Alpine examples are whole pages with two addresses of a CDN in them. */
 async function openAlpine(page: Page, example: string): Promise<void> {
   const file = (path: string) => readFileSync(join(app, path), "utf8");
   await page.route("https://cdn.jsdelivr.net/npm/**", async (route) => {
-    const url = route.request().url();
-    const body = url.endsWith("/@stainless-code/alpine-layers/cdn/+esm")
-      ? await bundledPlugin()
-      : url.endsWith("/alpinejs@3/dist/cdn.min.js")
-        ? file("node_modules/alpinejs/dist/cdn.min.js")
-        : undefined;
+    const [, path = ""] = route.request().url().split("/npm/");
+    const body = await CDN[path]?.();
     if (body === undefined) return route.abort();
     return route.fulfill({
       body,
