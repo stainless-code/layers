@@ -1,8 +1,9 @@
 /**
- * The reference pages are written by hand. This reads the source of the packages and
- * fails when a page doesn't name an option, a function or an export that is there.
+ * The reference pages and the changelog are written by hand. This reads the source of the
+ * packages and fails when a page doesn't name an option, a function or an export that is
+ * there, or when a release has no page.
  */
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import ts from "typescript";
@@ -103,6 +104,16 @@ for (const file of globSync(
         problems.push(`/reference/imports doesn't name ${name} of ${file}`);
       }
     }
+  }
+}
+
+// Each release of the core has a page.
+const log = readFileSync(join(packages, "core/CHANGELOG.md"), "utf8");
+for (const [, version = ""] of log.matchAll(/^## (\d+\.\d+\.\d+)$/gmu)) {
+  checked += 1;
+  const page = `changelog/${version.replaceAll(".", "-")}`;
+  if (!existsSync(join(content, `../${page}.mdx`))) {
+    problems.push(`core ${version} has no page /${page}`);
   }
 }
 

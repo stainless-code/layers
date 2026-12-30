@@ -1,0 +1,196 @@
+---
+/**
+ * The drawing of /roadmap: a pile of plates. What works lies at the bottom in steel, what
+ * is being made has a light, and ideas are only an outline. Each plate is a link to its
+ * text, and works without scripts.
+ */
+import { STATES } from "../_roadmap/parts.ts";
+import type { Part } from "../_roadmap/parts.ts";
+
+interface Props {
+  parts: readonly Part[];
+}
+
+const { parts } = Astro.props;
+const STEP = 46;
+const WIDTH = 300;
+const DEPTH = 86;
+const THICK = 13;
+const top = 12;
+/** From the top of the pile: what is drawn last lies above. */
+const plates = parts.map((part, index) => {
+  const y = top + (parts.length - 1 - index) * STEP;
+  const left = `20 ${y + DEPTH / 2}`;
+  const front = `${20 + WIDTH / 2} ${y + DEPTH}`;
+  const right = `${20 + WIDTH} ${y + DEPTH / 2}`;
+  const back = `${20 + WIDTH / 2} ${y}`;
+  return {
+    part,
+    y,
+    face: `M${left}L${front}L${right}L${back}Z`,
+    side: `M${left}L${front}L${right}v${THICK}L${20 + WIDTH / 2} ${y + DEPTH + THICK}L20 ${y + DEPTH / 2 + THICK}Z`,
+  };
+});
+const height = top + (parts.length - 1) * STEP + DEPTH + THICK + 12;
+---
+
+<svg
+  aria-label="The parts of Layers, as a pile"
+  class="pile"
+  role="group"
+  viewBox={`0 0 520 ${height}`}
+>
+  <defs>
+    <linearGradient id="plate-face" x1="0" x2="1" y1="1" y2="0">
+      <stop class="f0" offset="0"></stop>
+      <stop class="f1" offset=".45"></stop>
+      <stop class="f2" offset="1"></stop>
+    </linearGradient>
+    <linearGradient id="plate-side" x2="1">
+      <stop class="s0" offset="0"></stop>
+      <stop class="s1" offset=".5"></stop>
+      <stop class="s0" offset="1"></stop>
+    </linearGradient>
+  </defs>
+  {
+    plates.map(({ part, y, face, side }) => (
+      <a
+        aria-label={`${part.name}, ${STATES[part.state].group.toLowerCase()}: ${part.question}`}
+        class={part.state}
+        href={`#${part.id}`}
+      >
+        <path class="side" d={side} />
+        <path class="face" d={face} />
+        <path class="lead" d={`M${20 + WIDTH} ${y + DEPTH / 2}h28`} />
+        <circle class="lamp" cx={20 + WIDTH + 33} cy={y + DEPTH / 2} r="4.5" />
+        <text x={20 + WIDTH + 48} y={y + DEPTH / 2 + 6}>
+          {part.name}
+        </text>
+      </a>
+    ))
+  }
+</svg>
+
+<style>
+  .pile {
+    --f0: #b9b9b3;
+    --f1: #f4f4f1;
+    --f2: #cfcfca;
+    --s0: #6f6f69;
+    --s1: #a9a9a3;
+    --edge: rgb(255 255 255 / 0.85);
+    display: block;
+    width: 100%;
+    max-width: 32.5rem;
+    height: auto;
+    margin-inline: auto;
+  }
+
+  :global([data-theme="dark"]) .pile {
+    --f0: #2b2b2a;
+    --f1: #575754;
+    --f2: #3a3a38;
+    --s0: #0c0c0c;
+    --s1: #232322;
+    --edge: rgb(255 255 255 / 0.22);
+  }
+
+  .f0 {
+    stop-color: var(--f0);
+  }
+
+  .f1 {
+    stop-color: var(--f1);
+  }
+
+  .f2 {
+    stop-color: var(--f2);
+  }
+
+  .s0 {
+    stop-color: var(--s0);
+  }
+
+  .s1 {
+    stop-color: var(--s1);
+  }
+
+  .face {
+    fill: url("#plate-face");
+    stroke: var(--edge);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+  }
+
+  .side {
+    fill: url("#plate-side");
+  }
+
+  .lead {
+    fill: none;
+    stroke: var(--sc-rule);
+    stroke-width: 1.5;
+  }
+
+  .lamp {
+    fill: var(--blume-accent);
+  }
+
+  text {
+    fill: var(--sc-ink);
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .made .lamp {
+    fill: var(--sc-paper);
+    stroke: var(--blume-accent);
+    stroke-width: 2.5;
+  }
+
+  .idea .face,
+  .idea .side {
+    fill: color-mix(in srgb, var(--sc-paper) 72%, transparent);
+    stroke: var(--sc-label);
+    stroke-dasharray: 5 5;
+    stroke-width: 1.4;
+  }
+
+  .idea .lamp {
+    fill: none;
+    stroke: var(--sc-label);
+    stroke-width: 1.5;
+  }
+
+  .idea text {
+    fill: var(--sc-label-strong);
+  }
+
+  a:hover text,
+  a:focus-visible text {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  a:focus-visible {
+    outline: none;
+  }
+
+  a:focus-visible .face {
+    stroke: var(--sc-ink);
+    stroke-dasharray: none;
+    stroke-width: 3;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .face,
+    .side {
+      transition: translate 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    a:is(:hover, :focus-visible) :is(.face, .side) {
+      translate: -10px 0;
+    }
+  }
+</style>

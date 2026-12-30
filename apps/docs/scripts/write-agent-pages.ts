@@ -10,6 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { sidebar } from "../navigation";
 import { product } from "../product";
 
 const HOME = product.site + product.base;
@@ -44,7 +45,39 @@ function withoutMarks(path: string): string {
   return after;
 }
 
-withoutMarks(join(dist, "llms-full.txt"));
+/**
+ * One file with every page, for a model with a lot of room. In the order of the sidebar,
+ * and without the pages that a script writes: they are longer than all the others.
+ */
+function sortFullText(): number {
+  const path = join(dist, "llms-full.txt");
+  const [head = "", ...pages] = withoutMarks(path).split(
+    /\n(?=# [^\n]+\nSource: )/u,
+  );
+  const order: string[] = sidebar.flatMap(({ items }) => items);
+  const placeOf = (route: string): number =>
+    order.includes(route) ? order.indexOf(route) : order.length;
+  const kept = pages
+    .map((page) => {
+      const [, address = ""] = /\nSource: (\S+)/u.exec(page) ?? [];
+      return {
+        route: address.slice(HOME.length),
+        text: page.replace(/\n---\s*$/u, "").trimEnd(),
+      };
+    })
+    .filter(
+      ({ route }) =>
+        !product.generated.some((start) => route.startsWith(start)),
+    )
+    .toSorted((a, b) => placeOf(a.route) - placeOf(b.route));
+  writeFileSync(
+    path,
+    `${head.trimEnd()}\n\n${kept.map(({ text }) => text).join("\n\n---\n\n")}\n`,
+  );
+  return kept.length;
+}
+
+const inFullText = sortFullText();
 let written = 0;
 for (const file of new Bun.Glob("**/*.{md,mdx}").scanSync(dist)) {
   const path = join(dist, file);
@@ -75,4 +108,6 @@ for (const file of new Bun.Glob("**/*.{md,mdx}").scanSync(dist)) {
 }
 if (NAMES.length > 0 && written === 0)
   throw new Error("write-agent-pages: found no examples");
-console.log(`write-agent-pages: ${written} files`);
+console.log(
+  `write-agent-pages: ${written} files, ${inFullText} pages in llms-full.txt`,
+);

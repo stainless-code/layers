@@ -1,0 +1,39 @@
+---
+title: Layers 0.2.5
+seo:
+  title: Layers 0.2.5, what changed
+description: "Waiting layers can be closed, layers on their way out no longer get in the way, and AppLayer closes only what it has opened."
+type: changelog
+slug: changelog/0-2-5
+date: 2026-12-29
+changelog:
+  version: 0.2.5
+---
+
+## Fixed
+
+- **A layer that waits in line can be closed.** It leaves the line and never appears. If a blocker has to decide first, the line waits for it. ([#90](https://github.com/stainless-code/layers/pull/90))
+- **A layer that slides out isn’t in the way.** `upsert`, `update` and `dismiss` skip it, and the next one in line appears when it has gone. ([#88](https://github.com/stainless-code/layers/pull/88))
+- **`upsert` of a waiting layer changes that one** instead of adding a second. ([#88](https://github.com/stainless-code/layers/pull/88))
+- **`AppLayer` closes only its own layer,** and stays in charge after a quick close and open. ([#88](https://github.com/stainless-code/layers/pull/88))
+
+## Look at this before you update
+
+- `dismiss` on a handle means what is on screen. To close a waiting layer, pass its `id`.
+- `{ id: undefined }` means no layer. Before, it meant the one on top.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.2.5) |
+| React | `@stainless-code/react-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.2.5) |
+| Preact | `@stainless-code/preact-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.2.5) |
+| Vue | `@stainless-code/vue-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.2.6) |
+| Svelte | `@stainless-code/svelte-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.2.6) |
+| Solid | `@stainless-code/solid-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.2.5) |
+| Angular | `@stainless-code/angular-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.2.5) |
+| Lit | `@stainless-code/lit-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.2.5) |
+| Alpine | `@stainless-code/alpine-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.2.5) |
+| The panel | `@stainless-code/layers-devtools` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.2.6) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.2.6) |

@@ -171,6 +171,9 @@ for (const file of filesIn("content", /\.mdx$/u)) {
 const listed = sidebar.flatMap(({ items }) => items);
 const inHeader = header.map(({ path }) => path).filter((path) => path !== "/");
 const OUTSIDE = new Set([...inHeader, "/brand"]);
+/** A page of `content/`, or one that is made elsewhere, such as the changelog. */
+const isPage = (route: string): boolean =>
+  pages.has(route) || OUTSIDE.has(route);
 for (const route of listed) {
   if (!pages.has(route)) problems.push(`navigation: ${route} has no page`);
   if (listed.indexOf(route) !== listed.lastIndexOf(route)) {
@@ -179,14 +182,15 @@ for (const route of listed) {
 }
 for (const [route, { related = [] }] of pages) {
   if (isGenerated(route)) continue;
-  if (!listed.includes(route) && !OUTSIDE.has(route)) {
+  const isUnderHeader = inHeader.some((path) => route.startsWith(`${path}/`));
+  if (!listed.includes(route) && !OUTSIDE.has(route) && !isUnderHeader) {
     problems.push(`${route} isn't in navigation.ts`);
   }
   if (related.length % 2 === 1) {
     problems.push(`${route}: an odd number of related pages leaves a hole`);
   }
   for (const target of related) {
-    if (!pages.has(target)) problems.push(`${route}: no page ${target}`);
+    if (!isPage(target)) problems.push(`${route}: no page ${target}`);
   }
 }
 
@@ -199,7 +203,7 @@ for (const { question, answer } of FAQS) {
     problems.push(`question "${question}": ${problem}`);
   }
   for (const [, target = ""] of answer.matchAll(/\]\((\/[^)#]*)/gu)) {
-    if (!pages.has(target)) problems.push(`"${question}": no page ${target}`);
+    if (!isPage(target)) problems.push(`"${question}": no page ${target}`);
   }
 }
 

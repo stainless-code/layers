@@ -1,0 +1,35 @@
+---
+title: Layers 0.2.4
+seo:
+  title: Layers 0.2.4, what changed
+description: "The answer may be left out when its type allows undefined, and has to be there when it doesn’t. In every function that closes."
+type: changelog
+slug: changelog/0-2-4
+date: 2026-08-08
+changelog:
+  version: 0.2.4
+---
+
+## Changed
+
+- **An answer can be left out when its type allows `undefined`.** `call.end()` is enough for a layer without an answer. ([#51](https://github.com/stainless-code/layers/pull/51))
+
+## Look at this before you update
+
+- `dismiss` and `cancelQueued` on a handle ask for an answer when the type has no `undefined`. TypeScript shows you where one is missing. While your app runs, nothing is different.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.2.4) |
+| React | `@stainless-code/react-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.2.4) |
+| Preact | `@stainless-code/preact-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.2.4) |
+| Vue | `@stainless-code/vue-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.2.5) |
+| Svelte | `@stainless-code/svelte-layers` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.2.5) |
+| Solid | `@stainless-code/solid-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.2.4) |
+| Angular | `@stainless-code/angular-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.2.4) |
+| Lit | `@stainless-code/lit-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.2.4) |
+| Alpine | `@stainless-code/alpine-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.2.4) |
+| The panel | `@stainless-code/layers-devtools` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.2.5) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.2.5](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.2.5) |

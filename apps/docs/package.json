@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "audit": "blume audit --fail-on error --skip html_too_large",
-    "build": "blume build && bun scripts/write-addresses.ts && bun scripts/write-agent-pages.ts",
+    "build": "blume build && bun scripts/write-addresses.ts && bun scripts/write-agent-pages.ts && bun scripts/write-lists.ts",
     "check": "blume check",
     "check:addresses": "bun scripts/check-addresses.ts",
     "check:content": "bun scripts/check-content.ts",
@@ -22,11 +22,13 @@
     "@stainless-code/react-layers": "workspace:*",
     "blume": "2.2.5",
     "react": "19.2.7",
-    "react-dom": "19.2.7"
+    "react-dom": "19.2.7",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3"
+    "@types/react-dom": "19.2.3",
+    "@types/three": "0.187.0"
   }
 }

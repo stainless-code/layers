@@ -1,0 +1,43 @@
+---
+title: Layers 0.2.0
+seo:
+  title: Layers 0.2.0, what changed
+description: "One handle for each kind of layer with open, update and dismiss, and packages for Lit and Alpine. Some hooks have other names."
+type: changelog
+slug: changelog/0-2-0
+date: 2026-07-17
+changelog:
+  version: 0.2.0
+---
+
+Published without the built files. Use 0.2.2 or newer.
+
+## New
+
+- **A handle for each kind of layer.** `useLayer(options)` gives you `open`, `upsert`, `update`, `dismiss` and what is open right now. Outside of components, `createLayer(options, client)` does. ([#4](https://github.com/stainless-code/layers/pull/4))
+- **Packages for Lit and Alpine.** ([#7](https://github.com/stainless-code/layers/pull/7))
+- **`cancelQueued` takes an `id`,** to cancel exactly one waiting layer. ([#4](https://github.com/stainless-code/layers/pull/4))
+
+## Look at this before you update
+
+| Before | From 0.2.0 on |
+| --- | --- |
+| `useLayer(key, stack)` | `useLayerState({ key, stack })`. It returns a list |
+| `useStack(stack, selector, compare)` | `useStack({ stack, select, compare })` |
+| `client.open({ ...confirm, payload })` | Works as before. `useLayer(confirm).open(payload)` is shorter |
+
+`stack.find(key)` returns the layer on top. Before, it was the one at the bottom.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.2.0) |
+| React | `@stainless-code/react-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.2.0) |
+| Preact | `@stainless-code/preact-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.2.0) |
+| Vue | `@stainless-code/vue-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.2.0) |
+| Svelte | `@stainless-code/svelte-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.2.0) |
+| Solid | `@stainless-code/solid-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.2.0) |
+| Angular | `@stainless-code/angular-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.2.0) |
+| Lit | `@stainless-code/lit-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.2.0) |
+| Alpine | `@stainless-code/alpine-layers` | [0.2.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.2.0) |
