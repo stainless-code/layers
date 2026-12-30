@@ -899,3 +899,219 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()[0]?.id).not.toBe(before);
   });
 });
+
+describe("AppLayer — an open counts once", () => {
+  let hostCount = 0;
+  const wait = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+
+  /** A host that assigns `.open` on every render. */
+  function setup(
+    options: Partial<LayerOptions<number, string>> = {},
+    {
+      watches = false,
+      stackOptions = undefined as StackOptions | undefined,
+    } = {},
+  ) {
+    const client = new LayerClient();
+    const stack = client.ensureStack("modal", stackOptions);
+    const { AppLayer, useAppStack } = createStackHook({
+      client,
+      stack: "modal",
+    });
+    const onResolved = vi.fn();
+    class Host extends LitElement {
+      static properties = { open: { type: Boolean } };
+      declare open: boolean;
+      app = watches ? useAppStack(this) : undefined;
+      layer = new AppLayer(this, {
+        options: { key: ["k"], ...options } as AppLayerProps<
+          unknown,
+          unknown
+        >["options"],
+        open: false,
+        payload: 1,
+        onResolved,
+      });
+      updated(): void {
+        this.layer.open = this.open;
+      }
+    }
+    const tag = `test-lit-once-${++hostCount}`;
+    customElements.define(tag, Host);
+    const host = document.createElement(tag) as Host;
+    document.body.append(host);
+    const setOpen = async (value: boolean) => {
+      host.open = value;
+      await wait(5);
+    };
+    const render = async () => {
+      host.requestUpdate();
+      await wait(5);
+    };
+    /** Takes the host out of the page and puts it somewhere else at once. */
+    const move = () => {
+      const target = document.createElement("div");
+      document.body.append(target);
+      target.append(host);
+    };
+    const top = () => stack.getLayer(stack.getSnapshot()[0]!.id)!;
+    const answer = (response: string) =>
+      stack.dismiss(top() as never, response as never);
+    const count = () => stack.getSnapshot().length;
+    return {
+      ...{ client, stack, host, onResolved },
+      ...{ setOpen, render, move, top, answer, count },
+    };
+  }
+
+  /** After the layer is gone: closed until `open` was false. */
+  async function staysClosed(t: ReturnType<typeof setup>): Promise<void> {
+    await wait(5);
+    expect(t.count()).toBe(0);
+    await t.render();
+    expect(t.count()).toBe(0);
+    t.move();
+    await wait(5);
+    expect(t.count()).toBe(0);
+    await t.setOpen(false);
+    expect(t.count()).toBe(0);
+    await t.setOpen(true);
+    expect(t.count()).toBe(1);
+    t.host.remove();
+    await wait(5);
+    expect(t.count()).toBe(0);
+  }
+
+  it("an answered layer stays closed until open was false", async () => {
+    for (const watches of [false, true]) {
+      const t = setup({}, { watches });
+      await t.setOpen(true);
+      await t.answer("yes");
+      await staysClosed(t);
+      expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+    }
+  });
+
+  it("the host moves in the same moment as the answer: heard once, and closed", async () => {
+    const t = setup();
+    await t.setOpen(true);
+    void t.stack.dismiss(t.top() as never, "yes" as never, { force: true });
+    t.move();
+    await staysClosed(t);
+    expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+  });
+
+  it("an answered layer that is still leaving when the host moves is not opened again", async () => {
+    const t = setup({ exitingDelay: 20 });
+    await t.setOpen(true);
+    void t.answer("yes");
+    await wait(5);
+    t.move();
+    await t.render();
+    expect(t.stack.getSnapshot().map((l) => l.phase)).toEqual(["dismissed"]);
+    await wait(20);
+    expect(t.count()).toBe(0);
+    expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+    t.host.remove();
+  });
+
+  it("an open layer is open again after a move, and its answer is heard once", async () => {
+    for (const upsert of [false, true]) {
+      const t = setup({ upsert });
+      await t.setOpen(true);
+      t.move();
+      await wait(5);
+      expect(t.stack.getSnapshot().map((l) => l.phase)).toEqual(["active"]);
+      expect(t.onResolved).not.toHaveBeenCalled();
+      await t.answer("yes");
+      await staysClosed(t);
+      expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+    }
+  });
+
+  it("open goes true, false, true at once: a new layer, also after an answer", async () => {
+    for (const answered of [false, true]) {
+      const t = setup();
+      await t.setOpen(true);
+      const { id } = t.top();
+      if (answered) await t.answer("yes");
+      await wait(5);
+      t.host.layer.open = false;
+      t.host.layer.open = true;
+      await wait(5);
+      expect(t.count()).toBe(1);
+      expect(t.top().id).not.toBe(id);
+      expect(t.onResolved.mock.calls).toEqual(answered ? [["yes"]] : []);
+      t.host.remove();
+    }
+  });
+
+  it("open goes true, false, true within one update: nothing has changed", async () => {
+    const t = setup();
+    await t.setOpen(true);
+    await t.answer("yes");
+    await wait(5);
+    t.host.open = false;
+    await t.setOpen(true);
+    expect(t.count()).toBe(0);
+    t.host.remove();
+  });
+
+  it("a load that fails and takes the layer away is not tried again by a render or a move", async () => {
+    const loadFn = vi.fn((): Promise<number> => Promise.reject(new Error("x")));
+    const t = setup(
+      { loadFn },
+      {
+        stackOptions: { scope: { strategy: "serial", onLoadError: "advance" } },
+      },
+    );
+    await collectUnhandled(() => t.setOpen(true));
+    loadFn.mockResolvedValue(1);
+    await staysClosed(t);
+    expect(loadFn).toHaveBeenCalledTimes(2);
+    expect(t.onResolved).not.toHaveBeenCalled();
+  });
+
+  it("a failed load that stays: a render keeps it, its answer is heard, then it is closed", async () => {
+    const loadFn = vi
+      .fn((): Promise<number> => Promise.resolve(1))
+      .mockRejectedValueOnce(new Error("x"));
+    const t = setup({ loadFn });
+    await collectUnhandled(() => t.setOpen(true));
+    await t.render();
+    expect(t.stack.getSnapshot().map((l) => l.phase)).toEqual(["error"]);
+    await t.answer("later");
+    await staysClosed(t);
+    expect(loadFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("a shared layer: its answer closes it for both, letting go closes it for one", async () => {
+    const t = setup({ upsert: true });
+    const { AppLayer } = createStackHook({ client: t.client, stack: "modal" });
+    const heard = vi.fn();
+    const other = new AppLayer(t.host, {
+      options: { key: ["k"], upsert: true },
+      open: true,
+      payload: 2,
+      onResolved: heard,
+    });
+    await t.setOpen(true);
+    expect(t.count()).toBe(1);
+    await t.setOpen(false);
+    expect(t.count()).toBe(1);
+    await t.setOpen(true);
+    await t.answer("yes");
+    other.open = true;
+    await staysClosed(t);
+    expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+    expect(heard.mock.calls).toEqual([["yes"]]);
+  });
+
+  it("after cancelAll it stays closed until open was false", async () => {
+    const t = setup();
+    await t.setOpen(true);
+    await t.stack.cancelAll();
+    await staysClosed(t);
+    expect(t.onResolved).not.toHaveBeenCalled();
+  });
+});
