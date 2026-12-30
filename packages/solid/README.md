@@ -79,6 +79,8 @@ function RemoveButton() {
 
 **TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `JSX.Element`. This is needed only up to TypeScript 5.4.
 
+**No error, but the dialog never appears.** Solid has one copy for `require()` and another one for `import`, and this package uses the one for `import`. In CommonJS code, load Solid with `await import("solid-js")`. A plain `import` isn't enough if TypeScript or Babel turn it into `require()`.
+
 ## Docs
 
 - [Solid adapter](https://stainless-code.com/layers/adapters/solid)
