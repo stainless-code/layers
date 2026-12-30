@@ -39,7 +39,7 @@ Full fit matrix: [When to use Layers](https://stainless-code.com/layers/concepts
 bun add @stainless-code/solid-layers
 ```
 
-Core is included. `solid-js` (`^1.6.0`) is a required peer. Solid 2 is not supported yet. Install it separately if the app does not provide it.
+Core is included. `solid-js` (`^1.6.0`) is a required peer: install it separately if the app does not have it. Solid 2 is not supported yet.
 
 ## Declare → Mount → Call
 

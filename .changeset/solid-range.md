@@ -2,4 +2,4 @@
 "@stainless-code/solid-layers": patch
 ---
 
-`peerDependencies` names the versions that work: `solid-js` `^1.6.0`. Solid 2 was accepted before, but an app with it did not build. Support for Solid 2 comes separately.
+Installing with Solid 2 now warns or stops, depending on your package manager. Before, it installed silently and the app did not build. Solid 1.6 and newer work as before (`peerDependencies`: `solid-js` `^1.6.0`); support for Solid 2 comes separately.
