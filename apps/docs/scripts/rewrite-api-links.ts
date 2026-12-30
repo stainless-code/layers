@@ -78,7 +78,7 @@ async function collectMarkdownFiles(
   return files;
 }
 
-/** Match Blume heading ids: lowercase, spaces→`-`, strip non `[a-z0-9-]`. */
+/** Match docs-site heading ids: lowercase, spaces→`-`, strip non `[a-z0-9-]`. */
 function slugifyHeading(text: string): string {
   return text
     .trim()
@@ -183,9 +183,9 @@ function resolveTargetFile(
  * (index → "") plus the raw anchor (un-normalized) so callers can run anchor
  * normalization once.
  *
- * Generated files are `.mdx`, so Blume base-prefixes every site-relative
+ * Generated files are `.mdx`, so the docs site base-prefixes every site-relative
  * body link at render time (verified) — we emit `/reference/api/...` (no
- * `deployment.base`, no extension) and let Blume handle the base.
+ * `deployment.base`, no extension) and let the site handle the base.
  */
 function slugFromPathname(
   sourceFile: string,
@@ -240,7 +240,7 @@ function normalizeAnchor(
     return match[1]!;
   }
 
-  // TypeDoc `<a id>` member anchors aren't headings — Blume validate ignores
+  // TypeDoc `<a id>` member anchors aren't headings — docs:validate ignores
   // them. Drop only those; leave other unresolved fragments for validate.
   const htmlIds = htmlIdMap.get(targetFile);
   if (htmlIds?.has(anchor)) {
@@ -259,14 +259,14 @@ function collapseIndexSlug(slug: string): string {
 
 /**
  * Replace `.` with `-` in a single slug segment. TypeDoc's `router: "module"`
- * names modules by package path, and Blume does NOT base-prefix body links to
+ * names modules by package path, and the docs site does NOT base-prefix body links to
  * routes whose final segment contains a dot (verified). After `dropSrc`,
- * dots remain only in namespace paths (`core.Namespace.StandardSchemaV1` →
- * `core-Namespace-StandardSchemaV1`); dashifying makes them prefixable and
- * matches the site's URL convention (`core-api`, `adapter-hooks`).
+ * dots remain only in namespace paths, and the one there is gets a plain address.
  */
 function dashify(segment: string): string {
-  return segment.replace(/\./g, "-");
+  return segment === "core.Namespace.StandardSchemaV1"
+    ? "standard-schema"
+    : segment.replace(/\./g, "-");
 }
 
 /**
@@ -305,7 +305,7 @@ function fileToSlug(file: string, rootDir: string): string {
 }
 
 /**
- * Rename generated files whose slug contains a `.` to the dash-slug so Blume
+ * Rename generated files whose slug contains a `.` to the dash-slug so the site
  * base-prefixes their routes. Returns the post-rename file list. Idempotent:
  * files already on a dash-slug (including `index.mdx`) are left as-is.
  */
@@ -400,8 +400,8 @@ function rewriteLink(
       htmlIdMap,
     );
     const sourceSlug = fileToSlug(sourceFile, rootDir);
-    // Blume base-prefixes site-relative body links to .mdx routes at render
-    // time — EXCEPT self-links (it leaves them unprefixed, which 404s under a
+    // The docs site base-prefixes site-relative body links to .mdx routes at
+    // render time — EXCEPT self-links (left unprefixed, which 404s under a
     // deployment base). Emit a pure in-page anchor for same-page links so they
     // resolve regardless of base; cross-page links get `/reference/api/<slug>`.
     let nextTarget: string;
@@ -449,14 +449,30 @@ function rewriteLink(
 const FRONTMATTER_OPEN = /^---\r?\n/;
 const H1_LINE = /^#\s+(.+?)\s*$/;
 
+/** What a page is called, and what its reader imports: `svelte/store` is one of them. */
+function packageOf(title: string): { name: string; from: string } {
+  if (title.includes("StandardSchemaV1")) {
+    return {
+      name: "Standard Schema",
+      from: "the Standard Schema part of @stainless-code/layers",
+    };
+  }
+  const [folder = "", ...path] = title.split("/");
+  const scope =
+    folder === "core"
+      ? "@stainless-code/layers"
+      : `@stainless-code/${folder}-layers`;
+  return { name: title, from: [scope, ...path].join("/") };
+}
+
 /** Quote a string as a YAML double-quoted scalar. */
 function yamlString(s: string): string {
   return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
 /**
- * Move the first body H1 into frontmatter `title` and drop the body H1 so Blume
- * renders a single chrome title (it derives the page title + sidebar label from
+ * Move the first body H1 into frontmatter `title` and drop the body H1 so the
+ * docs chrome shows a single title (page title + sidebar label come from
  * frontmatter `title`). Returns the rewritten content and the extracted title.
  */
 function extractTitle(content: string): {
@@ -483,7 +499,12 @@ function extractTitle(content: string): {
   let body = lines.join("\n");
 
   if (title && FRONTMATTER_OPEN.test(content)) {
-    body = body.replace(FRONTMATTER_OPEN, `---\ntitle: ${yamlString(title)}\n`);
+    const { name, from } = packageOf(title);
+    const description = `Every function, option and type of ${from}, with its signature.`;
+    body = body.replace(
+      FRONTMATTER_OPEN,
+      `---\ntitle: ${yamlString(name)}\ndescription: ${yamlString(description)}\n`,
+    );
   }
 
   return { content: body, title };

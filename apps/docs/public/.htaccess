@@ -3,10 +3,21 @@
 # is scoped to /layers, so this lands at /layers/.htaccess). Do NOT list
 # .htaccess in the workflow exclude — it rides along in dist/.
 
-# Don't list directories; serve index.html for clean URLs (/layers/adapters/angular
-# resolves to adapters/angular/index.html).
+# Don't list directories.
 Options -Indexes
 DirectoryIndex index.html
+
+# Page addresses have no slash at the end, as their canonical links say. Apache would
+# add one for every folder; the rules at the end of this file serve the page instead.
+# Don't redirect <route>/ to <route>: browsers remember the opposite redirect of the
+# server for good, and the two together are an endless loop.
+# The home page keeps its slash, and rewrite rules here don't see /layers without it.
+<IfModule mod_rewrite.c>
+<IfModule mod_alias.c>
+  DirectorySlash Off
+  RedirectMatch 301 ^/layers$ /layers/
+</IfModule>
+</IfModule>
 
 # Block direct access to dotfiles (e.g. the FTP-deploy sync-state file).
 # .well-known/ stays reachable: requests target files inside it whose names
@@ -15,7 +26,7 @@ DirectoryIndex index.html
   Require all denied
 </FilesMatch>
 
-# Blume ships a 404.html; serve it for misses instead of Apache's default.
+# Site ships a 404.html; serve it for misses instead of Apache's default.
 ErrorDocument 404 /layers/404.html
 
 <IfModule mod_headers.c>
@@ -24,9 +35,8 @@ ErrorDocument 404 /layers/404.html
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
-  # Blume: self assets + hashed _astro bundles, local Orama search, client-side
-  # Mermaid island, inline theme/banner scripts (data-attr driven, no nonce).
-  # No analytics/external CDNs in Phase 1 — relax script-src if Ask AI/MCP ships.
+  # Self assets + hashed _astro bundles, local search, inline theme/banner scripts
+  # (data-attr driven, no nonce). No analytics/external CDNs — relax script-src if needed.
   Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
 </IfModule>
 
@@ -35,6 +45,7 @@ ErrorDocument 404 /layers/404.html
 # out of the index (canonical HTML pages are what should be crawled). robots.txt
 # is intentionally excluded.
 <IfModule mod_mime.c>
+  AddType image/avif .avif
   AddType text/plain .txt
   AddType text/markdown .md .mdx
   AddCharset UTF-8 .txt .md .mdx
@@ -110,4 +121,8 @@ RewriteCond %{HTTP:Accept} !text/markdown(?:\s*;\s*(?!q\s*=)[^;,]+)*\s*;\s*q\s*=
 RewriteCond %{REQUEST_FILENAME} !\.md$ [NC]
 RewriteCond %{DOCUMENT_ROOT}/layers/$1.md -f
 RewriteRule ^(.+?)/?$ /layers/$1.md [L,T=text/markdown]
+
+# /layers/<route> -> its index.html
+RewriteCond %{REQUEST_FILENAME}/index.html -f
+RewriteRule ^(.+[^/])$ /layers/$1/index.html [L]
 </IfModule>

@@ -1,9 +1,9 @@
-/** Cmd+K empty-state + 404 destinations — not sidebar order. */
+/** First hits of an empty search, and the links on the 404 page. */
 export const CURATED_POPULAR = [
-  { route: "/guides/getting-started", label: "Getting started" },
-  { route: "/guides/install", label: "Install" },
-  { route: "/guides/awaiting-results", label: "Awaiting results" },
-  { route: "/concepts/when-to-use", label: "When to use Layers" },
+  { route: "/start/quickstart", label: "Quickstart" },
   { route: "/examples/confirm-dialog", label: "Confirm dialog" },
-  { route: "/concepts/stability", label: "Stability & versioning" },
+  { route: "/examples/toast", label: "Toast" },
+  { route: "/frameworks", label: "Your framework" },
+  { route: "/guides/ask-before-closing", label: "Ask before closing" },
+  { route: "/reference/options", label: "All options" },
 ] as const;

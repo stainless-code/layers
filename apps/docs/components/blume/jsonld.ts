@@ -1,9 +1,42 @@
-import type { Crumb } from "blume/components/layout/nav-utils.ts";
-import {
-  mountBasePath,
-  normalizeBasePath,
-  withBasePath,
-} from "blume/core/base-path.ts";
+interface Crumb {
+  label: string;
+  route?: string;
+}
+
+const normalizeBasePath = (input?: string): string => {
+  if (!input) {
+    return "";
+  }
+  const trimmed = input.trim().split("/").filter(Boolean).join("/");
+  return trimmed === "" ? "" : `/${trimmed}`;
+};
+
+const isInternalPath = (target: string): boolean =>
+  target.startsWith("/") && !target.startsWith("//");
+
+const pathPart = (target: string): string => {
+  const at = target.search(/[#?]/u);
+  return at === -1 ? target : target.slice(0, at);
+};
+
+const isUnderBase = (base: string, route: string): boolean => {
+  const path = pathPart(route);
+  return path === base || path.startsWith(`${base}/`);
+};
+
+const withBasePath = (basePath: string, route: string): string => {
+  if (!basePath || !isInternalPath(route) || isUnderBase(basePath, route)) {
+    return route;
+  }
+  return route === "/" ? basePath : `${basePath}${route}`;
+};
+
+const mountBasePath = (basePath: string, route: string): string => {
+  if (!basePath) {
+    return route;
+  }
+  return route === "/" ? basePath : `${basePath}${route}`;
+};
 
 type DateInput = string | Date | null;
 

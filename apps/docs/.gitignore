@@ -1,4 +1,4 @@
-# Blume generated runtime, isolated verify output, and build output
+# Generated docs runtime, isolated verify output, and build output
 .blume/
 .blume-verify/
 dist/

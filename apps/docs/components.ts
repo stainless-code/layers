@@ -1,21 +1,12 @@
 import { defineComponents } from "blume";
 
+import Footer from "./components/blume/Footer.astro";
 import Header from "./components/blume/Header.astro";
+import MobileMenu from "./components/blume/MobileMenu.astro";
 import Pagination from "./components/blume/Pagination.astro";
-import RecipeCodeBlock from "./components/RecipeCodeBlock.astro";
+import ThemePicture from "./components/ThemePicture.astro";
 
 export default defineComponents({
-  mdx: {
-    // Cap long recipe code blocks with an inner vertical scroll (copy button
-    // stays fixed — the <pre> is static, only the <code> scrolls). Wide
-    // markdown tables are wrapped natively by blume's `blume:table-wrap` hast
-    // plugin (`.blume-table-scroll`), so no table override is needed here.
-    CodeBlock: RecipeCodeBlock,
-  },
-  layout: {
-    Header,
-    // Use the theme radius token (rounded-blume) instead of the built-in pills
-    // (rounded-full) — softer corners that match the table/install cards.
-    Pagination,
-  },
+  layout: { Footer, Header, MobileNav: MobileMenu, Pagination },
+  mdx: { ThemePicture },
 });
