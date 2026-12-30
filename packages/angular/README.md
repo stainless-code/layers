@@ -44,15 +44,9 @@ type Props = LayerComponentProps<{ title: string }, boolean>;
   `,
 })
 export class ConfirmDialogComponent {
-  // `renderStack` sets all of them. Angular logs an error for each one that is missing.
+  // Declare what you use. There are also `data`, `error`, `phase` and more.
   @Input({ required: true }) call!: Props["call"];
   @Input({ required: true }) payload!: Props["payload"];
-  @Input() data: Props["data"];
-  @Input() error: Props["error"];
-  @Input() phase!: Props["phase"];
-  @Input() transition!: Props["transition"];
-  @Input() actionStatus!: Props["actionStatus"];
-  @Input() dismissing!: Props["dismissing"];
 }
 
 export const confirm = layerOptions<{ title: string }, boolean>({

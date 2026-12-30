@@ -2,6 +2,7 @@ import "@angular/compiler";
 import "zone.js";
 import {
   Component,
+  Directive,
   effect,
   inject,
   Input,
@@ -32,17 +33,26 @@ type Props = LayerComponentProps<{ n: number }, boolean>;
 class Dialog {
   @Input() call!: Props["call"];
   @Input() payload!: Props["payload"];
-  @Input() data: Props["data"];
-  @Input() error: Props["error"];
-  @Input() phase!: Props["phase"];
-  @Input() transition!: Props["transition"];
-  @Input() actionStatus!: Props["actionStatus"];
-  @Input() dismissing!: Props["dismissing"];
   states = useStack({ stack: "s" });
   made = signal("");
   constructor() {
     this.made.set("made");
   }
+}
+
+@Directive({ selector: "[has-payload]", standalone: true })
+class HasPayload {
+  @Input() payload?: Props["payload"];
+}
+
+@Component({
+  selector: "host-directive",
+  standalone: true,
+  hostDirectives: [{ directive: HasPayload, inputs: ["payload"] }],
+  template: `<p role="dialog">{{ host.payload?.n }}</p>`,
+})
+class ThroughHostDirective {
+  host = inject(HasPayload);
 }
 
 const options = layerOptions<{ n: number }, boolean>({
@@ -115,4 +125,16 @@ it("an effect of the app can open one", async () => {
   await settle();
   expect(dialogs()).toEqual(["3 of 1, made"]);
   expect(app.effectRuns).toBe(2);
+});
+
+it("an input that a host directive declares gets its value", async () => {
+  client.getStack("s").open({
+    key: ["host"],
+    payload: { n: 4 },
+    component: ThroughHostDirective,
+  });
+  await settle();
+  expect(dialogs()).toEqual(["4"]);
+  // Angular logs what neither the component nor its host directive declares.
+  errors.mockClear();
 });
