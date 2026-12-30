@@ -307,6 +307,14 @@ main details.rounded-blume.border,
    its longest word. */
 @media (max-width: 47rem) {
   .prose .blume-table-scroll {
+    /* Only the right edge has a shadow: at the left stands the first column. */
+    background:
+      linear-gradient(270deg, var(--fill) 40%, transparent) right / 3rem 100%
+        no-repeat local,
+      linear-gradient(270deg, var(--sc-more), transparent) right / 0.875rem 100%
+        no-repeat scroll,
+      var(--fill);
+
     & :is(th, td) {
       padding-inline: 0.75rem;
     }
@@ -318,6 +326,53 @@ main details.rounded-blume.border,
     & td:nth-child(n + 3):last-child {
       min-width: 12rem;
     }
+
+    /* The first column names the row, so it stays while the others move. */
+    & :is(th, td):first-child:not(:only-child) {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      max-width: 48vw;
+      overflow-wrap: break-word;
+      background: var(--fill);
+    }
+
+    & th:first-child:not(:only-child) {
+      background: color-mix(in srgb, var(--sc-ink) 4%, var(--fill));
+    }
+  }
+}
+
+/* A shadow beside the first column, once the others are under it. A browser without scroll
+   timelines would play it at once and keep it, so there it isn't. */
+@supports (animation-timeline: --sc-table) {
+  @media (max-width: 47rem) {
+    .prose .blume-table-scroll {
+      scroll-timeline: --sc-table inline;
+    }
+
+    .prose .blume-table-scroll :is(th, td):first-child:not(:only-child)::after {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 100%;
+      width: 0.625rem;
+      background: linear-gradient(90deg, var(--sc-more), transparent);
+      content: "";
+      opacity: 0;
+      pointer-events: none;
+      /* Not in one line: the build would put the timeline into it, which no browser reads. */
+      animation-name: sc-moved;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --sc-table;
+      animation-range: 0 1rem;
+    }
+  }
+}
+
+@keyframes sc-moved {
+  to {
+    opacity: 1;
   }
 }
 

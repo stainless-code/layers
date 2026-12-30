@@ -63,6 +63,23 @@ test("a click before the example has loaded isn't lost", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 
+test("on a phone, the first column of a wide table stays", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(at("/compare"));
+  const box = page.locator(".prose .blume-table-scroll").first();
+  const first = box.locator("td").first();
+  const before = await first.boundingBox();
+  // The build has broken the shadow before: it is there only after scrolling.
+  const shadow = () =>
+    first.evaluate((cell) => getComputedStyle(cell, "::after").opacity);
+  expect(await shadow()).toBe("0");
+  await box.evaluate((element) => {
+    element.scrollLeft = 120;
+  });
+  await expect.poll(shadow).toBe("1");
+  expect((await first.boundingBox())?.x).toBe(before?.x);
+});
+
 const routes = [
   ...readFileSync(
     join(import.meta.dirname, "../dist/sitemap.xml"),
