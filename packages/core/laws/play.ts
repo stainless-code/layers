@@ -27,7 +27,7 @@ export interface Setup {
   gc: boolean;
 }
 
-/** `of` picks one of the layers that were ever opened, also one that has left. */
+/** `of` picks a layer: from 6 on, among all that were ever opened, also one that has left. */
 export type Action = { rest: boolean } & (
   | {
       do: "open";
@@ -382,7 +382,14 @@ export async function play(
         true,
       );
     }
-    const picked = layers[action.of % (layers.length || 1)];
+    // Mostly one that is still there, and for `cancelQueued` one that waits.
+    const here = layers.filter(({ layer, stack }) =>
+      action.do === "cancelQueued"
+        ? openIn(stack).waiting.includes(layer.id)
+        : isHere(layer.id),
+    );
+    const pool = action.of < 6 && here.length > 0 ? here : layers;
+    const picked = pool[action.of % (pool.length || 1)];
     if (!picked) return;
     const { layer, stack, key } = picked;
     const handle = createLayer<{ v: number }, number | undefined>(
