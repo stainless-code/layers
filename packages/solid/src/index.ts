@@ -62,6 +62,11 @@ export function useLayerClient(): LayerClient {
   return c;
 }
 
+/** During development: somebody may draw `stack`, so the core doesn't warn that nobody does. */
+function mayDraw(stack: LayerStack): void {
+  Object.assign(stack, { [Symbol.for("@stainless-code/layers/drawn")]: true });
+}
+
 function defaultSelector(states: LayerState[]): LayerState[] {
   return states;
 }
@@ -165,6 +170,9 @@ export function useStack<T = LayerState[]>(
   const select =
     opts.select ?? (defaultSelector as unknown as (states: LayerState[]) => T);
   const compare = opts.compare ?? Object.is;
+  try {
+    if (process.env.NODE_ENV !== "production" && !opts.select) mayDraw(stack);
+  } catch {}
   return snapshotFrom(stack, () => stack.getSnapshot(), select, compare);
 }
 
@@ -435,6 +443,11 @@ export function StackSubscribe<T>(props: {
   children: (value: Accessor<T>) => JSX.Element;
 }): JSX.Element {
   const value = useStack({ stack: props.stack, select: props.selector });
+  // It may draw what its selector gives it.
+  try {
+    if (process.env.NODE_ENV !== "production")
+      mayDraw(useLayerClient().getStack(props.stack ?? "default"));
+  } catch {}
   return props.children(value);
 }
 
