@@ -2,7 +2,12 @@
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
 import Modal from "./Modal.vue";
-import type { Answer, Step } from "./step";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
 
 defineProps<LayerComponentProps<Step, Answer>>();
 </script>

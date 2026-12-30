@@ -51,7 +51,7 @@ function RenameDialog({
   );
 }
 
-export const rename = layerOptions<Person, string | undefined>({
+export const rename = layerOptions({
   key: ["rename"],
   component: RenameDialog,
 });

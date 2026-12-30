@@ -1,0 +1,241 @@
+---
+title: Layers in React Native
+seo:
+  title: Await a dialog in React Native
+description: Ask a question in a React Native app and await the answer. One Modal draws every layer, so that a dialog can stand on another one on iOS.
+sidebar:
+  label: React Native
+search:
+  boost: 2
+  keywords: ["react native", "expo", "ios", "android", "modal", "two modals", "onRequestClose", "Alert", "BackHandler", "bottom sheet", "jest"]
+related:
+  - /frameworks/react
+  - /guides/animate
+  - /guides/ask-before-closing
+  - /guides/open-from-anywhere
+---
+
+The package for React works in React Native as it is. You need no polyfill and no setting for Metro.
+
+:::note
+Tested on iOS, with React Native 0.88 and Expo 58. Android hasn’t been tried yet.
+:::
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+## The whole program
+
+One `Modal` stands around the outlet, and each layer is a `View` in it:
+
+{/* example: react-native/app */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { Button, StyleSheet, Text, View } from "react-native";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean | undefined>) {
+  return (
+    <View accessibilityViewIsModal style={styles.backdrop}>
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {payload.title}
+        </Text>
+        <Button title="Keep it" onPress={() => void call.end(false)} />
+        <Button title={payload.action} onPress={() => void call.end(true)} />
+      </View>
+    </View>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+
+const styles = StyleSheet.create({
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: "center",
+    padding: 32,
+    backgroundColor: "rgb(0 0 0 / 0.4)",
+  },
+  card: { gap: 8, padding: 24, borderRadius: 16, backgroundColor: "white" },
+  title: { fontSize: 18, fontWeight: "600" },
+});
+```
+
+```tsx title="LayerModal.tsx"
+import { StackOutlet, useStackHandles } from "@stainless-code/react-layers";
+import { Modal } from "react-native";
+
+/** One Modal for all layers, because iOS shows only one at a time. */
+export function LayerModal() {
+  const { states, getCall } = useStackHandles();
+  const top = states.at(-1);
+
+  return (
+    <Modal
+      transparent
+      visible={top !== undefined}
+      onRequestClose={() => {
+        if (top) void getCall(top).end(undefined);
+      }}
+    >
+      <StackOutlet />
+    </Modal>
+  );
+}
+```
+
+```tsx title="App.tsx"
+import { StackProvider, useLayer } from "@stainless-code/react-layers";
+import { useState } from "react";
+import { Button, StyleSheet, Text, View } from "react-native";
+
+import { confirm } from "./confirm";
+import { LayerModal } from "./LayerModal";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <View style={styles.page}>
+      <Button title="Delete project" onPress={remove} />
+      <Text>{status}</Text>
+    </View>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <LayerModal />
+    </StackProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+});
+```
+
+{/* end */}
+
+A layer is a component as [on the web](/frameworks/react): `payload` goes in, and `call.end` sends the answer back. Only what it draws is different.
+
+## Why one Modal for all
+
+iOS shows only one `Modal` at a time. If each dialog has its own, the second one never appears, and the app takes no taps any more. That is so in React Native without Layers, too.
+
+- **Dialogs on top of each other** are `View`s in the same `Modal`. A [question before closing](/guides/ask-before-closing) can stand on the dialog that it is about.
+- **A `View` lies under every open `Modal`.** So a layer that you draw outside of the shared one can’t be seen while another `Modal` is open.
+- **One after the other is fine.** The next dialog comes when the one before has gone.
+
+## When somebody closes without an answer
+
+React Native calls `onRequestClose` when somebody wants to leave a `Modal`. It has to call `call.end`, or the line with `await` waits for ever. In the program above the dialog on top answers with `undefined`, and that is why `undefined` stands in the type of its answer.
+
+A sheet that somebody can swipe down (`presentationStyle="pageSheet"`) calls it as well. **Leave `allowSwipeDismissal` off when a [blocker](/guides/ask-before-closing) may say no.** With it, iOS has already taken the sheet away when the blocker is asked. The layer stays, nobody sees it, and the app takes no taps.
+
+**On Android,** React Native calls `onRequestClose` for the back button. Layers that you draw without a `Modal` need this in addition. It hasn’t been tried yet:
+
+{/* example: react-native/parts/back-button.tsx */}
+
+```tsx
+export function useBackButton() {
+  const { states, getCall } = useStackHandles();
+  const top = states.at(-1);
+
+  useEffect(() => {
+    if (!top) return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      void getCall(top).end(undefined);
+      return true;
+    });
+    return () => listener.remove();
+  }, [top, getCall]);
+}
+```
+
+{/* end */}
+
+## Fade out
+
+Your code goes on with the answer, not after the animation. `exitingDelay` keeps the layer on the screen, and `call.settle()` takes it away when the animation is over:
+
+{/* example: react-native/parts/fade.tsx */}
+
+```tsx
+function SavedNote({ call, transition }: LayerComponentProps<void>) {
+  const opacity = useRef(new Animated.Value(1)).current;
+  const isLeaving = transition === "exiting";
+
+  useEffect(() => {
+    if (!isLeaving) return;
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 250,
+      useNativeDriver: true,
+    }).start(() => call.settle());
+  }, [isLeaving]);
+
+  return (
+    <Animated.View style={[styles.note, { opacity }]}>
+      <Text>Saved</Text>
+      <Button title="OK" onPress={() => void call.end()} />
+    </Animated.View>
+  );
+}
+
+export const saved = layerOptions({
+  key: ["saved"],
+  component: SavedNote,
+  exitingDelay: 1000,
+});
+```
+
+{/* end */}
+
+`exitingDelay` is the limit here, in case the end never comes. [More about animations](/guides/animate).
+
+## In tests with Jest
+
+Jest doesn’t find the package by itself, because it is an ES module. This `jest.config.js` helps:
+
+```js title="jest.config.js"
+module.exports = {
+  preset: "@react-native/jest-preset",
+  moduleNameMapper: {
+    "^@stainless-code/(react-layers|layers)$":
+      "<rootDir>/node_modules/@stainless-code/$1/dist/index.mjs",
+  },
+  moduleFileExtensions: ["js", "mjs", "jsx", "ts", "tsx", "json", "node"],
+  transform: { "\\.mjs$": "babel-jest" },
+  transformIgnorePatterns: [
+    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
+  ],
+};
+```
+
+In your app, use `import` and not `require()`, for the same reason. [How to answer a dialog in a test](/guides/test).

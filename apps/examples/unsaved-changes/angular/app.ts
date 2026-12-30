@@ -35,7 +35,7 @@ export class App {
 
   async goToInbox() {
     if (this.text() !== this.saved()) {
-      const answer = await this.dialog.open(undefined);
+      const answer = await this.dialog.open();
       if (answer === "stay") return;
       if (answer === "save") this.saved.set(this.text());
       else this.text.set(this.saved());

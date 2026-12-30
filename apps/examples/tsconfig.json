@@ -6,6 +6,6 @@
     "skipLibCheck": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["*.ts", "tests/**/*.ts", "*/plain/**/*", "claims/**/*"],
+  "include": ["*.ts", "tests/**/*.ts", "*/plain/**/*", "claims/*.ts"],
   "exclude": ["inspect"]
 }

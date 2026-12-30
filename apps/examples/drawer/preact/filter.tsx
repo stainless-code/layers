@@ -38,7 +38,7 @@ function FilterDrawer({
   );
 }
 
-export const chooseFilter = layerOptions<{ filter: Filter }, Filter>({
+export const chooseFilter = layerOptions({
   key: ["filter"],
   component: FilterDrawer,
   exitingDelay: 250,

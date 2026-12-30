@@ -2,9 +2,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import LeaveDialog from "./LeaveDialog.vue";
 
-export type Answer = "save" | "discard" | "stay";
-
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

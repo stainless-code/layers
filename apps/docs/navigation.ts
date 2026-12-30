@@ -70,6 +70,7 @@ export const sidebar = [
       "/guides/open-from-state",
       "/guides/draw-it-yourself",
       "/guides/server",
+      "/guides/react-native",
       "/guides/test",
       "/guides/inspect",
     ],

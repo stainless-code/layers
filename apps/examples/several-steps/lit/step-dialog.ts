@@ -30,7 +30,7 @@ class StepDialog extends LitElement {
   }
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,

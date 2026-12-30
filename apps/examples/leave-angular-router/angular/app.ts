@@ -29,7 +29,7 @@ export class Letter {
 
   async mayLeave() {
     if (this.text() === drafts.saved) return true;
-    const answer = await this.dialog.open(undefined);
+    const answer = await this.dialog.open();
     if (answer === "save") drafts.saved = this.text();
     return answer !== "stay";
   }

@@ -114,7 +114,7 @@ export const confirm = layerOptions<Question, boolean>({
 
 ## What each file does
 
-- **`confirm.ts`** describes the layer: the first type is what it gets, the second is what it answers.
+- **`confirm.ts`** describes the layer: the first type is what it gets, the second is what it answers. In Svelte, the options name them, because you draw the component yourself and the options don’t know it.
 - **`ConfirmDialog.svelte`** draws it, and `call.end(answer)` sends the answer back.
 - **`App.svelte`** holds what is open, asks, and draws. There is no outlet: you write the `{#each}` yourself.
 

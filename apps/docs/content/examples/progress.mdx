@@ -58,7 +58,7 @@ function UploadToast({ payload }: LayerComponentProps<Upload>) {
   );
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,
@@ -130,7 +130,10 @@ npm i @stainless-code/vue-layers
 <script setup lang="ts">
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
-import type { Upload } from "./upload";
+interface Upload {
+  file: string;
+  percent: number;
+}
 
 defineProps<LayerComponentProps<Upload>>();
 </script>
@@ -147,12 +150,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import UploadToast from "./UploadToast.vue";
 
-export interface Upload {
-  file: string;
-  percent: number;
-}
-
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,
@@ -308,7 +306,7 @@ function UploadToast(props: LayerComponentProps<Upload>) {
   );
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,
@@ -401,7 +399,7 @@ class UploadToast {
   readonly payload = input.required<Upload>();
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,
@@ -507,7 +505,7 @@ function UploadToast({ payload }: LayerComponentProps<Upload>) {
   );
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,
@@ -599,7 +597,7 @@ class UploadToast extends LitElement {
   }
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,

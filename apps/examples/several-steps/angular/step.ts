@@ -26,7 +26,7 @@ class StepDialog {
   readonly payload = input.required<Step>();
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,

@@ -9,7 +9,7 @@ import { hello } from "./hello";
 
 function Page() {
   const dialog = useLayer(hello);
-  return <button onClick={() => void dialog.open(undefined)}>Say hello</button>;
+  return <button onClick={() => void dialog.open()}>Say hello</button>;
 }
 
 export default function App() {

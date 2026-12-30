@@ -86,7 +86,7 @@ function InviteDialog({
   );
 }
 
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });
@@ -191,8 +191,12 @@ npm i @stainless-code/vue-layers
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { ref } from "vue";
 
-import type { Invitation } from "./invite";
 import Modal from "./Modal.vue";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
 
 defineProps<LayerComponentProps<{ team: string }, Invitation | undefined>>();
 
@@ -260,12 +264,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import InviteDialog from "./InviteDialog.vue";
 
-export interface Invitation {
-  email: string;
-  role: string;
-}
-
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });
@@ -517,7 +516,7 @@ function InviteDialog(
   );
 }
 
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });
@@ -660,7 +659,7 @@ class InviteDialog {
   }
 }
 
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });
@@ -811,7 +810,7 @@ function InviteDialog({
   );
 }
 
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });
@@ -968,7 +967,7 @@ class InviteDialog extends LitElement {
   }
 }
 
-export const invite = layerOptions<Team, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });

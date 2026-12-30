@@ -20,7 +20,7 @@ related:
 Somebody has written half a letter and clicks **Inbox**. Ask first: save, throw away, or stay?
 
 ```ts
-const answer = await dialog.open(undefined);
+const answer = await dialog.open();
 if (answer === "stay") return;
 ```
 
@@ -48,7 +48,7 @@ import { Modal } from "./Modal";
 
 type Answer = "save" | "discard" | "stay";
 
-function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
+function LeaveDialog({ call }: LayerComponentProps<void, Answer>) {
   return (
     <Modal title="Save your changes?" onClose={() => void call.end("stay")}>
       <button onClick={() => void call.end("stay")}>Stay here</button>
@@ -58,7 +58,7 @@ function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
   );
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -82,7 +82,7 @@ function Letter() {
 
   async function goToInbox() {
     if (text !== saved) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") setSaved(text);
       else setText(saved);
@@ -180,10 +180,11 @@ npm i @stainless-code/vue-layers
 <script setup lang="ts">
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
-import type { Answer } from "./leave";
 import Modal from "./Modal.vue";
 
-defineProps<LayerComponentProps<undefined, Answer>>();
+type Answer = "save" | "discard" | "stay";
+
+defineProps<LayerComponentProps<void, Answer>>();
 </script>
 
 <template>
@@ -200,9 +201,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import LeaveDialog from "./LeaveDialog.vue";
 
-export type Answer = "save" | "discard" | "stay";
-
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -222,7 +221,7 @@ const isWriting = ref(true);
 
 async function goToInbox() {
   if (text.value !== saved.value) {
-    const answer = await dialog.open(undefined);
+    const answer = await dialog.open();
     if (answer === "stay") return;
     if (answer === "save") saved.value = text.value;
     else text.value = saved.value;
@@ -314,7 +313,7 @@ npm i @stainless-code/svelte-layers
   import type { Answer } from "./leave";
   import Modal from "./Modal.svelte";
 
-  let { call }: { call: LayerCallContext<undefined, Answer> } = $props();
+  let { call }: { call: LayerCallContext<void, Answer> } = $props();
 </script>
 
 <Modal title="Save your changes?" onclose={() => call.end("stay")}>
@@ -329,7 +328,7 @@ import { layerOptions } from "@stainless-code/svelte-layers";
 
 export type Answer = "save" | "discard" | "stay";
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions<void, Answer>({
   key: ["leave"],
 });
 ```
@@ -356,7 +355,7 @@ export const leave = layerOptions<undefined, Answer>({
 
   async function goToInbox() {
     if (text !== saved) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") saved = text;
       else text = saved;
@@ -376,7 +375,7 @@ export const leave = layerOptions<undefined, Answer>({
 {#each layers.current as layer (layer.id)}
   {@const call = layers.callFor(layer)}
   {#if call}
-    <LeaveDialog call={call as LayerCallContext<undefined, Answer>} />
+    <LeaveDialog call={call as LayerCallContext<void, Answer>} />
   {/if}
 {/each}
 ```
@@ -443,7 +442,7 @@ import { Modal } from "./Modal";
 
 type Answer = "save" | "discard" | "stay";
 
-function LeaveDialog(props: LayerComponentProps<undefined, Answer>) {
+function LeaveDialog(props: LayerComponentProps<void, Answer>) {
   return (
     <Modal
       title="Save your changes?"
@@ -456,7 +455,7 @@ function LeaveDialog(props: LayerComponentProps<undefined, Answer>) {
   );
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -481,7 +480,7 @@ function Letter() {
 
   async function goToInbox() {
     if (text() !== saved()) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") setSaved(text());
       else setText(saved());
@@ -594,10 +593,10 @@ type Answer = "save" | "discard" | "stay";
   `,
 })
 class LeaveDialog {
-  readonly call = input.required<LayerCallContext<undefined, Answer>>();
+  readonly call = input.required<LayerCallContext<void, Answer>>();
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -641,7 +640,7 @@ export class App {
 
   async goToInbox() {
     if (this.text() !== this.saved()) {
-      const answer = await this.dialog.open(undefined);
+      const answer = await this.dialog.open();
       if (answer === "stay") return;
       if (answer === "save") this.saved.set(this.text());
       else this.text.set(this.saved());
@@ -723,7 +722,7 @@ import { Modal } from "./Modal";
 
 type Answer = "save" | "discard" | "stay";
 
-function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
+function LeaveDialog({ call }: LayerComponentProps<void, Answer>) {
   return (
     <Modal title="Save your changes?" onClose={() => void call.end("stay")}>
       <button onClick={() => void call.end("stay")}>Stay here</button>
@@ -733,7 +732,7 @@ function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
   );
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -757,7 +756,7 @@ function Letter() {
 
   async function goToInbox() {
     if (text !== saved) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") setSaved(text);
       else setText(saved);
@@ -866,7 +865,7 @@ type Answer = "save" | "discard" | "stay";
 
 @customElement("leave-dialog")
 class LeaveDialog extends LitElement {
-  @property({ attribute: false }) call!: LayerCallContext<undefined, Answer>;
+  @property({ attribute: false }) call!: LayerCallContext<void, Answer>;
 
   render() {
     return html`
@@ -882,7 +881,7 @@ class LeaveDialog extends LitElement {
   }
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });
@@ -910,7 +909,7 @@ export class LetterEditor extends LitElement {
 
   async goToInbox() {
     if (this.text !== this.saved) {
-      const answer = await this.dialog.open(undefined);
+      const answer = await this.dialog.open();
       if (answer === "stay") return;
       if (answer === "save") this.saved = this.text;
       else this.text = this.saved;
@@ -1117,7 +1116,7 @@ function Letter() {
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    void dialog.open(undefined).then((answer) => {
+    void dialog.open().then((answer) => {
       if (answer === "stay") return blocker.reset();
       if (answer === "save") drafts.saved = text;
       blocker.proceed();
@@ -1152,7 +1151,7 @@ function Letter() {
   useBlocker({
     shouldBlockFn: async () => {
       if (text === drafts.saved) return false;
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "save") drafts.saved = text;
       return answer === "stay";
     },
@@ -1190,7 +1189,7 @@ const text = ref(drafts.saved);
 
 onBeforeRouteLeave(async () => {
   if (text.value === drafts.saved) return true;
-  const answer = await dialog.open(undefined);
+  const answer = await dialog.open();
   if (answer === "save") drafts.saved = text.value;
   return answer !== "stay";
 });
@@ -1226,7 +1225,7 @@ export class Letter {
 
   async mayLeave() {
     if (this.text() === drafts.saved) return true;
-    const answer = await this.dialog.open(undefined);
+    const answer = await this.dialog.open();
     if (answer === "save") drafts.saved = this.text();
     return answer !== "stay";
   }

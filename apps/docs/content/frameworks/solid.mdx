@@ -60,7 +60,7 @@ function ConfirmDialog(props: LayerComponentProps<Question, boolean>) {
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -111,8 +111,8 @@ export default function App() {
 
 ## What each part does
 
-- **`layerOptions`** describes the layer: the first type is what it gets, the second is what it answers.
-- **`ConfirmDialog`** draws it, and `props.call.end(answer)` sends the answer back. Read `props.payload` where you need it, as with all props in Solid. Then a change with `update` arrives.
+- **`layerOptions`** describes the layer, and takes the types from the component.
+- **`ConfirmDialog`** draws the dialog, and `props.call.end(answer)` sends the answer back. Its props name both types: what it gets, and what it answers. Read `props.payload` where you need it, as with all props in Solid. Then a change with `update` arrives.
 - **`LayerClientContext.Provider`** holds what is open. Put it around your app.
 - **`StackOutlet`** draws what is open.
 - **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.

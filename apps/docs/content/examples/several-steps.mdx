@@ -61,7 +61,7 @@ function StepDialog({ call, payload }: LayerComponentProps<Step, Answer>) {
   );
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -183,7 +183,12 @@ npm i @stainless-code/vue-layers
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
 import Modal from "./Modal.vue";
-import type { Answer, Step } from "./step";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
 
 defineProps<LayerComponentProps<Step, Answer>>();
 </script>
@@ -202,13 +207,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import StepDialog from "./StepDialog.vue";
 
-export interface Step {
-  title: string;
-  text: string;
-}
-export type Answer = "next" | "skip";
-
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -488,7 +487,7 @@ function StepDialog(props: LayerComponentProps<Step, Answer>) {
   );
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -629,7 +628,7 @@ class StepDialog {
   readonly payload = input.required<Step>();
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -798,7 +797,7 @@ function StepDialog({ call, payload }: LayerComponentProps<Step, Answer>) {
   );
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -948,7 +947,7 @@ class StepDialog extends LitElement {
   }
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,
@@ -1178,7 +1177,7 @@ The script tag of the other examples has no way to give a stack its options. So 
 Then open them one by one. That needs no `serial`, only `await`:
 
 ```ts
-const plan = await choosePlan.open(undefined);
+const plan = await choosePlan.open();
 if (!plan) return;
 const address = plan === "free" ? undefined : await askAddress.open({ plan });
 await sayWelcome.open({ plan, address });

@@ -44,7 +44,7 @@ class InviteDialog {
   }
 }
 
-export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });

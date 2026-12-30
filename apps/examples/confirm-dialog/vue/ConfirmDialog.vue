@@ -2,7 +2,10 @@
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
 
-import type { Question } from "./confirm";
+interface Question {
+  title: string;
+  action: string;
+}
 
 defineProps<LayerComponentProps<Question, boolean>>();
 

@@ -16,7 +16,7 @@ function Letter() {
 
   async function goToInbox() {
     if (text() !== saved()) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") setSaved(text());
       else setText(saved());

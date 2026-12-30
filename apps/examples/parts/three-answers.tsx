@@ -4,7 +4,7 @@ import type { LayerComponentProps } from "@stainless-code/react-layers";
 // #region code
 type Choice = "save" | "discard" | "stay";
 
-function LeaveDialog({ call }: LayerComponentProps<undefined, Choice>) {
+function LeaveDialog({ call }: LayerComponentProps<void, Choice>) {
   return (
     <dialog open aria-label="Save your changes?">
       <button onClick={() => void call.end("stay")}>Stay here</button>
@@ -14,7 +14,7 @@ function LeaveDialog({ call }: LayerComponentProps<undefined, Choice>) {
   );
 }
 
-export const leave = layerOptions<undefined, Choice>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

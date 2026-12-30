@@ -11,7 +11,7 @@ function PhotoDialog({ call, payload }: LayerComponentProps<{ id: string }>) {
   );
 }
 
-export const photo = layerOptions<{ id: string }>({
+export const photo = layerOptions({
   key: ["photo"],
   component: PhotoDialog,
 });

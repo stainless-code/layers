@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
-import type { Upload } from "./upload";
+interface Upload {
+  file: string;
+  percent: number;
+}
 
 defineProps<LayerComponentProps<Upload>>();
 </script>

@@ -3,7 +3,7 @@ import type { LayerComponentProps } from "@stainless-code/react-layers";
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 
-function HelloDialog({ call, transition }: LayerComponentProps) {
+function HelloDialog({ call, transition }: LayerComponentProps<void>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const isLeaving = transition === "exiting";
 

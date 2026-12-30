@@ -34,18 +34,25 @@ Each of the first goes with each of the others. Change one later, and the other 
 
 ## What it looks like
 
-A layer is described once: what it gets, what it answers, and the component that draws it. The component answers with `call.end`:
+A layer is a component that says what it gets and what it answers. It answers with `call.end`:
 
 ```tsx
-export const confirm = layerOptions<{ title: string }, boolean>({
-  key: ["confirm"],
-  component: ({ call, payload }) => (
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ title: string }, boolean>) {
+  return (
     <dialog open>
       <h2>{payload.title}</h2>
       <button onClick={() => call.end(false)}>Keep it</button>
       <button onClick={() => call.end(true)}>Delete</button>
     </dialog>
-  ),
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
 });
 ```
 

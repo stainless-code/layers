@@ -21,7 +21,7 @@ class UploadToast extends LitElement {
   }
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,

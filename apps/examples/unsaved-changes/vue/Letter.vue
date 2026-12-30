@@ -11,7 +11,7 @@ const isWriting = ref(true);
 
 async function goToInbox() {
   if (text.value !== saved.value) {
-    const answer = await dialog.open(undefined);
+    const answer = await dialog.open();
     if (answer === "stay") return;
     if (answer === "save") saved.value = text.value;
     else text.value = saved.value;

@@ -44,7 +44,7 @@ function SettingsDrawer({
   );
 }
 
-export const settings = layerOptions<{ project: string }, Answer>({
+export const settings = layerOptions({
   key: ["settings"],
   component: SettingsDrawer,
   exitingDelay: 1000,

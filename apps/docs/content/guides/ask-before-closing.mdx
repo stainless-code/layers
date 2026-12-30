@@ -93,7 +93,7 @@ function RenameDialog({
   );
 }
 
-export const rename = layerOptions<Person, string | undefined>({
+export const rename = layerOptions({
   key: ["rename"],
   component: RenameDialog,
 });
@@ -175,7 +175,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });

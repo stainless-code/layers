@@ -81,7 +81,7 @@ class ConfirmDialog extends LitElement {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -143,8 +143,8 @@ With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFi
 
 ## What each part does
 
-- **`layerOptions`** describes the layer: the first type is what it gets, the second is what it answers. `component` is the class of an element, or a function that returns `html`.
-- **`ConfirmDialog`** draws it, and `this.call.end(answer)` sends the answer back.
+- **`layerOptions`** describes the layer, and takes the types from the component. `component` is the class of an element, or a function that returns `html`.
+- **`ConfirmDialog`** draws the dialog, and `this.call.end(answer)` sends the answer back. Its `call` names both types: what it gets, and what it answers.
 - **`provideLayerClient(this)`** holds what is open, for all elements inside.
 - **`<stack-outlet>`** draws it. `defineStackElements()` makes that element known, once in your app.
 - **`useLayer(this, confirm)`** gives you `open`. The line with `await` waits until somebody answers.

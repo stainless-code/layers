@@ -11,7 +11,7 @@ const text = ref(drafts.saved);
 
 onBeforeRouteLeave(async () => {
   if (text.value === drafts.saved) return true;
-  const answer = await dialog.open(undefined);
+  const answer = await dialog.open();
   if (answer === "save") drafts.saved = text.value;
   return answer !== "stay";
 });

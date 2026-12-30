@@ -85,27 +85,31 @@ A key may contain texts, finite numbers, `true`, `false`, `null`, and lists and 
 
 <!-- end -->
 
-## From the options to the answer
+## From the component to the answer
 
-<!-- page: concepts/keys-and-types#from-the-options-to-the-answer -->
+<!-- page: concepts/keys-and-types#from-the-component-to-the-answer -->
 
-```ts
-export const askName = layerOptions<{ start: string }, string | undefined>({
-  key: ["ask-name"],
-  component: AskName,
-});
+```tsx
+function AskName({
+  call,
+  payload,
+}: LayerComponentProps<{ start: string }, string | undefined>) {
+  // …
+}
+
+export const askName = layerOptions({ key: ["ask-name"], component: AskName });
 
 const name = await dialog.open({ start: "Ada" });
 //    string | undefined
 ```
 
-The first type is the payload, the second is the answer. You write them once. From then on:
+The first type is the payload, the second is the answer. You write them once, in the component. From then on:
 
 - `open` asks for the right payload, and gives back the right answer.
 - `call.end` in the component takes only that answer.
 - `client.open({ ...askName, payload })` knows them too, because they travel with the key.
 
-The third type is the error of `loadFn`, the fourth its data. `LayerComponentProps<P, R, E, D>` for your component has the same order.
+The third type is the error of `loadFn`, the fourth its data: `LayerComponentProps<P, R, E, D>`.
 
 <!-- end -->
 
@@ -113,9 +117,24 @@ The third type is the error of `loadFn`, the fourth its data. `LayerComponentPro
 
 <!-- page: concepts/keys-and-types#when-may-i-leave-something-out -->
 
-When the type allows `undefined`. With `string | undefined`, `call.end()` is fine. With `boolean`, you have to pass one, and your editor says so. Without a second type, there is no answer, and `call.end()` is all.
+When the type allows `undefined`. With `string | undefined`, `call.end()` is fine. With `boolean`, you have to pass one, and your editor says so. `LayerComponentProps<Question>` without a second type means that the dialog answers nothing, and `call.end()` is all.
 
-`open` always takes one argument. For a layer that needs nothing, write `open(undefined)`.
+For a layer that needs nothing, the first type is `void`. Then `open()` is all, too.
+
+<!-- end -->
+
+## When do the options name the types?
+
+<!-- page: concepts/keys-and-types#when-do-the-options-name-the-types -->
+
+`layerOptions<Question, boolean>({ … })` takes the same types, in the same order. You need it where the options can’t learn them from a component:
+
+- **In Svelte and Alpine,** because the options don’t know the component there.
+- **Without a `component` in the options,** because you [draw the layer yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md) or [without a framework](https://stainless-code.com/layers/frameworks/your-own.md).
+
+**TypeScript says `TS7022` or `TS7023`?** Then a component uses its own handle, such as `useLayer(confirm)` inside of `ConfirmDialog`, and returns something that depends on it. Write what it returns, for example `: ReactNode`. That is needed inside of `memo`, `forwardRef` and Vue’s `defineComponent`, and up to TypeScript 5.4 for every function.
+
+If nobody names the answer, it is `unknown`, and your editor makes you check it. Name the types in one place only: TypeScript doesn’t compare the two.
 
 <!-- end -->
 

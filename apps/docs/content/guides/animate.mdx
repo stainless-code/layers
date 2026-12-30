@@ -30,7 +30,7 @@ Then the time stands in one place only, in your CSS. Call `call.settle()` when t
 {/* example: animate-css/react/App.tsx */}
 
 ```tsx
-function Panel({ call, transition }: LayerComponentProps) {
+function Panel({ call, transition }: LayerComponentProps<void>) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useLayoutEffect(() => {
@@ -85,7 +85,7 @@ import type { LayerComponentProps } from "@stainless-code/react-layers";
 import { motion } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 
-function HelloDialog({ call, transition }: LayerComponentProps) {
+function HelloDialog({ call, transition }: LayerComponentProps<void>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const isLeaving = transition === "exiting";
 
@@ -133,7 +133,7 @@ import { hello } from "./hello";
 
 function Page() {
   const dialog = useLayer(hello);
-  return <button onClick={() => void dialog.open(undefined)}>Say hello</button>;
+  return <button onClick={() => void dialog.open()}>Say hello</button>;
 }
 
 export default function App() {

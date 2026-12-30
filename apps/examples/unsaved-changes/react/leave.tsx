@@ -5,7 +5,7 @@ import { Modal } from "./Modal";
 
 type Answer = "save" | "discard" | "stay";
 
-function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
+function LeaveDialog({ call }: LayerComponentProps<void, Answer>) {
   return (
     <Modal title="Save your changes?" onClose={() => void call.end("stay")}>
       <button onClick={() => void call.end("stay")}>Stay here</button>
@@ -15,7 +15,7 @@ function LeaveDialog({ call }: LayerComponentProps<undefined, Answer>) {
   );
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

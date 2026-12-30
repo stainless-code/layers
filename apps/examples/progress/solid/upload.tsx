@@ -14,7 +14,7 @@ function UploadToast(props: LayerComponentProps<Upload>) {
   );
 }
 
-export const uploadToast = layerOptions<Upload>({
+export const uploadToast = layerOptions({
   stack: "toasts",
   key: ["upload"],
   component: UploadToast,

@@ -2,8 +2,12 @@
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { ref } from "vue";
 
-import type { Invitation } from "./invite";
 import Modal from "./Modal.vue";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
 
 defineProps<LayerComponentProps<{ team: string }, Invitation | undefined>>();
 

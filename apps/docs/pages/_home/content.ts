@@ -86,7 +86,7 @@ export const steps = [
   {
     title: "Describe it",
     text: "What it gets, what it answers, and the component that draws it.",
-    code: 'layerOptions<Question, boolean>({ key: ["confirm"], component })',
+    code: 'layerOptions({ key: ["confirm"], component })',
   },
   {
     title: "Place it",

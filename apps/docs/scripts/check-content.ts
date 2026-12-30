@@ -114,7 +114,8 @@ function headProblems(head: Head): string[] {
 
 /** Without the row of names, Blume shows its own small list. */
 const pickerProblems = (body: string): string[] =>
-  body.includes("<View ") && !body.includes("<Frameworks />")
+  body.replaceAll(FENCE, "").includes("<View ") &&
+  !body.includes("<Frameworks />")
     ? [`has code for several ${product.view.many} and no <Frameworks />`]
     : [];
 

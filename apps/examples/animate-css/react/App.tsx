@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef } from "react";
 import "./panel.css";
 
 // #region code
-function Panel({ call, transition }: LayerComponentProps) {
+function Panel({ call, transition }: LayerComponentProps<void>) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   useLayoutEffect(() => {
@@ -47,7 +47,7 @@ export const panel = layerOptions({
 
 function Page() {
   const layer = useLayer(panel);
-  return <button onClick={() => void layer.open(undefined)}>Open</button>;
+  return <button onClick={() => void layer.open()}>Open</button>;
 }
 
 export default function App() {

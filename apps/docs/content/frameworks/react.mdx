@@ -15,7 +15,7 @@ related:
   - /guides/open-from-state
 ---
 
-For React 18 and 19.
+For React 18 and 19. In an app for phones, see [React Native](/guides/react-native).
 
 ```package-install
 npm i @stainless-code/react-layers
@@ -64,7 +64,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });

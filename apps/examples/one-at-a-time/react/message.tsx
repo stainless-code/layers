@@ -20,7 +20,7 @@ function MessageDialog({
   );
 }
 
-export const message = layerOptions<{ text: string }>({
+export const message = layerOptions({
   stack: "messages",
   key: ["message"],
   component: MessageDialog,

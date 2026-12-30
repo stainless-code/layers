@@ -27,7 +27,7 @@ function Letter() {
   useBlocker({
     shouldBlockFn: async () => {
       if (text === drafts.saved) return false;
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "save") drafts.saved = text;
       return answer === "stay";
     },

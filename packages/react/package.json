@@ -16,6 +16,7 @@
     "react",
     "react-dialog",
     "react-modal",
+    "react-native",
     "sheet",
     "stack",
     "tanstack-intent",

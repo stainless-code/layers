@@ -19,7 +19,7 @@ function Letter() {
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
-    void dialog.open(undefined).then((answer) => {
+    void dialog.open().then((answer) => {
       if (answer === "stay") return blocker.reset();
       if (answer === "save") drafts.saved = text;
       blocker.proceed();

@@ -70,7 +70,7 @@ class ConfirmDialog implements AfterViewInit, OnDestroy {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -116,7 +116,7 @@ export class App {
 
 ## What each file does
 
-- **`confirm.ts`** describes the layer and draws it. The first type is what it gets, the second is what it answers. `call().end(answer)` sends the answer back.
+- **`confirm.ts`** draws the dialog and describes the layer. The input `call` names both types: what it gets, and what it answers. `layerOptions` takes them from there. `call().end(answer)` sends the answer back.
 - **`app.ts`** holds what is open, draws it, and asks. The line with `await` waits until somebody answers.
 
 A component gets what it declares. `call` and `payload` are enough for most dialogs. The others are `data`, `error`, `phase`, `transition`, `dismissing` and `actionStatus`: [what a layer receives](/reference/call).

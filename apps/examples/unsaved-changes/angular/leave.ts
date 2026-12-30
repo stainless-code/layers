@@ -18,10 +18,10 @@ type Answer = "save" | "discard" | "stay";
   `,
 })
 class LeaveDialog {
-  readonly call = input.required<LayerCallContext<undefined, Answer>>();
+  readonly call = input.required<LayerCallContext<void, Answer>>();
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

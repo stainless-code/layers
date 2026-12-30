@@ -24,10 +24,7 @@ const Payment = z.object({
 });
 
 export const pay = {
-  ...layerOptions<z.output<typeof Payment>, boolean>({
-    key: ["pay"],
-    component: PayDialog,
-  }),
+  ...layerOptions({ key: ["pay"], component: PayDialog }),
   validate: Payment,
 };
 ```
@@ -44,7 +41,9 @@ await dialog.open({ amount: "12" });
 // payload.amount in the dialog is 12
 ```
 
-Your editor knows both sides. That is why `validate` stands next to `layerOptions` and not in it: there, `open` would ask for the type of the result.
+The props of the dialog name what arrives: `LayerComponentProps<z.output<typeof Payment>, boolean>`.
+
+Your editor knows both sides. That is why `validate` stands next to `layerOptions` and not in it: there, `open` would ask for what arrives, and not for what goes in.
 
 Any library that follows [Standard Schema](https://standardschema.dev) works, among them Zod, Valibot and ArkType.
 

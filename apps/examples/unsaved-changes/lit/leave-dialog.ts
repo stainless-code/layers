@@ -9,7 +9,7 @@ type Answer = "save" | "discard" | "stay";
 
 @customElement("leave-dialog")
 class LeaveDialog extends LitElement {
-  @property({ attribute: false }) call!: LayerCallContext<undefined, Answer>;
+  @property({ attribute: false }) call!: LayerCallContext<void, Answer>;
 
   render() {
     return html`
@@ -25,7 +25,7 @@ class LeaveDialog extends LitElement {
   }
 }
 
-export const leave = layerOptions<undefined, Answer>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

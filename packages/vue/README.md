@@ -35,7 +35,10 @@ The core comes along, so this is the only package you need.
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
 
-import type { Question } from "./confirm";
+interface Question {
+  title: string;
+  action: string;
+}
 
 defineProps<LayerComponentProps<Question, boolean>>();
 
@@ -66,12 +69,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import ConfirmDialog from "./ConfirmDialog.vue";
 
-export interface Question {
-  title: string;
-  action: string;
-}
-
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });

@@ -19,7 +19,7 @@
 
   async function goToInbox() {
     if (text !== saved) {
-      const answer = await dialog.open(undefined);
+      const answer = await dialog.open();
       if (answer === "stay") return;
       if (answer === "save") saved = text;
       else text = saved;
@@ -39,6 +39,6 @@
 {#each layers.current as layer (layer.id)}
   {@const call = layers.callFor(layer)}
   {#if call}
-    <LeaveDialog call={call as LayerCallContext<undefined, Answer>} />
+    <LeaveDialog call={call as LayerCallContext<void, Answer>} />
   {/if}
 {/each}

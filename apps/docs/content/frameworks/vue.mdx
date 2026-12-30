@@ -30,7 +30,10 @@ npm i @stainless-code/vue-layers
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
 
-import type { Question } from "./confirm";
+interface Question {
+  title: string;
+  action: string;
+}
 
 defineProps<LayerComponentProps<Question, boolean>>();
 
@@ -59,12 +62,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import ConfirmDialog from "./ConfirmDialog.vue";
 
-export interface Question {
-  title: string;
-  action: string;
-}
-
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -114,8 +112,8 @@ provideLayerClient();
 
 ## What each file does
 
-- **`confirm.ts`** describes the layer: the first type is what it gets, the second is what it answers.
-- **`ConfirmDialog.vue`** draws it. It gets `call` and `payload` as props, and `call.end(answer)` sends the answer back.
+- **`ConfirmDialog.vue`** draws the dialog. It gets `call` and `payload` as props, and `call.end(answer)` sends the answer back. Its props name both types: what it gets, and what it answers.
+- **`confirm.ts`** describes the layer, and takes the types from the component.
 - **`Project.vue`** asks. The line with `await` waits until somebody answers.
 - **`App.vue`** holds what is open and draws it.
 

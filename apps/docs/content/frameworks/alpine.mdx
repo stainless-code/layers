@@ -144,3 +144,5 @@ Without a build, `https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/+es
 | Set or get the client | `setLayerClient(client)`, `getLayerClient()` |
 
 The functions are in the package and in the `+esm` address, not in the script tag of the first example.
+
+With TypeScript, the options name the types, because a template has none: `layerOptions<Question, boolean>({ key: ["confirm"] })`. The first is what the layer gets, the second is what it answers.

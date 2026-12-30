@@ -54,7 +54,7 @@ class InviteDialog extends LitElement {
   }
 }
 
-export const invite = layerOptions<Team, Invitation | undefined>({
+export const invite = layerOptions({
   key: ["invite"],
   component: InviteDialog,
 });

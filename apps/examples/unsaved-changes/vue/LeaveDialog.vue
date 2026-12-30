@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 
-import type { Answer } from "./leave";
 import Modal from "./Modal.vue";
 
-defineProps<LayerComponentProps<undefined, Answer>>();
+type Answer = "save" | "discard" | "stay";
+
+defineProps<LayerComponentProps<void, Answer>>();
 </script>
 
 <template>

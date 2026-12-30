@@ -29,7 +29,7 @@ function SettingsDialog({
   );
 }
 
-export const settings = layerOptions<{ project: string }, Answer>({
+export const settings = layerOptions({
   key: ["settings"],
   component: SettingsDialog,
 });

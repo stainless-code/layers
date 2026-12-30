@@ -39,7 +39,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
   exitingDelay: 200,

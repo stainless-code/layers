@@ -44,7 +44,7 @@ function ConfirmLayer({
   );
 }
 
-export const confirm = layerOptions<{ title: string }, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmLayer,
 });

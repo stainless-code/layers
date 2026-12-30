@@ -22,7 +22,7 @@ function StepDialog(props: LayerComponentProps<Step, Answer>) {
   );
 }
 
-export const step = layerOptions<Step, Answer>({
+export const step = layerOptions({
   stack: "tour",
   key: ["step"],
   component: StepDialog,

@@ -92,7 +92,7 @@ class ConfirmDialog extends LitElement {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -154,8 +154,8 @@ With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFi
 
 ## What each part does
 
-- **`layerOptions`** describes the layer: the first type is what it gets, the second is what it answers. `component` is the class of an element, or a function that returns `html`.
-- **`ConfirmDialog`** draws it, and `this.call.end(answer)` sends the answer back.
+- **`layerOptions`** describes the layer, and takes the types from the component. `component` is the class of an element, or a function that returns `html`.
+- **`ConfirmDialog`** draws the dialog, and `this.call.end(answer)` sends the answer back. Its `call` names both types: what it gets, and what it answers.
 - **`provideLayerClient(this)`** holds what is open, for all elements inside.
 - **`<stack-outlet>`** draws it. `defineStackElements()` makes that element known, once in your app.
 - **`useLayer(this, confirm)`** gives you `open`. The line with `await` waits until somebody answers.
@@ -191,7 +191,7 @@ They are reactive controllers, so your element draws again when something change
 
 1. **Ask, and go on in the next line.** No `isOpen` flag, no `onConfirm` callback beside it: `const ok = await dialog.open(payload)`.
 2. **Every way out answers.** Buttons, Escape, a click outside, a close button: each one calls `call.end(answer)`. If one doesn’t, the line with `await` waits for ever. Escape sends `cancel` to a `<dialog>`, so handle it. [A `Modal` that does](https://stainless-code.com/layers/ui/dialog-element/lit.md).
-3. **Write both types once,** in `layerOptions<Payload, Answer>`. If somebody can close without an answer, the type says so: `string | undefined`. Then check for `undefined` where you ask.
+3. **Name both types once, in the component:** `LayerComponentProps<Payload, Answer>`. `layerOptions({ key, component })` takes them from there. Only in Svelte and Alpine, or without a `component` in the options, the options name them: `layerOptions<Payload, Answer>`. If somebody can close without an answer, the type says so: `string | undefined`. Then check for `undefined` where you ask.
 4. **Something has to hold the layers, and something has to draw them.** Do both once, high in the app. A `stack` with a name of its own needs something that draws that stack.
 5. **A `key` is a list that says what it is,** such as `["confirm"]` or `["upload", file.id]`. Only texts, finite numbers, `true`, `false`, `null`, and lists and plain objects of these.
 6. **`open` always opens one more.** To change the open one, take `update(patch)` or `upsert(payload)`.
@@ -245,11 +245,13 @@ The answer can be left out when [its type allows `undefined`](https://stainless-
 For `layerOptions`, and for `client.open`, which also takes the `payload`:
 
 ```ts
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
 ```
+
+The types come from the component. [In some cases](https://stainless-code.com/layers/concepts/keys-and-types.md) you name them here: `layerOptions<Question, boolean>({ … })`.
 
 | Option          | What it does                                                                      | Default                           |
 | --------------- | --------------------------------------------------------------------------------- | --------------------------------- |
@@ -262,7 +264,7 @@ export const confirm = layerOptions<Question, boolean>({
 | `validate`      | Checks the payload before anything appears: a schema, or a function               | No check                          |
 | `upsert`        | With `true`, `open` changes an open layer with the same key instead of adding one | `false`                           |
 
-`LayerOptions` also has a field `rootProps`. To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md).
+To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md).
 
 <!-- end -->
 
@@ -410,11 +412,12 @@ Open the one that fits before you write it yourself. Their programs are tested. 
 - [Open from state or a route](https://stainless-code.com/layers/guides/open-from-state.md): A dialog that follows a value or an address: open while it is there, closed when it is gone.
 - [Draw the layers yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md): Leave out the ready-made outlet and draw the list of layers as you like, for example only the newest three toasts.
 - [Layers with server rendering](https://stainless-code.com/layers/guides/server.md): Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
+- [Layers in React Native](https://stainless-code.com/layers/guides/react-native.md): Ask a question in a React Native app and await the answer. One Modal draws every layer, so that a dialog can stand on another one on iOS.
 - [Test code that opens a dialog](https://stainless-code.com/layers/guides/test.md): Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
 - [See what is open](https://stainless-code.com/layers/guides/inspect.md): A panel for TanStack Devtools shows every stack, what waits and why, and closes layers for you.
 - [How Layers fits together](https://stainless-code.com/layers/concepts/how-it-fits.md): A client holds stacks, a stack holds layers, and an outlet draws them. What each one knows, and where your code begins.
 - [The life of a layer](https://stainless-code.com/layers/concepts/life-of-a-layer.md): From open to gone: waiting, loading, entering, settled, leaving. When your code gets the answer, and when the screen is empty.
-- [Stacks, keys and types](https://stainless-code.com/layers/concepts/keys-and-types.md): What a key identifies, when two layers are the same, and how the types get from the options to the answer.
+- [Stacks, keys and types](https://stainless-code.com/layers/concepts/keys-and-types.md): What a key identifies, when two layers are the same, and how the types get from the component to the code that asks.
 - [You draw, Layers waits](https://stainless-code.com/layers/concepts/principles.md): The rules behind Layers, each with what it means for your app, and what to expect from versions before 1.0.
 
 <!-- end -->

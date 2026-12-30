@@ -81,7 +81,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -144,7 +144,10 @@ npm i @stainless-code/vue-layers
 import type { LayerComponentProps } from "@stainless-code/vue-layers";
 import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
 
-import type { Question } from "./confirm";
+interface Question {
+  title: string;
+  action: string;
+}
 
 defineProps<LayerComponentProps<Question, boolean>>();
 
@@ -173,12 +176,7 @@ import { layerOptions } from "@stainless-code/vue-layers";
 
 import ConfirmDialog from "./ConfirmDialog.vue";
 
-export interface Question {
-  title: string;
-  action: string;
-}
-
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -370,7 +368,7 @@ function ConfirmDialog(props: LayerComponentProps<Question, boolean>) {
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -476,7 +474,7 @@ class ConfirmDialog implements AfterViewInit, OnDestroy {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -571,7 +569,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -683,7 +681,7 @@ class ConfirmDialog extends LitElement {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -827,14 +825,14 @@ Layers opens, waits and answers. The markup, the look and the words are yours, a
 
 ## Three answers instead of two
 
-The second type of `layerOptions` is the answer. Any type works, and your editor knows it at both ends. In React:
+The second type is the answer. Any type works, and your editor knows it at both ends. In React:
 
 {/* example: parts/three-answers.tsx */}
 
 ```tsx
 type Choice = "save" | "discard" | "stay";
 
-function LeaveDialog({ call }: LayerComponentProps<undefined, Choice>) {
+function LeaveDialog({ call }: LayerComponentProps<void, Choice>) {
   return (
     <dialog open aria-label="Save your changes?">
       <button onClick={() => void call.end("stay")}>Stay here</button>
@@ -844,7 +842,7 @@ function LeaveDialog({ call }: LayerComponentProps<undefined, Choice>) {
   );
 }
 
-export const leave = layerOptions<undefined, Choice>({
+export const leave = layerOptions({
   key: ["leave"],
   component: LeaveDialog,
 });

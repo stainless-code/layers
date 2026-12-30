@@ -67,7 +67,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
   exitingDelay: 200,
@@ -125,7 +125,7 @@ function SettingsDrawer({
   );
 }
 
-export const settings = layerOptions<{ project: string }, Answer>({
+export const settings = layerOptions({
   key: ["settings"],
   component: SettingsDrawer,
   exitingDelay: 200,

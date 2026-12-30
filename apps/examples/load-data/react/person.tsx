@@ -30,7 +30,7 @@ function PersonDialog({
   );
 }
 
-export const personLayer = layerOptions<{ id: string }, void, Error, Person>({
+export const personLayer = layerOptions({
   key: ["person"],
   component: PersonDialog,
   loadFn: ({ payload, signal }) => fetchPerson(payload.id, signal),

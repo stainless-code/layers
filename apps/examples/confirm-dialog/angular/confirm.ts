@@ -42,7 +42,7 @@ class ConfirmDialog implements AfterViewInit, OnDestroy {
   }
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });

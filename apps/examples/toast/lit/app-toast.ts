@@ -40,7 +40,7 @@ class AppToast extends LitElement {
   }
 }
 
-export const toast = layerOptions<{ text: string }, boolean>({
+export const toast = layerOptions({
   stack: "toasts",
   key: ["toast"],
   component: AppToast,

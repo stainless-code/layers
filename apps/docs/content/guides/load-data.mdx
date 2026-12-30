@@ -66,7 +66,7 @@ function PersonDialog({
   );
 }
 
-export const personLayer = layerOptions<{ id: string }, void, Error, Person>({
+export const personLayer = layerOptions({
   key: ["person"],
   component: PersonDialog,
   loadFn: ({ payload, signal }) => fetchPerson(payload.id, signal),
@@ -173,7 +173,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 
 {/* end */}
 
-The third type of `layerOptions` is the error, the fourth is the data.
+In the props of the dialog, the third type is the error and the fourth is the data. `loadFn` gets the payload that the dialog names.
 
 ## When it fails
 
@@ -200,7 +200,7 @@ For a minute after closing, the next layer with the same `key` starts with the d
 
 ```ts
 const personLayer = (id: string) =>
-  layerOptions<{ id: string }, void, Error, Person>({
+  layerOptions({
     stack: "people",
     key: ["person", id],
     component: PersonDialog,

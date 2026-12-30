@@ -70,7 +70,7 @@ function ConfirmDialog({
   );
 }
 
-export const confirm = layerOptions<Question, boolean>({
+export const confirm = layerOptions({
   key: ["confirm"],
   component: ConfirmDialog,
 });
@@ -120,8 +120,8 @@ export default function App() {
 
 ## What each part does
 
-1. **`layerOptions`** describes the layer. The first type is what it gets, the second is what it answers. `key` is its name.
-2. **`ConfirmDialog`** draws it. `payload` is what you passed to `open`, and `call.end(answer)` closes the dialog and sends the answer back.
+1. **`ConfirmDialog`** draws the dialog. `payload` is what you passed to `open`, and `call.end(answer)` closes the dialog and sends the answer back. Its props name both types: it gets a `Question` and answers with a `boolean`.
+2. **`layerOptions`** describes the layer: its component, and `key`, its name. It takes both types from the component, so you write them once.
 3. **`StackProvider`** holds what is open. Put it around your app.
 4. **`StackOutlet`** draws what is open. One is enough. Put it inside the provider, after your page.
 5. **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.

@@ -4,7 +4,7 @@
   import type { Answer } from "./leave";
   import Modal from "./Modal.svelte";
 
-  let { call }: { call: LayerCallContext<undefined, Answer> } = $props();
+  let { call }: { call: LayerCallContext<void, Answer> } = $props();
 </script>
 
 <Modal title="Save your changes?" onclose={() => call.end("stay")}>

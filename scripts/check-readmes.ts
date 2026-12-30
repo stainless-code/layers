@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
-// Compiles the examples of the package READMEs as an app would: against the built
-// declarations, so run `bun run build` first.
+// Compiles the programs of the package READMEs as an app would: against the built
+// declarations, so run `bun run build` first. The name of a file stands above its code;
+// code without a name is an excerpt, and isn't compiled.
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -10,25 +11,22 @@ const CHECKERS: Record<string, string[]> = {
   vue: ["vue-tsc", "--noEmit", "-p"],
   svelte: ["svelte-check", "--output", "human", "--tsconfig"],
 };
-/** What an example may use without showing it. */
-const GLOBALS =
-  "declare function deleteItem(): void;\ndeclare function AppRoutes(): null;\n";
-
 const failed: string[] = [];
 for (const pkg of readdirSync("packages")) {
   const readme = readFileSync(join("packages", pkg, "README.md"), "utf8");
-  const blocks = [...readme.matchAll(/^```(tsx?|vue|svelte)\n(.*?)^```$/gms)];
-  if (blocks.length === 0) continue;
+  const files = [
+    ...readme.matchAll(
+      /^`([\w-]+\.(?:tsx?|vue|svelte))`:\n\n```\w+\n(.*?)^```$/gms,
+    ),
+  ];
+  if (files.length === 0) continue;
 
   const dir = join("packages", pkg, "readme-check");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir);
-  for (const [index, [, language, code]] of blocks.entries()) {
-    // `// confirm.ts` or `<!-- App.vue -->` on the first line names the file.
-    const name = code!.match(/^(?:\/\/|<!--) (\S+\.\w+)/)?.[1];
-    await Bun.write(join(dir, name ?? `example-${index}.${language}`), code!);
+  for (const [, name, code] of files) {
+    await Bun.write(join(dir, name!), code!);
   }
-  await Bun.write(join(dir, "globals.d.ts"), GLOBALS);
   await Bun.write(
     join(dir, "tsconfig.json"),
     JSON.stringify({
@@ -38,6 +36,12 @@ for (const pkg of readdirSync("packages")) {
         experimentalDecorators: true,
         noUnusedLocals: false,
         noUnusedParameters: false,
+        // What a reader installs beside the package for the panel.
+        paths: {
+          "@tanstack/devtools": [
+            "../../../apps/examples/node_modules/@tanstack/devtools",
+          ],
+        },
       },
       include: ["."],
     }),
