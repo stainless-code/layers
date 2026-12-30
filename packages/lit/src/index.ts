@@ -191,6 +191,11 @@ function resolveClientLazy(
   };
 }
 
+/** During development: somebody may draw `stack`, so the core doesn't warn that nobody does. */
+function mayDraw(stack: LayerStack): void {
+  Object.assign(stack, { [Symbol.for("@stainless-code/layers/drawn")]: true });
+}
+
 function defaultSelector(states: LayerState[]): LayerState[] {
   return states;
 }
@@ -389,6 +394,16 @@ export class StackController<T = LayerState[]> implements ReactiveController {
     this.#client = client;
     this.#stackId = stackId;
     this.#stack = client.getStack(stackId);
+    try {
+      if (
+        process.env.NODE_ENV !== "production" &&
+        !this.#queued &&
+        // `<stack-subscribe>` may draw what its selector gives it.
+        (this.#select === (defaultSelector as unknown) ||
+          this.#host instanceof StackSubscribe)
+      )
+        mayDraw(this.#stack);
+    } catch {}
     this.#getSource = this.#queued
       ? () => this.#stack!.getQueuedSnapshot()
       : () => this.#stack!.getSnapshot();

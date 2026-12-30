@@ -5,7 +5,10 @@ import {
   layerOptions,
   StackOutlet,
   StackProvider,
+  StackSubscribe,
   useLayer,
+  useStack,
+  useStackHandles,
 } from "@stainless-code/react-layers";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
@@ -19,6 +22,38 @@ const confirm = layerOptions({
     <button onClick={() => void call.end(true)}>Yes</button>
   ),
 });
+
+/** Shows itself, and never looks at its `call`. */
+const saved = layerOptions({
+  stack: "toasts",
+  key: ["saved"],
+  component: (props: LayerComponentProps<string>) => <p>{props.payload}</p>,
+});
+
+/** Everybody who draws a stack, each without a `call`. */
+const drawers = {
+  StackOutlet: () => <StackOutlet stack="toasts" />,
+  AppHost: createStackHook({ stack: "toasts" }).AppHost,
+  useStack: () => (
+    <>
+      {useStack({ stack: "toasts" }).map((s) => (
+        <p key={s.id}>{String(s.payload)}</p>
+      ))}
+    </>
+  ),
+  useStackHandles: () => (
+    <>
+      {useStackHandles("toasts").states.map((s) => (
+        <p key={s.id}>{String(s.payload)}</p>
+      ))}
+    </>
+  ),
+  StackSubscribe: () => (
+    <StackSubscribe stack="toasts" selector={(states) => states}>
+      {(states) => states.map((s) => <p key={s.id}>{String(s.payload)}</p>)}
+    </StackSubscribe>
+  ),
+};
 
 function Remove() {
   const handle = useLayer(confirm);
@@ -82,4 +117,18 @@ describe("a stack that nothing shows", () => {
     expect(screen.getByText("Yes")).toBeTruthy();
     expect(lines).toEqual([]);
   });
+
+  for (const [name, Drawer] of Object.entries(drawers))
+    it(`is silent for a dialog that never touches its \`call\`: ${name}`, async () => {
+      const client = new LayerClient();
+      render(
+        <StackProvider client={client}>
+          <Drawer />
+        </StackProvider>,
+      );
+      await act(async () => void client.open({ ...saved, payload: "Saved" }));
+      await wait(5000);
+      expect(screen.getByText("Saved")).toBeTruthy();
+      expect(lines).toEqual([]);
+    });
 });
