@@ -184,6 +184,27 @@ function DrawerApp(props: { client: LayerClient }) {
 }
 
 describe("Solid adapter — useLayerGroup", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    let group!: ReturnType<typeof useLayerGroup>;
+    const call = { stackId: "p", layerId: "1" } as never;
+    const options = { scope: { strategy: "serial" }, gcTime: 10_000 } as const;
+    const Child = () => {
+      group = useLayerGroup(call, options);
+      return null;
+    };
+    render(() => (
+      <LayerClientContext.Provider value={client}>
+        <Child />
+      </LayerClientContext.Provider>
+    ));
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("opens a nested layer through group.Outlet", async () => {
     const client = new LayerClient();
     render(() => <DrawerApp client={client} />);
