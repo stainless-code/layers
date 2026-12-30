@@ -4,7 +4,7 @@
 
 The design is self-contained: an app-wide client owns named, ordered stacks of layers; each adapter subscribes to a stack's snapshot and renders the active layers in that library or framework's reactivity; a caller opens a layer from anywhere and may `await` its typed result.
 
-For when to reach for this library (and when a plain component is simpler), see [When to use Layers](https://stainless-code.com/layers/concepts/when-to-use).
+What it is for, from the view of an app: [What Layers is](https://stainless-code.com/layers/start/introduction).
 
 ## Package boundary
 
@@ -52,7 +52,7 @@ Every adapter exposes the same primitives (client context, `useLayerClient`, wir
 
 **Who closes a shared layer.** A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it. Letting go means `open={false}` or an unmount. While several show it, it has the payload of the one that opened it last. If an `AppLayer` opens the layer again before blockers have decided, the layer stays and the question is dropped. That covers StrictMode, a keyed reorder, `Activity`, a Lit host that moves, and a swap of two components with the same key and `upsert`. One exception: an `AppLayer` that got `open={false}` does not take that back by opening again itself.
 
-Per-adapter API detail lives on the [Blume adapters pages](https://stainless-code.com/layers/adapters); this matrix is the cross-adapter comparison for choosing and porting between adapters.
+Every function of each adapter is on [the page of its framework](https://stainless-code.com/layers/frameworks); this matrix is the cross-adapter comparison for choosing and porting between adapters.
 
 ## Layer lifecycle
 
@@ -210,3 +210,20 @@ Each package owns its tests (`bun run --filter '*' test` fans out).
 Adapter binding tests mock the library or framework module (`solid-js` → client build; `@angular/core` stub; `preact/compat` stub) or use a real reactive scope (`vue` `effectScope`), and assert the value contract. The reactive auto-update path that needs a full renderer is pinned per adapter by the DOM suites; the `LayerStack` subscription it rides on is pinned in core tests. Package-level import isolation (each adapter only depends on core + its library or framework peer) is enforced by the package boundary + `sherif`/`knip` rather than a per-file test.
 
 **DOM-harness convention:** each DOM-tested package owns a `vitest.config.ts` + its framework's testing library + `jsdom`/`vitest` devDeps (React/Preact/Vue `@testing-library/<fw>`; Solid `vite-plugin-solid` + `@solidjs/testing-library`; Angular `@analogjs/vite-plugin-angular` + TestBed with a self-contained `tsconfig.spec.json`; Lit vitest + jsdom with real custom elements; Alpine vitest + jsdom with real `alpinejs`; Svelte `@sveltejs/vite-plugin-svelte` + `@testing-library/svelte`), a `test:dom` script, and its `tests-dom/**` registered as a `knip` entry. Test deps are version-pinned to match React's so `sherif` stays green. DOM tests resolve the package by name → its built `dist`, so **build before `test:dom`** (the root `check` builds first).
+
+## Docs site and examples
+
+`apps/docs` is the site (Blume, Astro), `apps/examples` the programs that it shows. What is said twice has one source, and a check in CI that compares:
+
+| What                                            | Source                                                         | Written by           | Checked by                                     |
+| ----------------------------------------------- | -------------------------------------------------------------- | -------------------- | ---------------------------------------------- |
+| Code on a page                                  | `apps/examples/**`, run in Chromium                            | `docs:examples`      | `docs:content`, `test:browser`                 |
+| READMEs and skills of the packages              | pages and examples                                             | `docs:examples`      | `docs:content`, `check-skills.yml`             |
+| Header, sidebar, previous and next              | `apps/docs/navigation.ts`                                      | the build            | `docs:content`                                 |
+| Options, functions and exports in the reference | by hand                                                        |                      | `docs:reference` reads `packages/*/src`        |
+| Changelog                                       | by hand, one page for each core version in `content/changelog` |                      | `docs:reference` fails when a release has none |
+| API pages                                       | JSDoc                                                          | `docs:api` (TypeDoc) | the build                                      |
+| Markdown for agents, `llms.txt`, sitemap        | the built pages                                                | `docs:build`         | `docs:addresses`, `docs:browser`               |
+| Links from the repository to the site           | READMEs, skills, `package.json`                                |                      | `docs:addresses -- --release`                  |
+
+`product.ts` has what is particular to Layers. The shell around it (`theme.css`, `components`, `scripts`) is the same in the other tools of Stainless Code. How the texts are written: [`docs-voice`](../.agents/skills/docs-voice/SKILL.md).

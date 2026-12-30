@@ -1,6 +1,6 @@
 # Glossary
 
-Ubiquitous language for the `@stainless-code/layers` domain. Keep terms stable across code, docs, and issues.
+Ubiquitous language for the `@stainless-code/layers` domain, for people who work on the code. Keep terms stable across code, docs, and issues. The words for readers of the site are shorter, and mean the same: [Words](https://stainless-code.com/layers/reference/words).
 
 - **Layer** — one frame in a stack; a modal, dialog, drawer, popover, toast, etc. Owned by a `LayerStack`; carries a `key`, `payload`, optional `data` (from `loadFn`), a `phase`, and a caller-facing `promise`.
 - **Stack** (`LayerStack`) — ordered collection of active layers for one surface (`"confirm"`, `"drawer"`, `"toast"`). Identified by `id`; subscribed via `subscribe`/`getSnapshot` (mountable layers) and `getQueuedSnapshot` (serial-waiting layers).
@@ -43,5 +43,5 @@ Ubiquitous language for the `@stainless-code/layers` domain. Keep terms stable a
 - **LayerHandle** — return of plain `createLayer`. `open`/`upsert` take payload only; `dismiss` takes `{ id?, force? }`; `update` / `cancelQueued` take `{ id? }` (see **cancelQueued**). Without an id, `update` reaches a waiting layer only if no layer with the key is mounted, not even a leaving one.
 - **ValidatedLayerHandle** — when `options.validate` is set: `open`/`upsert` = schema **input**; `current`/`update` = parsed **output**. Wired adapters also expose reactive `state`/`queued`/`top` as output.
 - **useLayer** — adapter wired handle (`createLayer` + reactive `state`/`queued`/`top`). Svelte: `createLayer`; Angular: `injectLayer`.
-- **useLayerState** / **useLayerQueuedState** / **useQueuedStack** — observe-only (mounted per-key / queued per-key / queued whole-stack); return `LayerState[]` (or framework wrappers). Renamed/added vs the old singular `useLayer(key, …)`.
+- **useLayerState** / **useLayerQueuedState** / **useQueuedStack** — observe-only (mounted per-key / queued per-key / queued whole-stack); return `LayerState[]` (or framework wrappers).
 - **current** — live-checked bound instance on a handle (`Layer | null`); correlation + explicit `{ id }` — not a hidden control default.
