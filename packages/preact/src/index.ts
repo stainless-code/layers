@@ -509,6 +509,12 @@ export function useLayerGroup<P, R, RootProps = unknown>(
 ): LayerGroup {
   const client = useLayerClient();
   const stackId = childStackId(call, options?.name);
+  // `useStack` reads the stack below, before the effect runs, and only the first
+  // caller sets its options.
+  client.ensureStack(stackId, {
+    scope: options?.scope,
+    gcTime: options?.gcTime,
+  });
 
   useEffect(() => {
     const group = createLayerGroup(client, call, options);

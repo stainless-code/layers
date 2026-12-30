@@ -173,6 +173,32 @@ const parentOptions = layerOptions<{ title: string }, boolean>({
 });
 
 describe("Vue adapter — useLayerGroup", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    let group!: ReturnType<typeof useLayerGroup>;
+    const call = { stackId: "p", layerId: "1" } as never;
+    const options = { scope: { strategy: "serial" }, gcTime: 10_000 } as const;
+    const Child = defineComponent({
+      setup() {
+        group = useLayerGroup(call, options);
+        return () => null;
+      },
+    });
+    mount(
+      defineComponent({
+        setup() {
+          provideLayerClient(client);
+          return () => h(Child);
+        },
+      }),
+    );
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("opens a nested layer through group.Outlet", async () => {
     const client = new LayerClient();
 
@@ -661,6 +687,51 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot().map((l) => l.key)).toEqual([["t"]]);
     expect(onResolved).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+
+  it("refs that others read while it opens or closes do not open it again", async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 5));
+    for (const place of ["none", "loadFn", "validate", "blocker"] as const)
+      for (const early of [true, false]) {
+        const client = new LayerClient();
+        const stack = client.getStack("modal");
+        const source = ref(0);
+        const read = (where: string) => (where === place ? source.value : 0);
+        stack.addBlocker(() => read("blocker") >= 0);
+        const loadFn = vi.fn(() => read("loadFn"));
+        const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+        const wrapper = mount(
+          defineComponent({
+            setup: () => () =>
+              h(
+                StackProvider,
+                { client },
+                {
+                  default: () =>
+                    h(AppLayer, {
+                      options: {
+                        key: ["k"],
+                        loadFn,
+                        validate: (input: unknown) => (read("validate"), input),
+                      },
+                      open: true,
+                      payload: 1,
+                    }),
+                },
+              ),
+          }),
+        );
+        await wait();
+        if (early) source.value = 1;
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        await stack.dismiss(stack.find(["k"])!, undefined);
+        source.value = 2;
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+      }
   });
 
   it("two show the same layer: it stays until the last one lets go", async () => {

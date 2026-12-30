@@ -21,6 +21,7 @@ let createLayerState: typeof import("./index").createLayerState;
 let createQueuedStack: typeof import("./index").createQueuedStack;
 let setLayerClient: typeof import("./index").setLayerClient;
 let useLayerClient: typeof import("./index").useLayerClient;
+let useLayerGroup: typeof import("./index").useLayerGroup;
 let useStack: typeof import("./index").useStack;
 
 beforeAll(async () => {
@@ -31,12 +32,29 @@ beforeAll(async () => {
     createQueuedStack,
     setLayerClient,
     useLayerClient,
+    useLayerGroup,
     useStack,
   } = await import("./index"));
 });
 
 beforeEach(() => {
   contextStore.clear();
+});
+
+describe("useLayerGroup", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    setLayerClient(client);
+    const group = useLayerGroup({ stackId: "p", layerId: "1" } as never, {
+      scope: { strategy: "serial" },
+      gcTime: 10_000,
+    });
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
 });
 
 describe("setLayerClient / useLayerClient", () => {
