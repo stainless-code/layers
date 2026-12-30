@@ -16,6 +16,7 @@ import type {
   LayerState,
   OmitKeyof,
   OpenLayerOptions,
+  OwnerStack,
   ResponseOf,
   ValidatedLayerHandle,
   Validator,
@@ -27,6 +28,7 @@ import {
   createLayerGroup,
   isLayerCancelledError,
   keySignature,
+  ownerStack,
   shallowArrayEqual,
   LayerClient,
 } from "@stainless-code/layers";
@@ -1466,7 +1468,7 @@ export interface AppLayerProps<P, R = unknown> {
 
 /** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
 interface Opened<P, R> {
-  stack: LayerStack<P, R>;
+  stack: OwnerStack<P, R>;
   layer?: Layer<P, R>;
 }
 
@@ -1547,9 +1549,7 @@ export class AppLayerController<
       this.#letGo({ final: true });
     } else if (!this.#mine && this.#connected) {
       // Nothing would close the layer of a removed host. It opens on reconnect.
-      const stack = this.#client.getStack(
-        this.#stackId,
-      ) as unknown as LayerStack<P, R>;
+      const stack = ownerStack<P, R>(this.#client.getStack(this.#stackId));
       const mine: Opened<P, R> = { stack };
       this.#mine = mine;
       const layer = stack.open({

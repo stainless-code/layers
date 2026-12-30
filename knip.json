@@ -6,8 +6,12 @@
       "project": ["scripts/**/*.ts"]
     },
     "packages/core": {
-      "entry": ["src/**/*.test.ts", "src/**/*.test-d.ts"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "src/**/*.test.ts",
+        "src/**/*.test-d.ts",
+        "tests-shared/**/*.ts"
+      ],
+      "project": ["src/**/*.ts", "tests-shared/**/*.ts"]
     },
     "packages/react": {
       "entry": [

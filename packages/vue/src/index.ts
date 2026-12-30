@@ -14,6 +14,7 @@ import type {
   LayerState,
   OmitKeyof,
   OpenLayerOptions,
+  OwnerStack,
   ResponseOf,
   ValidatedLayerHandle,
   Validator,
@@ -25,6 +26,7 @@ import {
   createLayerGroup,
   isLayerCancelledError,
   keySignature,
+  ownerStack,
   shallowArrayEqual,
   LayerClient,
 } from "@stainless-code/layers";
@@ -607,7 +609,7 @@ export interface StackHook<HostProps> {
 
 /** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
 interface Opened<P, R> {
-  stack: LayerStack<P, R>;
+  stack: OwnerStack<P, R>;
   layer?: Layer<P, R>;
 }
 
@@ -695,10 +697,9 @@ export function createStackHook<HostProps extends object = object>(
         () => props.open,
         (isOpen) => {
           if (isOpen && !opened) {
-            const stack = client.getStack(stackId) as unknown as LayerStack<
-              unknown,
-              unknown
-            >;
+            const stack = ownerStack<unknown, unknown>(
+              client.getStack(stackId),
+            );
             const mine: Opened<unknown, unknown> = { stack };
             opened = mine;
             latest = mine;
