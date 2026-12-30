@@ -1531,6 +1531,8 @@ export class AppLayerController<
   #sync(): void {
     if (!this.#client) return;
     if (this.#open && !this.#opened) {
+      // Nothing would close the layer of a removed host. It opens on reconnect.
+      if (!this.#connected) return;
       this.#opened = true;
       const stack = this.#client.getStack(
         this.#stackId,

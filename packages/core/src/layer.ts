@@ -26,8 +26,11 @@ export class Layer<P = unknown, R = void, E = DefaultLayerError, D = unknown> {
 
   aborted = false;
   dismissPending?: Promise<boolean>;
-  /** @internal The components that show this layer, see `LayerStack.release`. */
-  readonly owners = new Set<object>();
+  /**
+   * @internal The components that show this layer, see `LayerStack.release`, each with
+   * its payload. The layer shows the payload of the last one.
+   */
+  readonly owners = new Map<object, P>();
   /** @internal The one that let go last, once nobody shows the layer any more. */
   lastOwner?: object;
   /** @internal Set when the last owner lets go; resolves when an owner takes the layer back. */

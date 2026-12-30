@@ -745,6 +745,19 @@ describe("AppLayer — open() rejects", () => {
     }
   });
 
+  it("told to open while its host is removed, it opens once the host is back", async () => {
+    const { host, stack } = setup({ upsert: true });
+    await updateComplete(host);
+    host.remove();
+    host.layer.open = true;
+    expect(stack.getSnapshot()).toHaveLength(0);
+    document.body.append(host);
+    expect(stack.getSnapshot()).toHaveLength(1);
+    host.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
   it("a new host that takes the place of the old one keeps its layer", async () => {
     for (const newFirst of [true, false])
       for (const answer of [undefined, () => true, () => false]) {
