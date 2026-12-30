@@ -166,7 +166,10 @@ export async function play(
   }[] = [];
   const unblocks: (() => void)[] = [];
   let isThrowing: Thrower | undefined;
-  const parents = new Map<string, AnyStack>();
+  const parents = new Map<
+    string,
+    { child: AnyStack; parent: { stack: AnyStack; id: string } }
+  >();
   const shown = new Set<string>();
   let listener: Action | undefined;
   let isWinding = false;
@@ -233,7 +236,14 @@ export async function play(
       enter?: number;
       exit: number;
     },
+    parent?: { stack: AnyStack; id: string },
   ) => {
+    // Asked before the call: a listener may close the parent while `open` runs.
+    const isLate =
+      parent !== undefined &&
+      !viewOf(parent.stack).mounted.some(
+        (s) => s.id === parent.id && s.phase !== "dismissed",
+      );
     const key = ["k", a.key];
     const v = next();
     const isJudged = a.upsert && !listener && !isNested;
@@ -304,6 +314,7 @@ export async function play(
       is: "call",
       call,
       stack: stack.id,
+      isLate,
       layer: layer.id,
       exit: layer.exitingDelay,
       // A layer that was there keeps its load, unless that one has failed.
@@ -316,7 +327,9 @@ export async function play(
         tell({
           is: "settled",
           call,
-          error: isLayerCancelledError(error) ? "cancelled" : error.message,
+          error: isLayerCancelledError(error)
+            ? `cancelled: ${error.reason}`
+            : error.message,
         }),
     );
     if (isJudged) {
@@ -519,14 +532,17 @@ export async function play(
       case "child": {
         // Only a layer that has been on screen has a call context to make a group with.
         if (layer.state.phase === "queued" || !shown.has(layer.id)) return;
-        let child = parents.get(layer.id);
-        if (!child) {
+        let group = parents.get(layer.id);
+        if (!group) {
           const parent = { stackId: stack.id, layerId: layer.id };
           createLayerGroup(client, parent);
-          child = stackOf(childStackId(parent), layer.id);
-          parents.set(layer.id, child);
+          group = {
+            child: stackOf(childStackId(parent), layer.id),
+            parent: { stack, id: layer.id },
+          };
+          parents.set(layer.id, group);
         }
-        return openOn(child, action);
+        return openOn(group.child, action, group.parent);
       }
       case "update": {
         const v = next();

@@ -123,7 +123,8 @@ const TICKETS: Record<string, Ticket> = {
   "#126 the same, in a group that is made after its parent has gone": {
     law: "children",
     shows: late(...gone),
-    mayBreak: ({ law, isOrphan }) => law === "children" && !!isOrphan,
+    mayBreak: ({ law, isOrphan }) =>
+      (law === "children" || law === "turnedAway") && !!isOrphan,
   },
   "#127 a subscriber that closes while it is told of `dismissing` asks twice": {
     law: "asked",

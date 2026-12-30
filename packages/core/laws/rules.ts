@@ -26,6 +26,12 @@ export const LAWS = {
   forced: ["`force` wins immediately", ARCHITECTURE],
   over: ["the question is over", ARCHITECTURE],
   children: ["`cancelAll`s that layer's registered child stacks", ARCHITECTURE],
+  // A child that is opened after its parent has gone is turned away: its `open` rejects
+  // with `LayerCancelledError` (`parentDismiss`), and it is never shown.
+  turnedAway: [
+    "a child stack owned by a parent layer and tied to its lifetime",
+    GLOSSARY,
+  ],
   gone: ["a late answer changes nothing", ARCHITECTURE],
   shared: [
     "A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it",
@@ -96,7 +102,10 @@ export type Fact =
       parent?: string;
     }
   /** `open` or `upsert` has returned a promise for `layer`. */
-  /** `loads`: its `loadFn` is one that has to run, or the cache has to stand in. */
+  /**
+   * `loads`: its `loadFn` is one that has to run, or the cache has to stand in.
+   * `isLate`: the parent of its group had gone already when it was called.
+   */
   | {
       is: "call";
       call: number;
@@ -104,6 +113,7 @@ export type Fact =
       layer: string;
       exit: number;
       loads?: boolean;
+      isLate?: boolean;
     }
   | { is: "settled"; call: number; answer?: unknown; error?: string }
   | { is: "failed"; layer: string; error: string }
@@ -151,7 +161,7 @@ export type Fact =
 export interface Broken {
   law: Law;
   why: string;
-  /** For `children`: the group was made after its parent had left the stack. */
+  /** For `children` and `turnedAway`: the group was made after its parent had left. */
   isOrphan?: boolean;
 }
 
@@ -407,6 +417,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
     }
     // Once a layer has left, or its load has failed, its callers have heard of it.
     for (const [call, { layer: id, settled }] of calls) {
+      const { parent, isOrphan } = stacks.get(layer(id).stack) ?? {};
+      must(
+        "turnedAway",
+        !layer(id).isLate || !!settled,
+        `call ${call} came after ${parent} had gone, and never ends`,
+        { isOrphan },
+      );
       const phase = find(id)?.phase ?? "gone";
       must(
         "answered",
@@ -565,8 +582,14 @@ export function judge(facts: readonly Fact[]): Broken[] {
         const it = layer(fact.layer);
         // Also for a layer that is turned away and never shows.
         it.stack ||= fact.stack;
-        const parent = stacks.get(it.stack)?.parent;
-        it.isLate ??= parent !== undefined && !isOpen(parent);
+        const { parent, isOrphan } = stacks.get(it.stack) ?? {};
+        it.isLate ??= !!fact.isLate;
+        must(
+          "turnedAway",
+          !it.isLate || !it.isSeen,
+          `${fact.layer} is shown, although ${parent} had gone before it was opened`,
+          { isOrphan },
+        );
         it.exit ||= fact.exit;
         if (fact.loads) it.needs = it.hasFailed ? "retried" : "cached";
         break;
@@ -576,8 +599,14 @@ export function judge(facts: readonly Fact[]): Broken[] {
         must("answered", !call.settled, `call ${fact.call} was answered twice`);
         call.settled = "error" in fact ? {} : { answer: fact.answer };
         const id = call.layer;
-        const parent = stacks.get(layer(id).stack)?.parent;
-        if (fact.error === "cancelled")
+        const { parent, isOrphan } = stacks.get(layer(id).stack) ?? {};
+        must(
+          "turnedAway",
+          !layer(id).isLate || fact.error === "cancelled: parentDismiss",
+          `call ${fact.call} came after ${parent} had gone, and got ${fact.error ?? String(fact.answer)}`,
+          { isOrphan },
+        );
+        if (fact.error?.startsWith("cancelled"))
           must(
             "answered",
             closesOf(id).some((c) => c.cancel) ||
