@@ -1,3 +1,4 @@
+import type { DataTag } from "./dataTag";
 import type { Validator } from "./validators";
 
 /**
@@ -120,7 +121,8 @@ export interface LayerOptions<
   /** @default "default" */
   stack?: string;
   /** Stable identity; same key + `upsert` → update existing instance. */
-  key: LayerKey;
+  // A tagged key, as `layerOptions` makes one, carries the types of answer and error.
+  key: LayerKey | DataTag<LayerKey, R, E>;
   component?: LayerComponent;
   /** Enter duration in milliseconds; `call.settle()` finishes it early. @default 0 */
   enteringDelay?: number;
@@ -136,13 +138,11 @@ export interface LayerOptions<
   /** Validates payload before opening; the parsed output becomes the payload. */
   validate?: Validator<P>;
   /**
-   * Phantom fields preserve payload/response/error inference without runtime values.
-   * `@internal` is required for `stripInternal` to hide them from published declarations.
+   * Uses `RootProps`, which no other field does; never set. `stripInternal` keeps it out
+   * of the published declarations, so inference must not rely on it.
+   * @internal
    */
-  /** @internal */ readonly _payload?: P;
-  /** @internal */ readonly _response?: R;
-  /** @internal */ readonly _error?: E;
-  /** @internal */ readonly _rootProps?: RootProps;
+  readonly _rootProps?: RootProps;
 }
 
 /**

@@ -59,6 +59,7 @@
     "test:dom": "bun run --filter '*' test:dom",
     "test:types": "bun run --filter '*' typecheck",
     "typecheck": "bun run --filter '*' typecheck",
+    "typecheck:published": "bun run --filter './packages/*' typecheck --customConditions published",
     "upgrade-packages:evidence": "bun run scripts/upgrade-packages/evidence.ts",
     "version": "changeset version && rm -f bun.lock && bun install && bun scripts/sync-skill-versions.ts && bun run format \"packages/*/CHANGELOG.md\""
   },

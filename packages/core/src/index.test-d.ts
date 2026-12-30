@@ -387,3 +387,65 @@ export type _DismissAllArgsVoidOptional = Expect<
     ]
   >
 >;
+
+// The answer of `createLayer` keeps `undefined` and `null`. CI also runs this file against the
+// published types, where the internal fields of `LayerOptions` are missing.
+type Answer<H extends () => { open: (...args: never[]) => unknown }> = Awaited<
+  ReturnType<ReturnType<H>["open"]>
+>;
+const orUndefined = () =>
+  createLayer(
+    layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+    client,
+  );
+const orNull = () =>
+  createLayer(
+    layerOptions<{ title: string }, string | null>({ key: ["a"] }),
+    client,
+  );
+const oneOf = () =>
+  createLayer(
+    layerOptions<{ title: string }, "yes" | "no">({ key: ["a"] }),
+    client,
+  );
+const nothing = () =>
+  createLayer(layerOptions<{ title: string }, void>({ key: ["a"] }), client);
+const noAnswerType = () =>
+  createLayer(layerOptions<{ title: string }>({ key: ["a"] }), client);
+const noTypes = () => createLayer(layerOptions({ key: ["a"] }), client);
+const inlineTagged = () =>
+  createLayer({ key: layerKey<string | undefined>()(["a"]) }, client);
+const inlineSpread = () =>
+  createLayer(
+    {
+      ...layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+      exitingDelay: 100,
+    },
+    client,
+  );
+const inlinePlain = () => createLayer({ key: ["a"] }, client);
+export type _KeepsAnswer = [
+  Expect<Equal<Answer<typeof orUndefined>, string | undefined>>,
+  Expect<Equal<Answer<typeof orNull>, string | null>>,
+  Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
+  Expect<Equal<Answer<typeof nothing>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, void>>,
+  Expect<Equal<Answer<typeof noTypes>, void>>,
+  Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
+];
+export function _dismissTakesTheAnswer() {
+  void orUndefined().dismiss();
+  void orUndefined().dismiss("a");
+  void nothing().dismiss();
+  void noAnswerType().dismiss();
+  void orNull().dismiss(null);
+  // @ts-expect-error `null` is an answer, no argument is not
+  void orNull().dismiss();
+  void oneOf().dismiss("yes");
+  // @ts-expect-error an answer is needed
+  void oneOf().dismiss();
+  // @ts-expect-error not one of the answers
+  void oneOf().dismiss("maybe");
+}
