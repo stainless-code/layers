@@ -1,8 +1,8 @@
 {
-  "core": 5.7,
+  "core": 6.1,
   "react": 1.9,
   "oneDialog": {
-    "layers": 6.1,
+    "layers": 6.5,
     "react-call": 1.1,
     "nice-modal-react": 2.1,
     "overlay-kit": 2.6

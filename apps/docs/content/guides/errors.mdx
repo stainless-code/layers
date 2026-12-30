@@ -67,7 +67,10 @@ These come in the console and stop nothing:
 | `[layers] blocker threw; treating as veto` | [A blocker](/guides/ask-before-closing) had an error. That counts as a no, so the layer stays open |
 | `No component for layer …` | The options have no `component`, so the outlet draws nothing |
 
-The first and the last one come only while you develop. The first one comes once for each stack, a second after the layer was opened. On a page without a build, such as Alpine with a script tag, it doesn’t come.
+The first and the last one come only while you develop. The first one comes once for each stack, a second after the layer was opened. On a page without a build, such as Alpine with a script tag, it doesn’t come. Two more limits:
+
+- **It stays silent** when something reads the whole stack, with `useStack()` or `useAppStack()`. Layers can’t know whether that part draws it.
+- **It comes for nothing** when you draw from `useLayer().top` or from `useStack` with a `select`, and never ask for the `call`. Ignore it then.
 
 ## A dialog that throws while it draws
 

@@ -63,7 +63,7 @@ export const FAQS = [
   {
     question: "How big is it?",
     answer:
-      "Everything for one confirm dialog in React is 6.1 kB, minified and compressed. All of the core is 5.7 kB, and the package for React 1.9 kB. The core has no dependencies. [Next to other packages](/compare#size).",
+      "Everything for one confirm dialog in React is 6.5 kB, minified and compressed. All of the core is 6.1 kB, and the package for React 1.9 kB. The core has no dependencies. [Next to other packages](/compare#size).",
   },
   {
     question: "Is it accessible?",
