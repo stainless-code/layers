@@ -3,14 +3,7 @@
  * never executed — bun's `*.test.ts` glob skips `*.test-d.ts`. Registered as a
  * knip entry so its exports are not flagged.
  */
-import type { Signal } from "@angular/core";
-import { layerKey, layerOptions } from "@stainless-code/layers";
-import type {
-  LayerCallContext,
-  LayerState,
-  StandardSchemaV1,
-} from "@stainless-code/layers";
-
+import type { InputSignal, Signal } from "@angular/core";
 import {
   createStackHook,
   injectLayer,
@@ -19,7 +12,7 @@ import {
   injectStack,
   useMutationFlow,
   useStackHandles,
-} from "./index";
+} from "@stainless-code/angular-layers";
 import type {
   AppStack,
   LayerGroup,
@@ -27,7 +20,13 @@ import type {
   StackHandles,
   WiredLayerHandle,
   WiredValidatedLayerHandle,
-} from "./index";
+} from "@stainless-code/angular-layers";
+import { layerKey, layerOptions } from "@stainless-code/layers";
+import type {
+  LayerCallContext,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -270,3 +269,108 @@ export type _WiredValidatedLayerHandleState = Expect<
   >
 >;
 void validatedWired;
+
+// The answer of `injectLayer` keeps `undefined` and `null`. CI also runs this file against the
+// published types, where the internal fields of `LayerOptions` are missing.
+type Answer<H extends () => { open: (...args: never[]) => unknown }> = Awaited<
+  ReturnType<ReturnType<H>["open"]>
+>;
+const orUndefined = () =>
+  injectLayer(
+    layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+  );
+const orNull = () =>
+  injectLayer(layerOptions<{ title: string }, string | null>({ key: ["a"] }));
+const oneOf = () =>
+  injectLayer(layerOptions<{ title: string }, "yes" | "no">({ key: ["a"] }));
+const nothing = () =>
+  injectLayer(layerOptions<{ title: string }, void>({ key: ["a"] }));
+const noAnswerType = () =>
+  injectLayer(layerOptions<{ title: string }>({ key: ["a"] }));
+const noTypes = () => injectLayer(layerOptions({ key: ["a"] }));
+const inlineTagged = () =>
+  injectLayer({ key: layerKey<string | undefined>()(["a"]) });
+const inlineSpread = () =>
+  injectLayer({
+    ...layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+    exitingDelay: 100,
+  });
+const inlinePlain = () => injectLayer({ key: ["a"] });
+export type _KeepsAnswer = [
+  Expect<Equal<Answer<typeof orUndefined>, string | undefined>>,
+  Expect<Equal<Answer<typeof orNull>, string | null>>,
+  Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
+  Expect<Equal<Answer<typeof nothing>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, unknown>>,
+  Expect<Equal<Answer<typeof noTypes>, unknown>>,
+  Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
+];
+export function _dismissTakesTheAnswer() {
+  void orUndefined().dismiss();
+  void orUndefined().dismiss("a");
+  void nothing().dismiss();
+  void noAnswerType().dismiss();
+  void orNull().dismiss(null);
+  // @ts-expect-error `null` is an answer, no argument is not
+  void orNull().dismiss();
+  void oneOf().dismiss("yes");
+  // @ts-expect-error an answer is needed
+  void oneOf().dismiss();
+  // @ts-expect-error not one of the answers
+  void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
+  void ((await noAnswerType().open(props)) as boolean);
+}
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare class WithInput {
+  call: LayerCallContext<{ title: string }, boolean>;
+}
+// A toast needs no `call`.
+declare class WithPayloadInput {
+  payload: InputSignal<{ title: string }>;
+}
+declare class WithSignalInput {
+  call: InputSignal<LayerCallContext<{ title: string }, boolean>>;
+}
+declare class Untyped {}
+const ofInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithInput }));
+const ofPayloadInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithPayloadInput }));
+const ofSignalInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithSignalInput }));
+const untypedClass = () =>
+  injectLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofInput>, boolean>>,
+  Expect<Equal<Answer<typeof ofSignalInput>, boolean>>,
+  Expect<Equal<Answer<typeof untypedClass>, unknown>>,
+];
+
+export function _payloadOfComponent() {
+  void ofInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofInput().open();
+  void ofSignalInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofSignalInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofSignalInput().open();
+  void ofPayloadInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofPayloadInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofPayloadInput().open();
+}

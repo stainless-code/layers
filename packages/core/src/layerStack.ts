@@ -579,8 +579,7 @@ export class LayerStack<
 
   /**
    * Bulk-dismisses active and queued layers, completing every `open()` with
-   * `response` (including omitted/`undefined` when `undefined extends R` —
-   * {@link DismissAllArgs} / {@link EndArgs} gate).
+   * `response`, or with `undefined` if it is left out.
    * Waits while a blocker is asked, but not for a layer that has left another way.
    * Honors {@link DismissAllMode}; does not reject — use {@link cancelAll} for
    * teardown without a completion value.

@@ -23,6 +23,35 @@ Two entry points: [`@stainless-code/svelte-layers`](https://stainless-code.com/l
 ## Taste
 
 ```svelte
+<!-- ConfirmDialog.svelte -->
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  type Payload = { title: string };
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Payload, boolean>; payload: Payload } = $props();
+</script>
+
+<div role="dialog">
+  <h2>{payload.title}</h2>
+  <button type="button" onclick={() => void call.end(true)}>Yes</button>
+  <button type="button" onclick={() => void call.end(false)}>No</button>
+</div>
+```
+
+```ts
+// confirm.ts
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export const confirm = layerOptions<{ title: string }, boolean>({
+  stack: "confirm",
+  key: ["confirm", "remove"],
+});
+```
+
+```svelte
 <!-- App.svelte -->
 <script lang="ts">
   import { setLayerClient, useStack } from "@stainless-code/svelte-layers";
@@ -35,7 +64,7 @@ Two entry points: [`@stainless-code/svelte-layers`](https://stainless-code.com/l
 
 {#each stack.current as s (s.id)}
   {@const call = stack.callFor(s)}
-  {#if call}<ConfirmDialog {call} payload={s.payload} />{/if}
+  {#if call}<ConfirmDialog {call} payload={s.payload as { title: string }} />{/if}
 {/each}
 ```
 

@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * Preact adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -55,8 +59,8 @@ const validatedConfirm = {
   validate: idSchema,
 };
 
-// `AppLayer` (declarative) infers `R` from `layerOptions`-built options — the
-// phantom `_response` carries `R`, so `onResolved` receives it with no generic.
+// `AppLayer` (declarative) infers `R` from `layerOptions`-built options: the
+// tagged key carries `R`, so `onResolved` receives it with no generic.
 declare const _appHook: ReturnType<typeof createStackHook>;
 function _appLayerInfersResponse() {
   _appHook.AppLayer({
@@ -64,7 +68,10 @@ function _appLayerInfersResponse() {
     open: true,
     payload: { title: "x" },
     onResolved: (r) => {
-      const response: boolean = r; // errors if `R` widened to `void`
+      const response: boolean | undefined = r; // errors if `R` widened to `void`
+      // @ts-expect-error nobody may have answered
+      const answered: boolean = r;
+      void answered;
       void response;
     },
   });
@@ -214,3 +221,84 @@ function openScopedRequiredOmitted() {
   return appStack.open<{ title: string }>({ key: ["req"] });
 }
 void openScopedRequiredOmitted;
+
+// The answer of `useLayer` keeps `undefined` and `null`. CI also runs this file against the
+// published types, where the internal fields of `LayerOptions` are missing.
+type Answer<H extends () => { open: (...args: never[]) => unknown }> = Awaited<
+  ReturnType<ReturnType<H>["open"]>
+>;
+const orUndefined = () =>
+  useLayer(layerOptions<{ title: string }, string | undefined>({ key: ["a"] }));
+const orNull = () =>
+  useLayer(layerOptions<{ title: string }, string | null>({ key: ["a"] }));
+const oneOf = () =>
+  useLayer(layerOptions<{ title: string }, "yes" | "no">({ key: ["a"] }));
+const nothing = () =>
+  useLayer(layerOptions<{ title: string }, void>({ key: ["a"] }));
+const noAnswerType = () =>
+  useLayer(layerOptions<{ title: string }>({ key: ["a"] }));
+const noTypes = () => useLayer(layerOptions({ key: ["a"] }));
+const inlineTagged = () =>
+  useLayer({ key: layerKey<string | undefined>()(["a"]) });
+const inlineSpread = () =>
+  useLayer({
+    ...layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+    exitingDelay: 100,
+  });
+const inlinePlain = () => useLayer({ key: ["a"] });
+export type _KeepsAnswer = [
+  Expect<Equal<Answer<typeof orUndefined>, string | undefined>>,
+  Expect<Equal<Answer<typeof orNull>, string | null>>,
+  Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
+  Expect<Equal<Answer<typeof nothing>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, unknown>>,
+  Expect<Equal<Answer<typeof noTypes>, unknown>>,
+  Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
+];
+export function _dismissTakesTheAnswer() {
+  void orUndefined().dismiss();
+  void orUndefined().dismiss("a");
+  void nothing().dismiss();
+  void noAnswerType().dismiss();
+  void orNull().dismiss(null);
+  // @ts-expect-error `null` is an answer, no argument is not
+  void orNull().dismiss();
+  void oneOf().dismiss("yes");
+  // @ts-expect-error an answer is needed
+  void oneOf().dismiss();
+  // @ts-expect-error not one of the answers
+  void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
+  void ((await noAnswerType().open(props)) as boolean);
+}
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare function Typed(
+  props: LayerComponentProps<{ title: string }, boolean>,
+): null;
+declare function Untyped(): null;
+const ofFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const untypedFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofFunction>, boolean>>,
+  Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
+];
+
+export function _payloadOfComponent() {
+  void ofFunction().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofFunction().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofFunction().open();
+}

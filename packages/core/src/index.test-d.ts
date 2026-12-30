@@ -3,7 +3,12 @@
  * includes `src/**`); never executed — bun's `*.test.ts` glob skips
  * `*.test-d.ts`. Registered as a knip entry so its exports are not flagged.
  */
-import { LayerClient, createLayer, layerKey, layerOptions } from "./index";
+import {
+  LayerClient,
+  createLayer,
+  layerKey,
+  layerOptions,
+} from "@stainless-code/layers";
 import type {
   DataTag,
   DefaultLayerError,
@@ -12,11 +17,12 @@ import type {
   InferDataTagError,
   InferDataTagResponse,
   LayerCallContext,
+  LayerComponentProps,
   LayerKey,
   LayerStack,
   OmitKeyof,
   StandardSchemaV1,
-} from "./index";
+} from "@stainless-code/layers";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -50,6 +56,10 @@ const confirmOpts = layerOptions<{ title: string }, number>({
 function openViaOptions() {
   return client.open({ ...confirmOpts, payload: { title: "n" } });
 }
+// Root props belong to the outlet or the app host, not to a single layer.
+// @ts-expect-error `rootProps` was never read here
+void layerOptions({ key: ["root"], rootProps: { theme: "dark" } });
+
 export type _LayerOptionsInfersResponse = Expect<
   Equal<Awaited<ReturnType<typeof openViaOptions>>, number>
 >;
@@ -370,7 +380,9 @@ function dismissAllVoidOmitted() {
 void dismissAllVoidOmitted;
 declare const boolStack: LayerStack<{ n: number }, boolean>;
 function dismissAllBoolOmitted() {
-  // @ts-expect-error boolean response is required on dismissAll
+  void boolStack.dismissAll(false);
+  // @ts-expect-error not an answer
+  void boolStack.dismissAll("no");
   return boolStack.dismissAll();
 }
 void dismissAllBoolOmitted;
@@ -383,3 +395,170 @@ export type _DismissAllArgsVoidOptional = Expect<
     ]
   >
 >;
+
+// The answer of `createLayer` keeps `undefined` and `null`. CI also runs this file against the
+// published types, where the internal fields of `LayerOptions` are missing.
+type Answer<H extends () => { open: (...args: never[]) => unknown }> = Awaited<
+  ReturnType<ReturnType<H>["open"]>
+>;
+const orUndefined = () =>
+  createLayer(
+    layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+    client,
+  );
+const orNull = () =>
+  createLayer(
+    layerOptions<{ title: string }, string | null>({ key: ["a"] }),
+    client,
+  );
+const oneOf = () =>
+  createLayer(
+    layerOptions<{ title: string }, "yes" | "no">({ key: ["a"] }),
+    client,
+  );
+const nothing = () =>
+  createLayer(layerOptions<{ title: string }, void>({ key: ["a"] }), client);
+const noAnswerType = () =>
+  createLayer(layerOptions<{ title: string }>({ key: ["a"] }), client);
+const noTypes = () => createLayer(layerOptions({ key: ["a"] }), client);
+const inlineTagged = () =>
+  createLayer({ key: layerKey<string | undefined>()(["a"]) }, client);
+const inlineSpread = () =>
+  createLayer(
+    {
+      ...layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+      exitingDelay: 100,
+    },
+    client,
+  );
+const inlinePlain = () => createLayer({ key: ["a"] }, client);
+export type _KeepsAnswer = [
+  Expect<Equal<Answer<typeof orUndefined>, string | undefined>>,
+  Expect<Equal<Answer<typeof orNull>, string | null>>,
+  Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
+  Expect<Equal<Answer<typeof nothing>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, unknown>>,
+  Expect<Equal<Answer<typeof noTypes>, unknown>>,
+  Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
+];
+export function _dismissTakesTheAnswer() {
+  void orUndefined().dismiss();
+  void orUndefined().dismiss("a");
+  void nothing().dismiss();
+  void noAnswerType().dismiss();
+  void orNull().dismiss(null);
+  // @ts-expect-error `null` is an answer, no argument is not
+  void orNull().dismiss();
+  void oneOf().dismiss("yes");
+  // @ts-expect-error an answer is needed
+  void oneOf().dismiss();
+  // @ts-expect-error not one of the answers
+  void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
+  void ((await noAnswerType().open(props)) as boolean);
+}
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare function Typed(
+  props: LayerComponentProps<{ title: string }, boolean>,
+): null;
+const ofComponent = layerOptions({ key: ["a"], component: Typed });
+const unnamed = layerOptions({ key: ["a"] });
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<() => ReturnType<typeof handleOf>>, boolean>>,
+  Expect<Equal<Awaited<ReturnType<typeof openOfComponent>>, boolean>>,
+  // As before, if nobody has named the answer.
+  Expect<Equal<Awaited<ReturnType<typeof openUnnamed>>, void>>,
+];
+const handleOf = () => createLayer(ofComponent, client);
+const openOfComponent = () =>
+  client.open({ ...ofComponent, payload: { title: "a" } });
+const openUnnamed = () => client.open(unnamed);
+
+export function _payloadOfComponent() {
+  const handle = handleOf();
+  void handle.open({ title: "a" });
+  // @ts-expect-error misspelled
+  void handle.open({ titel: "a" });
+  // @ts-expect-error missing
+  void client.open(ofComponent);
+}
+
+/** A payload that may be `undefined` can be left out. */
+export function _payloadMayBeLeftOut() {
+  type Maybe = LayerComponentProps<{ title: string } | undefined, boolean>;
+  const component = (_props: Maybe) => null;
+  const handle = createLayer(layerOptions({ key: ["a"], component }), client);
+  void handle.open();
+  void handle.open({ title: "a" });
+  // @ts-expect-error misspelled
+  void handle.open({ titel: "a" });
+}
+
+/** A payload that is a function is not taken for an Angular signal. */
+export function _payloadMayBeAFunction() {
+  const component = (_props: LayerComponentProps<() => string, boolean>) =>
+    null;
+  const handle = createLayer(layerOptions({ key: ["a"], component }), client);
+  void handle.open(() => "a");
+  // @ts-expect-error not a function
+  void handle.open("a");
+}
+
+/** `loadFn` gets the payload of the component, or names one itself. */
+export function _loadFnKnowsThePayload() {
+  const options = layerOptions({
+    key: ["a"],
+    component: Typed,
+    loadFn: ({ payload }) => payload.title.length,
+  });
+  const isLoaded: Equal<
+    NonNullable<ReturnType<typeof loaded>>["state"]["data"],
+    number | undefined
+  > = true;
+  void isLoaded;
+  function loaded() {
+    return createLayer(options, client).current;
+  }
+  const own = layerOptions({
+    key: ["a"],
+    component: Typed,
+    loadFn: ({ payload }: { payload: { title: string; id: number } }) =>
+      payload.id,
+  });
+  // @ts-expect-error `loadFn` needs the `id`
+  void createLayer(own, client).open({ title: "a" });
+}
+
+/** With a schema next to the options, `open` takes its input. */
+export function _schemaTakesItsInput() {
+  const component = (_props: LayerComponentProps<{ id: number }, boolean>) =>
+    null;
+  const options = layerOptions({ key: ["a"], component });
+  const handle = createLayer({ ...options, validate: idSchema }, client);
+  const answer = handle.open({ id: "1" });
+  const isAnswer: Equal<typeof answer, Promise<boolean>> = true;
+  void isAnswer;
+  // @ts-expect-error the output of the schema
+  void handle.open({ id: 1 });
+}
+
+/** Props typed as `any` name no answer. */
+export function _anyPropsNameNothing() {
+  const component = (_props: any) => null;
+  const options = layerOptions({ key: ["a"], component });
+  const opened = client.open(options);
+  const isVoid: Equal<typeof opened, Promise<void>> = true;
+  const answer = createLayer(options, client).open();
+  const isUnknown: Equal<typeof answer, Promise<unknown>> = true;
+  return [isVoid, isUnknown];
+}

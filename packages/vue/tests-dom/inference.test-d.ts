@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * Vue adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -20,7 +24,7 @@ import {
   useMutationFlow,
   useStack,
 } from "@stainless-code/vue-layers";
-import type { Ref } from "vue";
+import type { DefineComponent, Ref } from "vue";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -218,9 +222,94 @@ export type _AppLayerPropsPayload = Expect<
   Equal<_AppLayerP["payload"], { title: string }>
 >;
 export type _AppLayerPropsOnResolved = Expect<
-  Equal<_AppLayerP["onResolved"], ((response: boolean) => void) | undefined>
+  Equal<
+    _AppLayerP["onResolved"],
+    ((response: boolean | undefined) => void) | undefined
+  >
 >;
 
 void client;
 void _appHook;
 void group;
+
+// The answer of `useLayer` keeps `undefined` and `null`. CI also runs this file against the
+// published types, where the internal fields of `LayerOptions` are missing.
+type Answer<H extends () => { open: (...args: never[]) => unknown }> = Awaited<
+  ReturnType<ReturnType<H>["open"]>
+>;
+const orUndefined = () =>
+  useLayer(layerOptions<{ title: string }, string | undefined>({ key: ["a"] }));
+const orNull = () =>
+  useLayer(layerOptions<{ title: string }, string | null>({ key: ["a"] }));
+const oneOf = () =>
+  useLayer(layerOptions<{ title: string }, "yes" | "no">({ key: ["a"] }));
+const nothing = () =>
+  useLayer(layerOptions<{ title: string }, void>({ key: ["a"] }));
+const noAnswerType = () =>
+  useLayer(layerOptions<{ title: string }>({ key: ["a"] }));
+const noTypes = () => useLayer(layerOptions({ key: ["a"] }));
+const inlineTagged = () =>
+  useLayer({ key: layerKey<string | undefined>()(["a"]) });
+const inlineSpread = () =>
+  useLayer({
+    ...layerOptions<{ title: string }, string | undefined>({ key: ["a"] }),
+    exitingDelay: 100,
+  });
+const inlinePlain = () => useLayer({ key: ["a"] });
+export type _KeepsAnswer = [
+  Expect<Equal<Answer<typeof orUndefined>, string | undefined>>,
+  Expect<Equal<Answer<typeof orNull>, string | null>>,
+  Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
+  Expect<Equal<Answer<typeof nothing>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, unknown>>,
+  Expect<Equal<Answer<typeof noTypes>, unknown>>,
+  Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
+  Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
+];
+export function _dismissTakesTheAnswer() {
+  void orUndefined().dismiss();
+  void orUndefined().dismiss("a");
+  void nothing().dismiss();
+  void noAnswerType().dismiss();
+  void orNull().dismiss(null);
+  // @ts-expect-error `null` is an answer, no argument is not
+  void orNull().dismiss();
+  void oneOf().dismiss("yes");
+  // @ts-expect-error an answer is needed
+  void oneOf().dismiss();
+  // @ts-expect-error not one of the answers
+  void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
+  void ((await noAnswerType().open(props)) as boolean);
+}
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+// A `.vue` file has the same type; `check:readmes` has one.
+declare const Typed: DefineComponent<
+  LayerComponentProps<{ title: string }, boolean>
+>;
+declare const Untyped: DefineComponent;
+const ofComponent = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const untypedComponent = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofComponent>, boolean>>,
+  Expect<Equal<Answer<typeof untypedComponent>, unknown>>,
+];
+
+export function _payloadOfComponent() {
+  void ofComponent().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofComponent().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofComponent().open();
+}

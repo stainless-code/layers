@@ -583,11 +583,11 @@ export interface AppLayerProps<P, R = void> {
   payload: P;
   /**
    * Called when the layer closes: with the answer, or with `undefined` if nobody
-   * answered, for example after `open={false}` or `dismissAll()`. The type does not
-   * say so. Not called after `cancelAll()`, after a failed load that nobody tries
-   * again, or when this component lets go while another `AppLayer` still shows the layer.
+   * answered, for example after `open={false}` or `dismissAll()`. Not called after
+   * `cancelAll()`, after a failed load that nobody tries again, or when this component
+   * lets go while another `AppLayer` still shows the layer.
    */
-  onResolved?: (response: R) => void;
+  onResolved?: (response: R | undefined) => void;
 }
 
 export interface StackHook<HostProps> {

@@ -35,8 +35,8 @@ const autoTagged = layerOptions<{ title: string }, boolean>({
   component: undefined,
 });
 
-// `AppLayer` (declarative) infers `R` from `layerOptions`-built options — the
-// phantom `_response` carries `R`, so `onResolved` receives it with no generic.
+// `AppLayer` (declarative) infers `R` from `layerOptions`-built options: the
+// tagged key carries `R`, so `onResolved` receives it with no generic.
 declare const _appHook: ReturnType<typeof createStackHook>;
 function _appLayerInfersResponse() {
   _appHook.AppLayer({
@@ -44,7 +44,10 @@ function _appLayerInfersResponse() {
     open: true,
     payload: { title: "x" },
     onResolved: (r) => {
-      const response: boolean = r; // errors if `R` widened to `void`
+      const response: boolean | undefined = r; // errors if `R` widened to `void`
+      // @ts-expect-error nobody may have answered
+      const answered: boolean = r;
+      void answered;
       void response;
     },
   });

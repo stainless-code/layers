@@ -60,7 +60,7 @@ function RemoveButton() {
   const c = useLayer(confirm);
 
   async function handleRemove() {
-    const ok = await c.open({ title: "Remove?", message: "Sure?" });
+    const ok = await c.open({ title: "Remove?" });
     if (!ok) return;
     deleteItem();
   }
@@ -72,6 +72,10 @@ function RemoveButton() {
   );
 }
 ```
+
+## Troubleshooting
+
+**TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `JSX.Element`. This is needed only up to TypeScript 5.4.
 
 ## Docs
 
