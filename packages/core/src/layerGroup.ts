@@ -67,6 +67,12 @@ export function createLayerGroup(
 ): LayerGroupHandle {
   const stackId = childStackId(parent, options.name);
   client.ensureStack(stackId, { scope: options.scope, gcTime: options.gcTime });
+  if (client.getStackIds().includes(parent.stackId)) {
+    // Kept if the owner mounts again after the parent has gone.
+    client.getStack(stackId).parent ??= client
+      .getStack(parent.stackId)
+      .getLayer(parent.layerId)?.left;
+  }
   const unbind = client.bindChildStack(parent.layerId, stackId);
   return {
     stackId,

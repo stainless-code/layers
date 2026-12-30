@@ -1,5 +1,6 @@
 import type { Layer } from "./layer";
 import { LayerStack } from "./layerStack";
+import { isDrawn } from "./shown";
 import type {
   DefaultLayerError,
   EndArgs,
@@ -17,6 +18,9 @@ export function createCallContext<P, R, RootProps = unknown>(
   state: LayerState<P, R, DefaultLayerError, unknown>,
   rootProps?: RootProps,
 ): LayerCallContext<P, R, RootProps> {
+  try {
+    if (process.env.NODE_ENV !== "production") isDrawn(stack as never);
+  } catch {}
   return {
     end: (...args: EndArgs<R>) => {
       const [response, opts] = args;

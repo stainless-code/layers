@@ -78,6 +78,31 @@ function RemoveButton() {
 
 **TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `ReactNode`. Inside `memo` or `forwardRef` that is needed in every version of TypeScript, for a plain function only up to 5.4.
 
+**Jest: "Must use import to load ES Module", "Cannot use import statement outside a module" or "Unexpected token 'export'".** The packages are ES modules, and Jest has to compile them. Without React Native, it needs a `babel.config.js` with `@babel/preset-env`, and these two lines:
+
+```js
+// jest.config.js
+module.exports = {
+  transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
+  transformIgnorePatterns: [
+    "node_modules/(?!(\\.pnpm|\\.bun|@stainless-code)/)",
+  ],
+};
+```
+
+With React Native, it is this. With pnpm or Bun's isolated folders, install `babel-jest` too.
+
+```js
+// jest.config.js
+module.exports = {
+  preset: "@react-native/jest-preset", // up to React Native 0.84: "react-native"
+  transform: { "\\.mjs$": "babel-jest" },
+  transformIgnorePatterns: [
+    "node_modules/(?!(\\.pnpm|\\.bun|(jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
+  ],
+};
+```
+
 ## Docs
 
 - [React adapter](https://stainless-code.com/layers/adapters/react)

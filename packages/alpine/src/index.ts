@@ -93,6 +93,11 @@ function syncLayerProps(
   layerPropsByElement.set(root, Alpine.reactive({ ...props }));
 }
 
+/** During development: somebody may draw `stack`, so the core doesn't warn that nobody does. */
+function mayDraw(stack: LayerStack): void {
+  Object.assign(stack, { [Symbol.for("@stainless-code/layers/drawn")]: true });
+}
+
 function defaultSelector(states: LayerState[]): LayerState[] {
   return states;
 }
@@ -209,6 +214,9 @@ export function useStack<RootProps = unknown, T = LayerState[]>(
   const select =
     opts.select ?? (defaultSelector as unknown as (s: LayerState[]) => T);
   const compare = opts.compare ?? Object.is;
+  try {
+    if (process.env.NODE_ENV !== "production" && !opts.select) mayDraw(stack);
+  } catch {}
   return makeAlpineStack(stack, () => stack.getSnapshot(), select, compare);
 }
 
@@ -711,6 +719,9 @@ function registerLayerStackData(Alpine: AlpineLike): void {
       },
       init() {
         const stack = getLayerClient().getStack(id);
+        try {
+          if (process.env.NODE_ENV !== "production") mayDraw(stack);
+        } catch {}
         const sync = () => {
           this.states.splice(0, this.states.length, ...stack.getSnapshot());
         };

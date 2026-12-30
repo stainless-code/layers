@@ -3,7 +3,8 @@ import { LayerCancelledError } from "./errors";
 import type { LayerCancelReason } from "./errors";
 import { Layer } from "./layer";
 import { createLayerGcCache } from "./layerGcCache";
-import { notifyManager } from "./notifyManager";
+import { listening, notifyManager } from "./notifyManager";
+import { expectDrawn } from "./shown";
 import { Subscribable } from "./subscribable";
 import type {
   CancelQueuedArgs,
@@ -40,6 +41,18 @@ interface QueuedEntry<P, R, E, D> {
   commit: () => void;
 }
 
+interface Asking {
+  layer: object;
+  blockers: ReadonlySet<unknown>;
+  /** How many listeners were running. */
+  depth: number;
+  outer?: Asking;
+}
+
+/** While a blocker is being called: its layer, and who was asked on the way there. In one
+ * place for all stacks, as a blocker may close a layer of another one. */
+let asking: Asking | undefined;
+
 /**
  * Manages the ordered layers for one surface.
  * Snapshots retain their references across batched notifications until their contents change.
@@ -58,6 +71,11 @@ export class LayerStack<
 
   /** @internal Fan-out hook for {@link LayerClient#subscribeNotify}. */
   onNotify?: (event: StackNotifyEvent) => void;
+  /**
+   * @internal For the stack of a group: `left` of the layer it belongs to. The layer itself
+   * would stay in memory as long as the client.
+   */
+  parent?: Layer["left"];
 
   #layers: Layer<P, R, E, D>[] = [];
   #snapshot: LayerState<P, R, E, D>[] = [];
@@ -135,7 +153,9 @@ export class LayerStack<
       ...this.#scopeQueue.map((entry) => entry.layer),
     ].find(
       (l) =>
-        l.released &&
+        // Let go, or let go while somebody else's close was still undecided. If another
+        // component has taken it over since, the layer and its answer are theirs.
+        (l.released || (l.dismissPending && l.owners.size === 0)) &&
         !l.final &&
         l.lastOwner === opts.owner &&
         l.state.phase !== "dismissed" &&
@@ -165,20 +185,30 @@ export class LayerStack<
 
   open(opts: OpenOpts<P, D>): Layer<P, R, E, D> {
     return notifyManager.batch(() => {
+      const unopened = () =>
+        new Layer<P, R, E, D>({
+          key: opts.key,
+          payload: opts.payload,
+          index: this.#layers.length,
+          stackSize: this.#layers.length,
+          component: opts.component,
+          enteringDelay: opts.enteringDelay,
+          exitingDelay: opts.exitingDelay,
+        });
+
+      if (this.parent?.settled) {
+        // Nothing draws this stack any more, so nobody could answer.
+        const layer = unopened();
+        this.#rejectCancel(layer, new LayerCancelledError("parentDismiss"));
+        return layer;
+      }
+
       let payload = opts.payload;
       if (opts.validate) {
         try {
           payload = validatePayload(opts.validate, opts.payload);
         } catch (error) {
-          const layer = new Layer<P, R, E, D>({
-            key: opts.key,
-            payload: opts.payload,
-            index: this.#layers.length,
-            stackSize: this.#layers.length,
-            component: opts.component,
-            enteringDelay: opts.enteringDelay,
-            exitingDelay: opts.exitingDelay,
-          });
+          const layer = unopened();
           layer.reject(error as E);
           return layer;
         }
@@ -257,6 +287,10 @@ export class LayerStack<
       // A listener has closed it already.
       return;
     }
+    try {
+      if (process.env.NODE_ENV !== "production")
+        expectDrawn(this as never, layer as never);
+    } catch {}
     if (entering) {
       layer.enterTimer = setTimeout(
         () => this.#settleEnter(layer),
@@ -369,11 +403,11 @@ export class LayerStack<
       return;
     }
     layer.lastOwner = owner;
+    layer.final = opts?.final;
     if (layer.dismissPending) {
       return;
     }
     layer.released = new ControlledPromise();
-    layer.final = opts?.final;
     void this.#softDismiss(layer, undefined as R);
   }
 
@@ -404,6 +438,17 @@ export class LayerStack<
   }
 
   #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
+    // A listener that runs while a blocker is called is not the blocker.
+    if (asking?.layer === layer && asking.depth === listening) {
+      // A blocker closes the layer itself. If it joined, it would wait for its own answer.
+      return this.#guardedDismiss(layer, r, asking.blockers);
+    }
+    // A blocker closes a layer whose own blocker is still deciding, further up: that one is
+    // neither waited for, as it waits for this one, nor skipped, as it may say no.
+    for (let up = asking?.outer; up; up = up.outer) {
+      if (up.layer === layer && up.depth === listening)
+        return Promise.resolve(false);
+    }
     if (layer.dismissPending) {
       return layer.dismissPending;
     }
@@ -415,20 +460,23 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
-    const { released } = layer;
-    const pending = this.#guardedDismiss(layer, r).finally(() => {
-      if (layer.dismissPending === pending) {
-        layer.dismissPending = undefined;
-      }
-    });
-    // A subscriber may have taken the layer back while it was told of the dismissal.
-    if (!released?.settled) layer.dismissPending = pending;
-    return pending;
+    // Set before a subscriber is told, so that one who closes the layer too joins in.
+    const pending = new ControlledPromise<boolean>();
+    layer.dismissPending = pending.promise;
+    void this.#guardedDismiss(layer, r)
+      .finally(() => {
+        if (layer.dismissPending === pending.promise) {
+          layer.dismissPending = undefined;
+        }
+      })
+      .then(pending.resolve, pending.reject);
+    return pending.promise;
   }
 
   async #guardedDismiss(
     layer: Layer<P, R, E, D>,
     response: R,
+    asked?: ReadonlySet<unknown>,
   ): Promise<boolean> {
     // Fresh read — concurrent force may dismiss while we await blockers.
     const alreadyDismissed = () => layer.state.phase === "dismissed";
@@ -443,7 +491,7 @@ export class LayerStack<
         this.#flush();
       });
     });
-    const vetoed = await this.#vetoed(layer, released);
+    const vetoed = await this.#vetoed(layer, released, asked);
     if (alreadyDismissed()) {
       return true;
     }
@@ -469,23 +517,30 @@ export class LayerStack<
   async #vetoed(
     layer: Layer<P, R, E, D>,
     released?: ControlledPromise<void>,
+    asked: ReadonlySet<unknown> = new Set(),
   ): Promise<boolean> {
-    const checks: Array<() => boolean | Promise<boolean>> = [
-      ...[...layer.blockers].map((fn) => () => fn()),
-      ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
-    ];
+    const checks: Array<readonly [unknown, () => boolean | Promise<boolean>]> =
+      [
+        ...[...layer.blockers].map((fn) => [fn, () => fn()] as const),
+        ...[...this.#blockers].map(
+          (fn) => [fn, () => fn(layer.state as LayerState)] as const,
+        ),
+      ].filter(([blocker]) => !asked.has(blocker));
     if (released && checks.length > 0) {
       // A component that mounts again does so at once. Ask only if none does.
       await Promise.resolve();
     }
-    for (const check of checks) {
+    for (const [blocker, check] of checks) {
       if (released?.settled || layer.state.phase === "dismissed") {
         return true;
       }
       let allowed: unknown;
       try {
         // A layer that leaves another way takes its question along: nobody can answer it.
-        allowed = await Promise.race([check(), layer.left.promise]);
+        allowed = await Promise.race([
+          this.#ask(check, { layer, blockers: new Set([...asked, blocker]) }),
+          layer.left.promise,
+        ]);
       } catch (error) {
         // Fail-closed: an errored predicate vetoes (protect user data).
         console.warn("[layers] blocker threw; treating as veto", error);
@@ -496,6 +551,19 @@ export class LayerStack<
       }
     }
     return false;
+  }
+
+  #ask(
+    check: () => boolean | Promise<boolean>,
+    question: Pick<Asking, "layer" | "blockers">,
+  ): boolean | Promise<boolean> {
+    const outer = asking;
+    asking = { ...question, depth: listening, outer };
+    try {
+      return check();
+    } finally {
+      asking = outer;
+    }
   }
 
   #commitDismiss(layer: Layer<P, R, E, D>, response: R): void {

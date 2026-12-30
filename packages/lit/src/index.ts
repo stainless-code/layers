@@ -191,6 +191,11 @@ function resolveClientLazy(
   };
 }
 
+/** During development: somebody may draw `stack`, so the core doesn't warn that nobody does. */
+function mayDraw(stack: LayerStack): void {
+  Object.assign(stack, { [Symbol.for("@stainless-code/layers/drawn")]: true });
+}
+
 function defaultSelector(states: LayerState[]): LayerState[] {
   return states;
 }
@@ -389,6 +394,16 @@ export class StackController<T = LayerState[]> implements ReactiveController {
     this.#client = client;
     this.#stackId = stackId;
     this.#stack = client.getStack(stackId);
+    try {
+      if (
+        process.env.NODE_ENV !== "production" &&
+        !this.#queued &&
+        // `<stack-subscribe>` may draw what its selector gives it.
+        (this.#select === (defaultSelector as unknown) ||
+          this.#host instanceof StackSubscribe)
+      )
+        mayDraw(this.#stack);
+    } catch {}
     this.#getSource = this.#queued
       ? () => this.#stack!.getQueuedSnapshot()
       : () => this.#stack!.getSnapshot();
@@ -1490,6 +1505,8 @@ export class AppLayerController<
    * hosts assign `.open` on every render, and only `false` lets it open again.
    */
   #mine: Opened<P, R> | null = null;
+  /** Like `#mine`, but it stays after letting go: an answer may still be on its way. */
+  #latest: Opened<P, R> | null = null;
 
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
@@ -1552,6 +1569,7 @@ export class AppLayerController<
       const stack = ownerStack<P, R>(this.#client.getStack(this.#stackId));
       const mine: Opened<P, R> = { stack };
       this.#mine = mine;
+      this.#latest = mine;
       const layer = stack.open({
         ...this.options,
         payload: this.payload,
@@ -1561,7 +1579,13 @@ export class AppLayerController<
       // Closed while it opened, before `mine.layer` was set.
       if (this.#mine !== mine) stack.release(layer, this, { final: true });
       void layer.left.promise.then((answer) => {
-        if (answer && this.#mine === mine) this.onResolved?.(answer.response);
+        // No answer, or a newer open has taken over.
+        if (!answer || this.#latest !== mine) return;
+        // Closed here, while another one shows the layer.
+        if (!stack.owns(layer, this)) return;
+        // Closed here, and nobody has answered.
+        if (this.#mine !== mine && answer.response === undefined) return;
+        this.onResolved?.(answer.response);
       });
       layer.promise.promise.catch((error: unknown) => {
         // Real errors stay unhandled rejections, as with `void open()`.

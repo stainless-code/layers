@@ -3,6 +3,7 @@ declare module "alpinejs" {
 
   interface AlpineInstance extends AlpineLike {
     plugin(callback: (Alpine: AlpineLike) => void): void;
+    data(name: string, make: () => object): void;
     start(): void;
     initTree(el: Element): void;
     destroyTree(el: Element): void;
