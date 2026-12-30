@@ -1030,6 +1030,62 @@ describe("AppLayer — an open counts once", () => {
     }
   });
 
+  it("an answer in the moment in which open turns false is heard once", async () => {
+    for (const asks of [false, true])
+      for (const answerFirst of [true, false]) {
+        const t = setup();
+        if (asks) t.stack.addBlocker(async () => true);
+        await t.setOpen(true);
+        if (answerFirst) void t.answer("yes");
+        t.host.open = false;
+        t.host.layer.open = false;
+        if (!answerFirst) void t.answer("yes");
+        await staysClosed(t);
+        // Whoever closes first decides, and its own close is no answer.
+        expect(t.onResolved.mock.calls).toEqual(answerFirst ? [["yes"]] : []);
+      }
+  });
+
+  it("the host moves while a blocker decides about the answer: heard once, and closed", async () => {
+    for (const upsert of [false, true]) {
+      const t = setup({ upsert });
+      let decide!: (allow: boolean) => void;
+      const gate = new Promise<boolean>((r) => {
+        decide = r;
+      });
+      await t.setOpen(true);
+      const stop = t.stack.addBlocker(() => gate);
+      void t.answer("yes");
+      await wait(5);
+      t.move();
+      await wait(5);
+      expect(t.count()).toBe(1);
+      stop();
+      decide(true);
+      await staysClosed(t);
+      expect(t.onResolved.mock.calls).toEqual([["yes"]]);
+    }
+  });
+
+  it("the host moves while a blocker decides, and the answer is refused: it stays open", async () => {
+    const t = setup();
+    let decide!: (allow: boolean) => void;
+    await t.setOpen(true);
+    const stop = t.stack.addBlocker(() => new Promise((r) => (decide = r)));
+    void t.answer("yes");
+    await wait(5);
+    t.move();
+    await wait(5);
+    stop();
+    decide(false);
+    await wait(5);
+    expect(t.count()).toBe(1);
+    expect(t.onResolved).not.toHaveBeenCalled();
+    await t.answer("later");
+    await staysClosed(t);
+    expect(t.onResolved.mock.calls).toEqual([["later"]]);
+  });
+
   it("open goes true, false, true at once: a new layer, also after an answer", async () => {
     for (const answered of [false, true]) {
       const t = setup();

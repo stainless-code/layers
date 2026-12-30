@@ -135,7 +135,8 @@ export class LayerStack<
       ...this.#scopeQueue.map((entry) => entry.layer),
     ].find(
       (l) =>
-        l.released &&
+        // Let go, or let go while somebody else's close was still undecided.
+        (l.released || l.dismissPending) &&
         !l.final &&
         l.lastOwner === opts.owner &&
         l.state.phase !== "dismissed" &&
@@ -369,11 +370,11 @@ export class LayerStack<
       return;
     }
     layer.lastOwner = owner;
+    layer.final = opts?.final;
     if (layer.dismissPending) {
       return;
     }
     layer.released = new ControlledPromise();
-    layer.final = opts?.final;
     void this.#softDismiss(layer, undefined as R);
   }
 
