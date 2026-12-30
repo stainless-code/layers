@@ -98,9 +98,13 @@ it("a server goes on: the others are called, and the answer arrives", async () =
   await Bun.build({ entrypoints: [`${import.meta.dir}/index.ts`], outdir });
   const script = `
     import { LayerClient } from "${join(outdir, "index.js")}";
-    const stack = new LayerClient().getStack();
+    const client = new LayerClient();
+    const stack = client.getStack();
     let calls = 0;
     stack.subscribe(() => { throw new Error("boom"); });
+    stack.subscribe(async () => { throw new Error("later"); });
+    client.subscribeStacks(async () => { throw new Error("later"); });
+    client.getStack("other");
     stack.subscribe(() => calls++);
     const layer = stack.open({ key: ["k"], payload: 1 });
     await stack.dismiss(layer, "yes");
@@ -115,6 +119,7 @@ it("a server goes on: the others are called, and the answer arrives", async () =
     const { stdout, stderr, exitCode } = Bun.spawnSync([...command, script]);
     expect(stdout.toString().trim()).toBe('{"calls":true,"answer":"yes"}');
     expect(stderr.toString()).toMatch(/^error: boom/im);
+    expect(stderr.toString()).toMatch(/^error: later/im);
     expect(exitCode).toBe(0);
   }
   rmSync(outdir, { recursive: true });

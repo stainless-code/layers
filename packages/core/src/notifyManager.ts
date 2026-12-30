@@ -6,11 +6,14 @@ const scheduled = new Set<() => void>();
  * of something, or the other listeners. A page reports it like any uncaught one. Elsewhere
  * it goes to the console: in Bun and Deno, `reportError` ends the process.
  */
-export function callListener(listener: () => void): void {
+export function callListener(listener: () => unknown): void {
+  const page = globalThis.document?.defaultView;
   try {
-    listener();
+    const result = listener() as PromiseLike<unknown> | undefined;
+    // An async listener: a page reports its rejection itself, but Node would end.
+    if (!page && typeof result?.then === "function")
+      result.then(undefined, (error) => console.error(error));
   } catch (error) {
-    const page = globalThis.document?.defaultView;
     if (page?.reportError) page.reportError(error);
     else console.error(error);
   }
