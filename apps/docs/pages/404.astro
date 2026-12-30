@@ -3,6 +3,7 @@ import PageLayout from "../components/blume/PageLayout.astro";
 import { withBase } from "blume/components/islands/base-path.ts";
 import { contentHref } from "blume/components/content/base-href.ts";
 import data from "blume:data";
+import { product } from "../product.ts";
 import { CURATED_POPULAR } from "../components/curated-popular";
 
 export const prerender = true;
@@ -58,7 +59,7 @@ const popular = CURATED_POPULAR.map(({ route, label }) => ({
       </a>
       <a
         class="sc-key px-4 py-2.5 font-semibold text-sm"
-        href={contentHref("/start/quickstart")}
+        href={contentHref(product.start)}
       >
         Quickstart
       </a>

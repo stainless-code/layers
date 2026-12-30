@@ -12,28 +12,15 @@ import { join } from "node:path";
 
 import { sidebar } from "../navigation";
 import { product } from "../product";
+import { onlyView, viewsIn } from "./views";
 
 const HOME = product.site + product.base;
 const NAMES: readonly string[] = product.frameworks;
 
 const dist = join(import.meta.dirname, "../dist");
 
-/** The lines of a page, each with the framework whose heading it stands under. */
-function linesOf(page: string): { line: string; of?: string }[] {
-  let of: string | undefined;
-  let isCode = false;
-  return page.split("\n").map((line) => {
-    if (/^ {0,3}```/u.test(line)) isCode = !isCode;
-    const [, marks = "", title = ""] =
-      (!isCode && /^(#{1,3}) (.+)$/u.exec(line)) || [];
-    if (marks)
-      of = marks.length === 3 && NAMES.includes(title) ? title : undefined;
-    return { line, of };
-  });
-}
-
 const MARKS = new RegExp(
-  `\\{/\\* (?:(?:${product.marks.join("|")}): [^*]+|end) \\*/\\}\\n+`,
+  `\\{/\\* (?:(?:${product.marks.join("|")}): [^*]+|end(?: of view)?) \\*/\\}\\n*`,
   "gu",
 );
 
@@ -78,21 +65,21 @@ function sortFullText(): number {
 }
 
 const inFullText = sortFullText();
+const { many, one } = product.view;
 let written = 0;
 for (const file of new Bun.Glob("**/*.{md,mdx}").scanSync(dist)) {
   const path = join(dist, file);
-  const page = withoutMarks(path);
+  const page = readFileSync(path, "utf8");
+  const text = withoutMarks(path);
   if (file.endsWith(".mdx")) continue;
-  const lines = linesOf(page);
-  const names = NAMES.filter((name) => lines.some(({ of }) => of === name));
+  const names = viewsIn(page, NAMES);
   if (names.length < 2) continue;
   const folder = path.replace(/\.md$/u, "");
   mkdirSync(folder, { recursive: true });
   for (const name of names) {
-    const own = lines.filter(({ of }) => of === undefined || of === name);
     writeFileSync(
       join(folder, `${name.toLowerCase()}.md`),
-      own.map(({ line }) => line).join("\n"),
+      onlyView(page, name, NAMES).replaceAll(MARKS, ""),
     );
     written += 1;
   }
@@ -100,10 +87,10 @@ for (const file of new Bun.Glob("**/*.{md,mdx}").scanSync(dist)) {
     (name) =>
       `[${name}](${HOME}/${file.replace(/\.md$/u, "")}/${name.toLowerCase()}.md)`,
   );
-  const [head = "", ...body] = page.split(/(?<=^---\n[\s\S]*?\n---\n)/u);
+  const [head = "", ...body] = text.split(/(?<=^---\n[\s\S]*?\n---\n)/u);
   writeFileSync(
     path,
-    `${head}\nThis file has the code for ${names.length} frameworks. The same page with one of them: ${links.join(", ")}.\n${body.join("")}`,
+    `${head}\nThis file has all ${names.length} ${many}. The same page with only one ${one}: ${links.join(", ")}.\n${body.join("")}`,
   );
 }
 if (NAMES.length > 0 && written === 0)

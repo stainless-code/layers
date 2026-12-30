@@ -42,7 +42,7 @@ test("a line runs from the keyboard, and Escape comes back to it", async ({
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  const line = page.getByRole("button", { name: /^Run router\.ts/u });
+  const line = page.getByRole("button", { name: /^router\.ts/u });
   await line.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Stay" })).toBeFocused();

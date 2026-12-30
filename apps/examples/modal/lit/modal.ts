@@ -35,7 +35,7 @@ export class Modal extends LitElement {
     this.dispatchEvent(new Event("closed"));
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     if (!this.isConnected || this.dialog.open) return;
     this.dialog.showModal();

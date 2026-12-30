@@ -37,7 +37,7 @@ export class Modal implements AfterViewInit, OnDestroy {
     this.closed.emit();
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     const dialog = this.dialog().nativeElement;
     if (!dialog.isConnected || dialog.open) return;

@@ -1,7 +1,7 @@
-import { Component } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
-import { LayerView } from "./layer-view";
 import { Modal } from "./modal";
 
 interface Invitation {
@@ -13,7 +13,10 @@ interface Invitation {
   selector: "invite-dialog",
   imports: [Modal],
   template: `
-    <app-modal [heading]="'Invite to ' + payload.team" (closed)="call.end()">
+    <app-modal
+      [heading]="'Invite to ' + payload().team"
+      (closed)="call().end()"
+    >
       <form (submit)="submit($event, email.value, role.value)">
         <label>Email <input #email type="email" required /></label>
         <label>
@@ -23,16 +26,21 @@ interface Invitation {
             <option>Editor</option>
           </select>
         </label>
-        <button type="button" (click)="call.end()">Cancel</button>
+        <button type="button" (click)="call().end()">Cancel</button>
         <button>Invite</button>
       </form>
     </app-modal>
   `,
 })
-class InviteDialog extends LayerView<{ team: string }, Invitation | undefined> {
+class InviteDialog {
+  readonly call =
+    input.required<
+      LayerCallContext<{ team: string }, Invitation | undefined>
+    >();
+  readonly payload = input.required<{ team: string }>();
   submit(event: Event, email: string, role: string) {
     event.preventDefault();
-    void this.call.end({ email, role });
+    void this.call().end({ email, role });
   }
 }
 

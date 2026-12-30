@@ -15,7 +15,7 @@ related:
 
 Somebody logs out while a dialog is open. Two calls clear a stack, and they differ in what the waiting code hears:
 
-| | `dismissAll(stack, answer)` | `cancelAll(stack)` |
+| What | `dismissAll(stack, answer)` | `cancelAll(stack)` |
 | --- | --- | --- |
 | The code that waits | Gets your answer and goes on | Gets a [`LayerCancelledError`](/guides/errors) |
 | Unsaved work | [Is asked first](/guides/ask-before-closing) | Isn’t asked |

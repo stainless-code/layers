@@ -152,7 +152,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -292,7 +292,7 @@ function cancel(event: Event) {
   emit("close");
 }
 
-// Stopped once, the browser closes it the next time. Open it again, and ask.
+// The browser stops only once. Then open it again, and ask.
 function closed() {
   if (!dialog.value || dialog.value.open) return;
   dialog.value.showModal();
@@ -435,7 +435,7 @@ export const step = layerOptions<Step, Answer>({
     onclose();
   }
 
-  // Stopped once, the browser closes it the next time. Open it again, and ask.
+  // The browser stops only once. Then open it again, and ask.
   function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
     if (!currentTarget.isConnected || currentTarget.open) return;
     currentTarget.showModal();
@@ -572,7 +572,7 @@ export function Modal(
         event.preventDefault();
         props.onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={() => {
         if (!dialog.isConnected || dialog.open) return;
         dialog.showModal();
@@ -601,10 +601,10 @@ npm i @stainless-code/angular-layers
 {/* example: several-steps/angular */}
 
 ```ts title="step.ts"
-import { Component } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
-import { LayerView } from "./layer-view";
 import { Modal } from "./modal";
 
 interface Step {
@@ -617,14 +617,17 @@ type Answer = "next" | "skip";
   selector: "step-dialog",
   imports: [Modal],
   template: `
-    <app-modal [heading]="payload.title" (closed)="call.end('skip')">
-      <p>{{ payload.text }}</p>
-      <button (click)="call.end('skip')">Skip the rest</button>
-      <button (click)="call.end('next')">Next</button>
+    <app-modal [heading]="payload().title" (closed)="call().end('skip')">
+      <p>{{ payload().text }}</p>
+      <button (click)="call().end('skip')">Skip the rest</button>
+      <button (click)="call().end('next')">Next</button>
     </app-modal>
   `,
 })
-class StepDialog extends LayerView<Step, Answer> {}
+class StepDialog {
+  readonly call = input.required<LayerCallContext<Step, Answer>>();
+  readonly payload = input.required<Step>();
+}
 
 export const step = layerOptions<Step, Answer>({
   stack: "tour",
@@ -749,7 +752,7 @@ export class Modal implements AfterViewInit, OnDestroy {
     this.closed.emit();
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     const dialog = this.dialog().nativeElement;
     if (!dialog.isConnected || dialog.open) return;
@@ -759,27 +762,9 @@ export class Modal implements AfterViewInit, OnDestroy {
 }
 ```
 
-```ts title="layer-view.ts"
-import { Directive, Input } from "@angular/core";
-import type { LayerComponentProps } from "@stainless-code/angular-layers";
-
-/** Everything that Layers gives a component. Extend it for each dialog. */
-@Directive()
-export abstract class LayerView<P, R> {
-  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
-  @Input({ required: true }) payload!: P;
-  @Input() data?: LayerComponentProps<P, R>["data"];
-  @Input() error?: LayerComponentProps<P, R>["error"];
-  @Input() phase?: LayerComponentProps<P, R>["phase"];
-  @Input() transition?: LayerComponentProps<P, R>["transition"];
-  @Input() dismissing = false;
-  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
-}
-```
-
 {/* end */}
 
-This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
 
 </View>
 
@@ -904,7 +889,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -1072,7 +1057,7 @@ export class Modal extends LitElement {
     this.dispatchEvent(new Event("closed"));
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     if (!this.isConnected || this.dialog.open) return;
     this.dialog.showModal();

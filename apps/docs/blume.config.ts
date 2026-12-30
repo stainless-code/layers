@@ -6,6 +6,7 @@ import { CURATED_POPULAR } from "./components/curated-popular";
 import { FAQS } from "./components/seo/faqs";
 import { header, sidebar } from "./navigation";
 import { product } from "./product";
+import { VIEW_END } from "./scripts/views";
 
 const { base, color, description, name: title, repository, site } = product;
 const github = { owner: "stainless-code", repo: product.repo };
@@ -87,7 +88,8 @@ export default defineConfig({
         `This program is in React. ${props.same} in every framework. How a dialog looks in yours: ${product.frameworks
           .map((name) => `[${name}](/frameworks/${name.toLowerCase()})`)
           .join(", ")}.`,
-      View: ({ children, props }) => `### ${props.title}\n\n${children}`,
+      View: ({ children, props }) =>
+        `### ${props.title}\n\n${children}\n\n${VIEW_END}`,
     },
   },
 

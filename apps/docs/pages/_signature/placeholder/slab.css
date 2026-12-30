@@ -534,7 +534,7 @@
 }
 
 /* A phone: the code on top, the channels run down, and the questions are below. */
-@media (max-width: 68rem) {
+@media (max-width: 75rem) {
   .slab {
     width: min(100%, 40rem);
     height: auto;

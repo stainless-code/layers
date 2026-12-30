@@ -232,7 +232,6 @@ export function startStage(stage: HTMLElement): () => void {
         button.dataset.line = String(index);
         button.dataset.is = "idle";
         button.disabled = !ask || (index > 0 && isInner(scene));
-        button.setAttribute("aria-label", `Run ${file}: ${code}`);
         button.append(
           make("span", "file", file),
           make("code", "", code),

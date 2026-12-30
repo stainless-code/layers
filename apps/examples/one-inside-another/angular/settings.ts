@@ -2,16 +2,19 @@ import {
   Component,
   inject,
   Injector,
+  input,
   runInInjectionContext,
   viewChild,
   ViewContainerRef,
 } from "@angular/core";
 import type { AfterViewInit, OnInit } from "@angular/core";
 import { layerOptions, useLayerGroup } from "@stainless-code/angular-layers";
-import type { LayerGroup } from "@stainless-code/angular-layers";
+import type {
+  LayerCallContext,
+  LayerGroup,
+} from "@stainless-code/angular-layers";
 
 import { confirm } from "./confirm";
-import { LayerView } from "./layer-view";
 import { Modal } from "./modal";
 
 type Answer = "deleted" | undefined;
@@ -20,24 +23,24 @@ type Answer = "deleted" | undefined;
   selector: "settings-dialog",
   imports: [Modal],
   template: `
-    <app-modal heading="Settings" (closed)="call.end()">
+    <app-modal heading="Settings" (closed)="call().end()">
       <button (click)="remove()">Delete project</button>
-      <button (click)="call.end()">Close</button>
+      <button (click)="call().end()">Close</button>
       <ng-container #place />
     </app-modal>
   `,
 })
-class SettingsDialog
-  extends LayerView<{ project: string }, Answer>
-  implements OnInit, AfterViewInit
-{
+class SettingsDialog implements OnInit, AfterViewInit {
+  readonly call =
+    input.required<LayerCallContext<{ project: string }, Answer>>();
+  readonly payload = input.required<{ project: string }>();
   readonly injector = inject(Injector);
   readonly place = viewChild.required("place", { read: ViewContainerRef });
   inside!: LayerGroup;
 
   ngOnInit() {
     runInInjectionContext(this.injector, () => {
-      this.inside = useLayerGroup(this.call);
+      this.inside = useLayerGroup(this.call());
     });
   }
 
@@ -50,9 +53,9 @@ class SettingsDialog
   async remove() {
     const ok = await this.inside.open({
       ...confirm,
-      payload: { title: `Delete ${this.payload.project}?`, action: "Delete" },
+      payload: { title: `Delete ${this.payload().project}?`, action: "Delete" },
     });
-    if (ok) void this.call.end("deleted");
+    if (ok) void this.call().end("deleted");
   }
 }
 

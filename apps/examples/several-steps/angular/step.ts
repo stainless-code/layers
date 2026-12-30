@@ -1,7 +1,7 @@
-import { Component } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
-import { LayerView } from "./layer-view";
 import { Modal } from "./modal";
 
 interface Step {
@@ -14,14 +14,17 @@ type Answer = "next" | "skip";
   selector: "step-dialog",
   imports: [Modal],
   template: `
-    <app-modal [heading]="payload.title" (closed)="call.end('skip')">
-      <p>{{ payload.text }}</p>
-      <button (click)="call.end('skip')">Skip the rest</button>
-      <button (click)="call.end('next')">Next</button>
+    <app-modal [heading]="payload().title" (closed)="call().end('skip')">
+      <p>{{ payload().text }}</p>
+      <button (click)="call().end('skip')">Skip the rest</button>
+      <button (click)="call().end('next')">Next</button>
     </app-modal>
   `,
 })
-class StepDialog extends LayerView<Step, Answer> {}
+class StepDialog {
+  readonly call = input.required<LayerCallContext<Step, Answer>>();
+  readonly payload = input.required<Step>();
+}
 
 export const step = layerOptions<Step, Answer>({
   stack: "tour",

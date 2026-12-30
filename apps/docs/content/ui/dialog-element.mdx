@@ -56,7 +56,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -101,7 +101,7 @@ function cancel(event: Event) {
   emit("close");
 }
 
-// Stopped once, the browser closes it the next time. Open it again, and ask.
+// The browser stops only once. Then open it again, and ask.
 function closed() {
   if (!dialog.value || dialog.value.open) return;
   dialog.value.showModal();
@@ -153,7 +153,7 @@ Use it as `<Modal title="Delete?" @close="call.end(false)">`.
     onclose();
   }
 
-  // Stopped once, the browser closes it the next time. Open it again, and ask.
+  // The browser stops only once. Then open it again, and ask.
   function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
     if (!currentTarget.isConnected || currentTarget.open) return;
     currentTarget.showModal();
@@ -201,7 +201,7 @@ export function Modal(
         event.preventDefault();
         props.onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={() => {
         if (!dialog.isConnected || dialog.open) return;
         dialog.showModal();
@@ -265,31 +265,13 @@ export class Modal implements AfterViewInit, OnDestroy {
     this.closed.emit();
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     const dialog = this.dialog().nativeElement;
     if (!dialog.isConnected || dialog.open) return;
     dialog.showModal();
     this.closed.emit();
   }
-}
-```
-
-```ts title="layer-view.ts"
-import { Directive, Input } from "@angular/core";
-import type { LayerComponentProps } from "@stainless-code/angular-layers";
-
-/** Everything that Layers gives a component. Extend it for each dialog. */
-@Directive()
-export abstract class LayerView<P, R> {
-  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
-  @Input({ required: true }) payload!: P;
-  @Input() data?: LayerComponentProps<P, R>["data"];
-  @Input() error?: LayerComponentProps<P, R>["error"];
-  @Input() phase?: LayerComponentProps<P, R>["phase"];
-  @Input() transition?: LayerComponentProps<P, R>["transition"];
-  @Input() dismissing = false;
-  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
 }
 ```
 
@@ -314,7 +296,7 @@ export class LayerOutlet {
 
 {/* end */}
 
-Use it as `<app-modal heading="Delete?" (closed)="call.end(false)">`. Angular takes the element away before it cleans up, so the modal gives the focus back itself. The other two files are for all your layers: `LayerView` has the inputs that Layers sets, and `<layer-outlet>` draws a stack where you put it.
+Use it as `<app-modal heading="Delete?" (closed)="call.end(false)">`. Angular takes the element away before it cleans up, so the modal gives the focus back itself. `<layer-outlet>` draws a stack where you put it. Write it once for your app.
 
 </View>
 
@@ -353,7 +335,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -415,7 +397,7 @@ export class Modal extends LitElement {
     this.dispatchEvent(new Event("closed"));
   }
 
-  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
+  /** The browser stops only once. Then open it again, and ask. */
   reopen() {
     if (!this.isConnected || this.dialog.open) return;
     this.dialog.showModal();
@@ -488,7 +470,7 @@ Use it as `<app-modal heading="Delete?" @closed=${() => this.call.end(false)}>`.
             event.preventDefault();
             onClose();
           },
-          // Stopped once, the browser closes it the next time. Open it again, and ask.
+          // The browser stops only once. Then open it again, and ask.
           closed() {
             if (!this.$el.isConnected || this.$el.open) return;
             this.$el.showModal();

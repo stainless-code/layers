@@ -417,10 +417,9 @@ npm i @stainless-code/angular-layers
 {/* example: toast/angular */}
 
 ```ts title="toast.ts"
-import { Component, effect, signal } from "@angular/core";
+import { Component, effect, input, signal } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
-
-import { LayerView } from "./layer-view";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
 @Component({
   selector: "app-toast",
@@ -430,19 +429,20 @@ import { LayerView } from "./layer-view";
       (pointerenter)="isHeld.set(true)"
       (pointerleave)="isHeld.set(false)"
     >
-      {{ payload.text }}
-      <button (click)="call.end(true)">Undo</button>
+      {{ payload().text }}
+      <button (click)="call().end(true)">Undo</button>
     </div>
   `,
 })
-class Toast extends LayerView<{ text: string }, boolean> {
+class Toast {
+  readonly call = input.required<LayerCallContext<{ text: string }, boolean>>();
+  readonly payload = input.required<{ text: string }>();
   readonly isHeld = signal(false);
 
   constructor() {
-    super();
     effect((onCleanup) => {
       if (this.isHeld()) return;
-      const timer = setTimeout(() => void this.call.end(false), 5000);
+      const timer = setTimeout(() => void this.call().end(false), 5000);
       onCleanup(() => clearTimeout(timer));
     });
   }
@@ -516,27 +516,9 @@ export class LayerOutlet {
 }
 ```
 
-```ts title="layer-view.ts"
-import { Directive, Input } from "@angular/core";
-import type { LayerComponentProps } from "@stainless-code/angular-layers";
-
-/** Everything that Layers gives a component. Extend it for each dialog. */
-@Directive()
-export abstract class LayerView<P, R> {
-  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
-  @Input({ required: true }) payload!: P;
-  @Input() data?: LayerComponentProps<P, R>["data"];
-  @Input() error?: LayerComponentProps<P, R>["error"];
-  @Input() phase?: LayerComponentProps<P, R>["phase"];
-  @Input() transition?: LayerComponentProps<P, R>["transition"];
-  @Input() dismissing = false;
-  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
-}
-```
-
 {/* end */}
 
-This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
 
 </View>
 

@@ -261,6 +261,8 @@ jobs:
       - name: Install the browser
         run: bunx playwright install --with-deps chromium
         working-directory: apps/examples
+      - name: Test what the guides say
+        run: bun run --filter '@stainless-code/layers-examples' test
       - name: Run the examples
         run: bun run test:browser
       - name: Build docs site

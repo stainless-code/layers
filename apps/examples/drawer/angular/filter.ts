@@ -1,8 +1,10 @@
-import { Component, viewChild, ViewEncapsulation } from "@angular/core";
+import { Component, input, viewChild, ViewEncapsulation } from "@angular/core";
 import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
-
-import { LayerView } from "./layer-view";
+import type {
+  LayerCallContext,
+  LayerTransition,
+} from "@stainless-code/angular-layers";
 
 export type Filter = "all" | "open" | "done";
 
@@ -14,13 +16,13 @@ export type Filter = "all" | "open" | "done";
       #drawer
       class="drawer"
       aria-label="Filter"
-      [attr.data-transition]="transition"
+      [attr.data-transition]="transition()"
       (cancel)="cancel($event)"
     >
       <h2>Filter</h2>
-      <button (click)="call.end('all')">All tasks</button>
-      <button (click)="call.end('open')">Open tasks</button>
-      <button (click)="call.end('done')">Done tasks</button>
+      <button (click)="call().end('all')">All tasks</button>
+      <button (click)="call().end('open')">Open tasks</button>
+      <button (click)="call().end('done')">Done tasks</button>
     </dialog>
   `,
   styles: `
@@ -62,10 +64,11 @@ export type Filter = "all" | "open" | "done";
     }
   `,
 })
-class FilterDrawer
-  extends LayerView<{ filter: Filter }, Filter>
-  implements AfterViewInit, OnDestroy
-{
+class FilterDrawer implements AfterViewInit, OnDestroy {
+  readonly call =
+    input.required<LayerCallContext<{ filter: Filter }, Filter>>();
+  readonly payload = input.required<{ filter: Filter }>();
+  readonly transition = input<LayerTransition>();
   readonly opener = document.activeElement as HTMLElement | null;
   readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>("drawer");
 
@@ -79,7 +82,7 @@ class FilterDrawer
 
   cancel(event: Event) {
     event.preventDefault();
-    void this.call.end(this.payload.filter);
+    void this.call().end(this.payload().filter);
   }
 }
 

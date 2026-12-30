@@ -1,1 +1,1 @@
-{ "files": ["toast.ts", "app.ts", "layer-outlet.ts", "layer-view.ts"] }
+{ "files": ["toast.ts", "app.ts", "layer-outlet.ts"] }

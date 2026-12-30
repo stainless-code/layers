@@ -12,7 +12,7 @@
     "dev": "blume dev",
     "examples": "bun scripts/examples.ts",
     "preview": "blume preview",
-    "test": "bun test pages",
+    "test": "bun test pages scripts",
     "test:browser": "playwright test",
     "typecheck": "tsc -p tsconfig.json",
     "validate": "blume validate"

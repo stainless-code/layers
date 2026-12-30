@@ -21,7 +21,7 @@ export function Modal(
         event.preventDefault();
         props.onClose();
       }}
-      // Stopped once, the browser closes it the next time. Open it again, and ask.
+      // The browser stops only once. Then open it again, and ask.
       onClose={() => {
         if (!dialog.isConnected || dialog.open) return;
         dialog.showModal();

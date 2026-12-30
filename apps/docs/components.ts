@@ -1,3 +1,7 @@
+/**
+ * Blume reads this file without running it, so each component is named here and can't come
+ * from a list elsewhere. That makes it a file of the product, like `navigation.ts`.
+ */
 import { defineComponents } from "blume";
 
 import Footer from "./components/blume/Footer.astro";
@@ -13,10 +17,12 @@ import ThemePicture from "./components/ThemePicture.astro";
 export default defineComponents({
   layout: { Footer, Header, MobileNav: MobileMenu, Pagination },
   mdx: {
+    // For every product.
     FaqSection,
     Frameworks,
+    ThemePicture,
+    // Only with live examples: `Live` needs React and `components/docs/demos.ts`.
     Live,
     ReactOnly,
-    ThemePicture,
   },
 });

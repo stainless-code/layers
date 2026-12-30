@@ -43,7 +43,6 @@ const { scene, open = [0], decorative = false } = Astro.props;
       {
         scene.lines.map(({ ask, code, file }, index) => (
           <button
-            aria-label={`Run ${file}: ${code}`}
             class="line"
             data-is={open.includes(index) ? "waiting" : "idle"}
             data-line={index}

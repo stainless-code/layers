@@ -1,17 +1,22 @@
 ---
 /**
- * The framework of the reader, for all code of a page and for the next pages. Blume's own
- * picker is a small list at the top. This row shows every name at once, and drives it.
- * `?view=Vue` in a link chooses one.
+ * The choice of the reader, such as their framework, for all code of a page and for the
+ * next pages. Blume's own picker is a small list at the top. This row shows every name of
+ * `product.frameworks` at once, and drives it. `?view=Vue` in a link chooses one.
  */
 import { product } from "../../product.ts";
 
-const names = product.frameworks;
+const names: readonly string[] = product.frameworks;
+/** On a phone in two rows, when one is too narrow. */
+const narrow = names.length > 4 ? Math.ceil(names.length / 2) : names.length;
 ---
 
-<framework-picker class="not-prose">
+<framework-picker
+  class="not-prose"
+  style={`--columns: ${names.length}; --narrow: ${narrow}`}
+>
   <fieldset>
-    <legend class="sr-only">Your framework</legend>
+    <legend class="sr-only">{product.view.label}</legend>
     {
       names.map((name) => (
         <label>
@@ -43,7 +48,7 @@ const names = product.frameworks;
 
     & fieldset {
       display: grid;
-      grid-template-columns: repeat(8, auto);
+      grid-template-columns: repeat(var(--columns), auto);
       gap: 2px;
       margin: 0;
       padding: 3px;
@@ -90,7 +95,7 @@ const names = product.frameworks;
 
     @media (max-width: 47rem) {
       & fieldset {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(var(--narrow), 1fr);
       }
 
       & label {

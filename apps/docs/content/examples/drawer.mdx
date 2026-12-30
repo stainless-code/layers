@@ -585,11 +585,13 @@ npm i @stainless-code/angular-layers
 {/* example: drawer/angular */}
 
 ```ts title="filter.ts"
-import { Component, viewChild, ViewEncapsulation } from "@angular/core";
+import { Component, input, viewChild, ViewEncapsulation } from "@angular/core";
 import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
-
-import { LayerView } from "./layer-view";
+import type {
+  LayerCallContext,
+  LayerTransition,
+} from "@stainless-code/angular-layers";
 
 export type Filter = "all" | "open" | "done";
 
@@ -601,13 +603,13 @@ export type Filter = "all" | "open" | "done";
       #drawer
       class="drawer"
       aria-label="Filter"
-      [attr.data-transition]="transition"
+      [attr.data-transition]="transition()"
       (cancel)="cancel($event)"
     >
       <h2>Filter</h2>
-      <button (click)="call.end('all')">All tasks</button>
-      <button (click)="call.end('open')">Open tasks</button>
-      <button (click)="call.end('done')">Done tasks</button>
+      <button (click)="call().end('all')">All tasks</button>
+      <button (click)="call().end('open')">Open tasks</button>
+      <button (click)="call().end('done')">Done tasks</button>
     </dialog>
   `,
   styles: `
@@ -649,10 +651,11 @@ export type Filter = "all" | "open" | "done";
     }
   `,
 })
-class FilterDrawer
-  extends LayerView<{ filter: Filter }, Filter>
-  implements AfterViewInit, OnDestroy
-{
+class FilterDrawer implements AfterViewInit, OnDestroy {
+  readonly call =
+    input.required<LayerCallContext<{ filter: Filter }, Filter>>();
+  readonly payload = input.required<{ filter: Filter }>();
+  readonly transition = input<LayerTransition>();
   readonly opener = document.activeElement as HTMLElement | null;
   readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>("drawer");
 
@@ -666,7 +669,7 @@ class FilterDrawer
 
   cancel(event: Event) {
     event.preventDefault();
-    void this.call.end(this.payload.filter);
+    void this.call().end(this.payload().filter);
   }
 }
 
@@ -675,24 +678,6 @@ export const chooseFilter = layerOptions<{ filter: Filter }, Filter>({
   component: FilterDrawer,
   exitingDelay: 250,
 });
-```
-
-```ts title="layer-view.ts"
-import { Directive, Input } from "@angular/core";
-import type { LayerComponentProps } from "@stainless-code/angular-layers";
-
-/** Everything that Layers gives a component. Extend it for each dialog. */
-@Directive()
-export abstract class LayerView<P, R> {
-  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
-  @Input({ required: true }) payload!: P;
-  @Input() data?: LayerComponentProps<P, R>["data"];
-  @Input() error?: LayerComponentProps<P, R>["error"];
-  @Input() phase?: LayerComponentProps<P, R>["phase"];
-  @Input() transition?: LayerComponentProps<P, R>["transition"];
-  @Input() dismissing = false;
-  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
-}
 ```
 
 ```ts title="app.ts"
@@ -730,7 +715,7 @@ export class App {
 
 {/* end */}
 
-This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
 
 </View>
 

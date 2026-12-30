@@ -18,7 +18,7 @@ function cancel(event: Event) {
   emit("close");
 }
 
-// Stopped once, the browser closes it the next time. Open it again, and ask.
+// The browser stops only once. Then open it again, and ask.
 function closed() {
   if (!dialog.value || dialog.value.open) return;
   dialog.value.showModal();

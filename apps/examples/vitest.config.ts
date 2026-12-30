@@ -1,3 +1,10 @@
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({ test: { include: ["claims/**/*.test.ts"] } });
+export default defineConfig({
+  // The source of the packages, so that the tests don't need a build.
+  ssr: { resolve: { conditions: ["@stainless-code/source"] } },
+  test: {
+    include: ["claims/**/*.test.ts"],
+    server: { deps: { inline: [/@stainless-code/u] } },
+  },
+});

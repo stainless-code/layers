@@ -431,30 +431,11 @@ npm i @stainless-code/angular-layers
 
 {/* example: confirm-dialog/angular */}
 
-```ts title="layer-view.ts"
-import { Directive, Input } from "@angular/core";
-import type { LayerComponentProps } from "@stainless-code/angular-layers";
-
-/** Everything that Layers gives a component. Extend it for each dialog. */
-@Directive()
-export abstract class LayerView<P, R> {
-  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
-  @Input({ required: true }) payload!: P;
-  @Input() data?: LayerComponentProps<P, R>["data"];
-  @Input() error?: LayerComponentProps<P, R>["error"];
-  @Input() phase?: LayerComponentProps<P, R>["phase"];
-  @Input() transition?: LayerComponentProps<P, R>["transition"];
-  @Input() dismissing = false;
-  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
-}
-```
-
 ```ts title="confirm.ts"
-import { Component, viewChild } from "@angular/core";
+import { Component, input, viewChild } from "@angular/core";
 import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
-
-import { LayerView } from "./layer-view";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
 interface Question {
   title: string;
@@ -464,17 +445,20 @@ interface Question {
 @Component({
   selector: "confirm-dialog",
   template: `
-    <dialog #dialog [attr.aria-label]="payload.title" (cancel)="cancel($event)">
-      <h2>{{ payload.title }}</h2>
-      <button (click)="call.end(false)">Keep it</button>
-      <button (click)="call.end(true)">{{ payload.action }}</button>
+    <dialog
+      #dialog
+      [attr.aria-label]="payload().title"
+      (cancel)="cancel($event)"
+    >
+      <h2>{{ payload().title }}</h2>
+      <button (click)="call().end(false)">Keep it</button>
+      <button (click)="call().end(true)">{{ payload().action }}</button>
     </dialog>
   `,
 })
-class ConfirmDialog
-  extends LayerView<Question, boolean>
-  implements AfterViewInit, OnDestroy
-{
+class ConfirmDialog implements AfterViewInit, OnDestroy {
+  readonly call = input.required<LayerCallContext<Question, boolean>>();
+  readonly payload = input.required<Question>();
   readonly opener = document.activeElement as HTMLElement | null;
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
 
@@ -488,7 +472,7 @@ class ConfirmDialog
 
   cancel(event: Event) {
     event.preventDefault();
-    void this.call.end(false);
+    void this.call().end(false);
   }
 }
 
@@ -536,7 +520,7 @@ export class App {
 
 {/* end */}
 
-This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
 
 </View>
 

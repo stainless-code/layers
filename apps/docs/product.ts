@@ -26,6 +26,10 @@ export interface Product {
    * systems or languages. Agents get a file for each. Empty for a product without them.
    */
   frameworks: readonly string[];
+  /** What such a name is: a framework, an agent, a system. And the label of their row. */
+  view: { one: string; many: string; label: string };
+  /** The first page for somebody who wants to begin. */
+  start: string;
   /** Words that name a part written by a script, as in the comment `example: a/b`. */
   marks: readonly string[];
   /** Pages that a script writes, by the start of their address. Their words aren't checked. */
@@ -61,6 +65,8 @@ export const product = {
     "Lit",
     "Alpine",
   ],
+  view: { one: "framework", many: "frameworks", label: "Your framework" },
+  start: "/start/quickstart",
   marks: ["example"],
   generated: ["/reference/api/"],
   linkedFrom: ["README.md", "packages"],

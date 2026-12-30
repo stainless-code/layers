@@ -1,7 +1,6 @@
-import { Component, effect, signal } from "@angular/core";
+import { Component, effect, input, signal } from "@angular/core";
 import { layerOptions } from "@stainless-code/angular-layers";
-
-import { LayerView } from "./layer-view";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
 @Component({
   selector: "app-toast",
@@ -11,19 +10,20 @@ import { LayerView } from "./layer-view";
       (pointerenter)="isHeld.set(true)"
       (pointerleave)="isHeld.set(false)"
     >
-      {{ payload.text }}
-      <button (click)="call.end(true)">Undo</button>
+      {{ payload().text }}
+      <button (click)="call().end(true)">Undo</button>
     </div>
   `,
 })
-class Toast extends LayerView<{ text: string }, boolean> {
+class Toast {
+  readonly call = input.required<LayerCallContext<{ text: string }, boolean>>();
+  readonly payload = input.required<{ text: string }>();
   readonly isHeld = signal(false);
 
   constructor() {
-    super();
     effect((onCleanup) => {
       if (this.isHeld()) return;
-      const timer = setTimeout(() => void this.call.end(false), 5000);
+      const timer = setTimeout(() => void this.call().end(false), 5000);
       onCleanup(() => clearTimeout(timer));
     });
   }

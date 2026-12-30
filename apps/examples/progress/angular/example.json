@@ -1,1 +1,1 @@
-{ "files": ["upload.ts", "app.ts", "layer-outlet.ts", "layer-view.ts"] }
+{ "files": ["upload.ts", "app.ts", "layer-outlet.ts"] }
