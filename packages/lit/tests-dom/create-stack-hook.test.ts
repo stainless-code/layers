@@ -856,6 +856,24 @@ describe("AppLayer — open() rejects", () => {
     expect(open()).toEqual([0, 0]);
   });
 
+  it("a changed payload counts the next time it opens; closed from outside, onResolved gets undefined", async () => {
+    const { client, host, stack, onResolved, setOpen } = setup({});
+    await setOpen(true);
+    host.layer.payload = { title: "Next" };
+    await new Promise((r) => setTimeout(r, 0));
+    const title = () =>
+      stack.getSnapshot().map((l) => (l.payload as { title: string }).title);
+    expect(title()).toEqual(["Controlled"]);
+    await client.dismissAll("modal");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onResolved.mock.calls).toEqual([[undefined]]);
+
+    await setOpen(false);
+    await setOpen(true);
+    expect(title()).toEqual(["Next"]);
+    host.remove();
+  });
+
   it("moving the host keeps the layer it opens on reconnect", async () => {
     const { host, stack, setOpen } = setup({ exitingDelay: 0 });
     await setOpen(true);

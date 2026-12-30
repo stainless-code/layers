@@ -565,7 +565,12 @@ export interface AppLayerProps<P, R = void> {
   /** Controlled visibility. `true` opens the layer; `false` dismisses it. */
   open: boolean;
   payload: P;
-  /** Called when the layer resolves. */
+  /**
+   * Called when the layer closes: with the answer, or with `undefined` if nobody
+   * answered, for example after `open={false}` or `dismissAll()`. The type does not
+   * say so. Not called after `cancelAll()`, after a failed load that nobody tries
+   * again, or when this component lets go while another `AppLayer` still shows the layer.
+   */
   onResolved?: (response: R) => void;
 }
 

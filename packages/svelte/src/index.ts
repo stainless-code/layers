@@ -35,46 +35,8 @@ import { createSubscriber } from "svelte/reactivity";
  * @reexport
  */
 export { createLayer as createLayerHandle } from "@stainless-code/layers";
-export {
-  hashKey,
-  keySignature,
-  shallowArrayEqual,
-  Subscribable,
-  notifyManager,
-  ControlledPromise,
-  Layer,
-  LayerStack,
-  LayerClient,
-  layerOptions,
-  layerKey,
-  createCallContext,
-  childStackId,
-  createLayerGroup,
-  PayloadValidationError,
-  isPayloadValidationError,
-} from "@stainless-code/layers";
-
-export type {
-  Resolve,
-  Reject,
-  LayerHandle,
-  ValidatedLayerHandle,
-  LayerGroupHandle,
-  LayerGroupOptions,
-  DataTag,
-  InferDataTagResponse,
-  InferDataTagError,
-  ResponseOf,
-  ErrorOf,
-  StandardSchemaV1,
-  Validator,
-  InferValidatorInput,
-  InferValidatorOutput,
-  OpenValidatePayload,
-  ValidationIssue,
-} from "@stainless-code/layers";
-
-export type * from "@stainless-code/layers";
+// The `createLayer` below takes the place of the core's.
+export * from "@stainless-code/layers";
 
 const LAYER_CLIENT_KEY = Symbol("layers.client");
 
