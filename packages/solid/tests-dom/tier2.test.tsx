@@ -16,6 +16,7 @@ import {
   createStackHook,
   LayerClientContext,
   StackOutlet,
+  useLayerClient,
   useLayerGroup,
   useMutationFlow,
 } from "../src/index";
@@ -314,6 +315,23 @@ describe("Solid adapter — createStackHook", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(client.getStack("modal").getSnapshot()).toHaveLength(0);
+  });
+
+  it("in a browser, all providers of a hook share its client", () => {
+    const { StackProvider } = createStackHook();
+    const seen: LayerClient[] = [];
+    const Probe = () => (seen.push(useLayerClient()), null);
+    for (let i = 0; i < 2; i++) {
+      const page = render(() => (
+        <>
+          <StackProvider children={<Probe />} />
+          <StackProvider children={<Probe />} />
+        </>
+      ));
+      page.unmount();
+    }
+    expect(seen).toHaveLength(4);
+    expect(new Set(seen).size).toBe(1);
   });
 
   it("AppLayer controlled open renders and dismisses when open is false", async () => {

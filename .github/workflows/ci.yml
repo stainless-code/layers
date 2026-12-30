@@ -191,6 +191,14 @@ jobs:
       - name: Compile the examples of the READMEs
         run: bun run check:readmes
 
+      - name: Setup the oldest supported Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20.19.0"
+
+      - name: Find every package with require()
+        run: bun run check:require
+
   size:
     name: 📏 Bundle size
     needs: [skip-ci, build]

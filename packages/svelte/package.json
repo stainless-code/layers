@@ -48,12 +48,14 @@
     ".": {
       "@stainless-code/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./store": {
       "@stainless-code/source": "./src/store.ts",
       "types": "./dist/store.d.mts",
-      "import": "./dist/store.mjs"
+      "import": "./dist/store.mjs",
+      "default": "./dist/store.mjs"
     },
     "./package.json": "./package.json"
   },

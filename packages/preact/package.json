@@ -46,7 +46,8 @@
     ".": {
       "@stainless-code/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./package.json": "./package.json"
   },

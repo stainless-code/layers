@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { runInNewContext } from "node:vm";
 
 import {
   isLayerCancelledError,
@@ -8,6 +9,7 @@ import {
   LayerKeyError,
   PayloadValidationError,
 } from "./errors";
+import type { Layer } from "./layer";
 import { LayerClient } from "./layerClient";
 import { layerOptions } from "./layerOptions";
 import { LayerStack } from "./layerStack";
@@ -2075,6 +2077,90 @@ describe("LayerStack — validate", () => {
     expect(stack.getSnapshot()).toHaveLength(0);
   });
 
+  it("a function with `~standard` is a schema; any other function is called", async () => {
+    const open = (validate: unknown) => {
+      const stack = new LayerStack<unknown>("s");
+      const { promise } = stack.open({
+        key: ["a"],
+        payload: 1,
+        validate: validate as never,
+      }).promise;
+      const shown = stack.getSnapshot().map((l) => l.payload);
+      return { shown, error: () => promise.catch((e: unknown) => e) };
+    };
+    const callable = (issues?: Array<{ message: string }>) =>
+      Object.assign(() => "called", {
+        "~standard": { validate: () => ({ value: "checked", issues }) },
+      });
+    expect(open(callable()).shown).toEqual(["checked"]);
+    const refused = open(callable([{ message: "no" }]));
+    expect(refused.shown).toEqual([]);
+    expect(isPayloadValidationError(await refused.error())).toBe(true);
+
+    const plain = () => "called";
+    const throws = () => {
+      throw new Error("looked at");
+    };
+    for (const odd of [
+      plain,
+      Object.assign(() => "called", { "~standard": undefined }),
+      Object.defineProperty(() => "called", "~standard", { get: throws }),
+      new Proxy(plain, { get: throws, has: throws }),
+    ])
+      expect(open(odd).shown).toEqual(["called"]);
+
+    class NoSchema {
+      static get "~standard"() {
+        return throws();
+      }
+    }
+    // It cannot be called, and says so.
+    expect(isPayloadValidationError(await open(NoSchema).error())).toBe(true);
+  });
+
+  it("whatever is async is refused with the same error, and leaves no unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const collect = (reason: unknown) => void unhandled.push(reason);
+    process.on("unhandledRejection", collect);
+    const OtherPromise = runInNewContext("Promise") as PromiseConstructor;
+    const thenable = {
+      then: (_: unknown, fail: (reason: unknown) => void) => fail("no"),
+    };
+    const asyncs: Array<() => unknown> = [
+      async () => ({ value: { n: 1 } }),
+      async () => {
+        throw new Error("refused by the server");
+      },
+      () => OtherPromise.reject(new Error("another realm")),
+      () => thenable,
+    ];
+    const messages = new Set<string>();
+    for (const run of asyncs)
+      for (const validate of [
+        run,
+        { "~standard": { version: 1, vendor: "test", validate: run } },
+        // Like arktype, when a schema ends in an async function.
+        { "~standard": { validate: () => ({ value: run() }) } },
+      ]) {
+        const stack = new LayerStack<{ n: number }>("s");
+        const layer = stack.open({
+          key: ["a"],
+          payload: { n: 1 },
+          validate: validate as never,
+        });
+        const error = await layer.promise.promise.catch((e: unknown) => e);
+        expect(isPayloadValidationError(error)).toBe(false);
+        messages.add((error as Error).message);
+        expect(stack.getSnapshot()).toEqual([]);
+      }
+    await new Promise((r) => setTimeout(r));
+    process.off("unhandledRejection", collect);
+    expect([...messages]).toEqual([
+      "[layers] Async payload validation is not supported — use a synchronous schema.",
+    ]);
+    expect(unhandled).toEqual([]);
+  });
+
   it("upsert re-validates and stores parsed output", () => {
     const stack = new LayerStack<{ id: number }, void>("s");
     const validate = (input: unknown) => {
@@ -2163,6 +2249,171 @@ function deferred<T = void>(): {
   });
   return { promise, resolve };
 }
+
+describe("one question at a time", () => {
+  /** Opens a layer whose blocker waits for the test. */
+  function setup() {
+    const stack = new LayerStack<number, string>("s");
+    const layer = stack.open({ key: ["a"], payload: 1 });
+    const questions: Array<(allow: boolean) => void> = [];
+    layer.addBlocker(() => new Promise((answer) => questions.push(answer)));
+    /** Calls `run` once, while the stack tells of `dismissing`. */
+    const whileDismissing = (run: () => void) => {
+      let told = false;
+      stack.subscribe(() => {
+        if (told || !stack.getSnapshot()[0]?.dismissing) return;
+        told = true;
+        run();
+      });
+    };
+    return { stack, layer, questions, whileDismissing };
+  }
+  const tick = () => new Promise((r) => setTimeout(r));
+
+  it("a subscriber that closes the layer too joins the question", async () => {
+    for (const allow of [true, false]) {
+      const { stack, layer, questions, whileDismissing } = setup();
+      const all: Array<Promise<unknown>> = [];
+      whileDismissing(() => {
+        all.push(stack.dismiss(layer, "second"), stack.dismissAll("third"));
+      });
+      const first = stack.dismiss(layer, "first");
+      await tick();
+      expect(questions).toHaveLength(1);
+      questions[0]!(allow);
+      expect(await first).toBe(allow);
+      expect(await all[0]).toBe(allow);
+      await all[1];
+      expect(stack.getSnapshot()).toHaveLength(allow ? 0 : 1);
+      if (allow) expect(await layer.promise.promise).toBe("first");
+      // It can be closed later.
+      else {
+        const again = stack.dismiss(layer, "again");
+        await tick();
+        questions[1]!(true);
+        expect(await again).toBe(true);
+      }
+    }
+  });
+
+  it("a listener that closes the layer while a blocker runs is not taken for the blocker", async () => {
+    for (const how of ["update", "open"])
+      for (const from of ["subscribe", "subscribeNotify"]) {
+        const client = new LayerClient();
+        const stack = client.ensureStack("s") as unknown as LayerStack<
+          number,
+          string
+        >;
+        const layer = stack.open({ key: ["a"], payload: 1 });
+        let armed = false;
+        let closing: Promise<boolean> | undefined;
+        layer.addBlocker(() => {
+          armed = true;
+          if (how === "update") stack.update(layer, 2);
+          else stack.open({ key: ["b"], payload: 1 });
+          return false;
+        });
+        const close = () => {
+          if (armed) closing ??= stack.dismiss(layer, "listener");
+        };
+        if (from === "subscribe") stack.subscribe(close);
+        else client.subscribeNotify(close);
+        expect(await stack.dismiss(layer, "first")).toBe(false);
+        expect(await closing).toBe(false);
+        expect(stack.getLayer(layer.id)).toBe(layer);
+      }
+  });
+
+  it("two blockers that close each other's layer don't wait for each other", async () => {
+    const stack = new LayerStack<number, string>("s");
+    const [a, b] = ["a", "b"].map((key) =>
+      stack.open({ key: [key], payload: 1 }),
+    ) as [Layer<number, string>, Layer<number, string>];
+    let asked = 0;
+    for (const [own, other] of [
+      [a, b],
+      [b, a],
+    ] as const)
+      own.addBlocker(async () => {
+        asked++;
+        await stack.dismiss(other, "other");
+        return true;
+      });
+    const closed = await Promise.race([
+      stack.dismiss(a, "first"),
+      new Promise((r) => setTimeout(r, 50, "hangs")),
+    ]);
+    expect(closed).toBe(true);
+    expect(asked).toBe(2);
+    expect(stack.getSnapshot()).toEqual([]);
+  });
+
+  it("a blocker further up is never skipped, in one stack or in two", async () => {
+    for (const same of [true, false]) {
+      const first = new LayerStack<number, string>("s");
+      const second = same ? first : new LayerStack<number, string>("t");
+      const a = first.open({ key: ["a"], payload: 1 });
+      const b = second.open({ key: ["b"], payload: 1 });
+      a.addBlocker(() => {
+        void second.dismiss(b, "from a");
+        return false;
+      });
+      b.addBlocker(() => {
+        void first.dismiss(a, "from b");
+        return false;
+      });
+      expect(await first.dismiss(a, "first")).toBe(false);
+      await new Promise((r) => setTimeout(r));
+      expect(first.getLayer(a.id)).toBe(a);
+      expect(second.getLayer(b.id)).toBe(b);
+    }
+  });
+
+  it("a blocker that closes its own layer doesn't wait for itself; the others are asked", async () => {
+    for (const all of [false, true])
+      for (const other of [undefined, true, false]) {
+        const stack = new LayerStack<number, string>("s");
+        const layer = stack.open({ key: ["a"], payload: 1 });
+        let asked = 0;
+        layer.addBlocker(async () => {
+          asked++;
+          await (all ? stack.dismissAll("own") : stack.dismiss(layer, "own"));
+          return true;
+        });
+        if (other !== undefined) stack.addBlocker(async () => other);
+        const closed = await Promise.race([
+          stack.dismiss(layer, "first"),
+          new Promise((r) => setTimeout(r, 50, "hangs")),
+        ]);
+        expect(closed).toBe(other !== false);
+        expect(asked).toBe(1);
+        if (other !== false) expect(await layer.promise.promise).toBe("own");
+        // It is over, and the next close asks again.
+        else {
+          expect(layer.state.dismissing).toBe(false);
+          expect(await stack.dismiss(layer, "again")).toBe(false);
+          expect(asked).toBe(2);
+        }
+      }
+  });
+
+  it("an owner that lets go meanwhile asks no second question", async () => {
+    const { stack, questions, whileDismissing } = setup();
+    const owner = {};
+    const layer = stack.open({ key: ["b"], payload: 1, owner });
+    layer.addBlocker(() => new Promise((answer) => questions.push(answer)));
+    whileDismissing(() => {});
+    stack.subscribe(() => {
+      if (layer.state.dismissing) stack.release(layer, owner);
+    });
+    const first = stack.dismiss(layer, "first");
+    await tick();
+    expect(questions).toHaveLength(1);
+    questions[0]!(true);
+    expect(await first).toBe(true);
+    expect(await layer.promise.promise).toBe("first");
+  });
+});
 
 describe("LayerStack — blockers", () => {
   it("instance blocker veto keeps layer open", async () => {
@@ -2515,5 +2766,63 @@ describe("LayerClient", () => {
     client.open({ key: ["b"], payload: 2, stack: "toast" });
     expect(client.getStack("modal").getSnapshot()).toHaveLength(1);
     expect(client.getStack("toast").getSnapshot()).toHaveLength(1);
+  });
+});
+
+describe("an owner that lets go while an answer is undecided", () => {
+  async function setup(opts?: { final: boolean }) {
+    const stack = new LayerStack<number, string>("s");
+    const owner = {};
+    const layer = stack.open({ key: ["a"], payload: 1, owner });
+    let decide!: (allow: boolean) => void;
+    layer.addBlocker(() => new Promise((r) => (decide = r)));
+    const closed = stack.dismiss(layer, "yes");
+    stack.release(layer, owner, opts);
+    const again = stack.open({ key: ["a"], payload: 2, owner });
+    await new Promise((r) => setTimeout(r));
+    return { stack, owner, layer, again, closed, decide };
+  }
+
+  it("gets the same layer when it opens again, and the answer still counts", async () => {
+    for (const allow of [true, false]) {
+      const { stack, owner, layer, again, closed, decide } = await setup();
+      expect(again).toBe(layer);
+      expect(stack.owns(layer, owner)).toBe(true);
+      decide(allow);
+      expect(await closed).toBe(allow);
+      expect(stack.getSnapshot()).toHaveLength(allow ? 0 : 1);
+      if (allow) expect(await layer.promise.promise).toBe("yes");
+    }
+  });
+
+  it("gets a new layer if another component has taken the first one over", async () => {
+    const stack = new LayerStack<string, string>("s");
+    const [a, b] = [{}, {}];
+    const key = ["a"];
+    const layer = stack.open({ key, payload: "A", owner: a });
+    let decide!: (allow: boolean) => void;
+    layer.addBlocker(() => new Promise((r) => (decide = r)));
+    stack.release(layer, a);
+    expect(stack.open({ key, payload: "B", owner: b, upsert: true })).toBe(
+      layer,
+    );
+    await new Promise((r) => setTimeout(r));
+    const closed = stack.dismiss(layer, "for B");
+    expect(stack.open({ key, payload: "A", owner: a })).not.toBe(layer);
+    expect(stack.owns(layer, a)).toBe(false);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual(["B", "A"]);
+    decide(true);
+    expect(await closed).toBe(true);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual(["A"]);
+  });
+
+  it("gets a new layer if it was told to close", async () => {
+    const { stack, layer, again, closed, decide } = await setup({
+      final: true,
+    });
+    expect(again).not.toBe(layer);
+    decide(true);
+    expect(await closed).toBe(true);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([2]);
   });
 });

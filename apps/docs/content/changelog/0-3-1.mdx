@@ -36,7 +36,7 @@ It comes once for each stack. [When it stays silent](/guides/errors#only-a-warni
 - **A group ends a late `open`.** When the dialog around it has gone, the line gets a `LayerCancelledError`. Before, it waited for ever. ([#133](https://github.com/stainless-code/layers/pull/133))
 - **Lit hears an answer that comes while `open` turns `false`,** for example when one click does both. ([#135](https://github.com/stainless-code/layers/pull/135))
 - **A dialog that is hidden and shown again while a blocker decides** stays the same dialog, and `onResolved` hears its answer. ([#135](https://github.com/stainless-code/layers/pull/135))
-- **A blocker is asked once,** also when a listener closes the layer in the same moment. ([#134](https://github.com/stainless-code/layers/pull/134))
+- **A blocker is asked once,** also when a listener closes the layer in the same moment, or when the blocker closes it itself. ([#134](https://github.com/stainless-code/layers/pull/134))
 - **A listener that throws breaks nothing for the others.** A page reports its error like any uncaught one. ([#132](https://github.com/stainless-code/layers/pull/132))
 - **The panel shows what is open as soon as it appears,** and not only after the next change. ([#136](https://github.com/stainless-code/layers/pull/136))
 

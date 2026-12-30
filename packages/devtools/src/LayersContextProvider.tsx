@@ -3,6 +3,7 @@ import type { JSX } from "solid-js";
 import { createContext, createEffect, onCleanup, useContext } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 
+import { seedAttachedLayerClient } from "./attach";
 import { layersEventClient } from "./event-client";
 
 interface StackSnapshot {
@@ -70,6 +71,9 @@ export function LayersContextProvider(props: { children: JSX.Element }) {
         );
       }),
     );
+
+    // The content of the panel loads after the client was attached.
+    seedAttachedLayerClient();
 
     onCleanup(() => {
       for (const cleanup of cleanups) {

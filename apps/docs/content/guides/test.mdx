@@ -161,7 +161,7 @@ With Playwright alone, nothing special is needed either: click, look for `role="
 
 ## With Jest
 
-Jest leaves the packages in `node_modules` as they are, and it can’t read ES modules. Layers is one, so tell Jest to compile it:
+Jest leaves the packages in `node_modules` as they are, and it can’t read ES modules. Then it says “Cannot use import statement outside a module”, “Must use import to load ES Module” or “Unexpected token 'export'”. Layers is an ES module, so tell Jest to compile it:
 
 ```package-install
 npm i -D jest @babel/core @babel/preset-env
@@ -170,7 +170,9 @@ npm i -D jest @babel/core @babel/preset-env
 ```js title="jest.config.js"
 module.exports = {
   transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
-  transformIgnorePatterns: ["node_modules/(?!(\\.pnpm|@stainless-code)/)"],
+  transformIgnorePatterns: [
+    "node_modules/(?!(\\.pnpm|\\.bun|@stainless-code)/)",
+  ],
 };
 ```
 

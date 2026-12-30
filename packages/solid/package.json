@@ -47,7 +47,8 @@
     ".": {
       "@stainless-code/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./package.json": "./package.json"
   },
@@ -59,7 +60,7 @@
     "build": "tsdown",
     "check:pack": "attw --pack . --profile esm-only && publint --strict",
     "test": "bun test --isolate ./src",
-    "test:coverage": "bun test ./src --coverage --coverage-threshold=0.75",
+    "test:coverage": "bun test --isolate ./src --coverage --coverage-threshold=0.75",
     "test:dom": "vitest run",
     "typecheck": "tsc --noEmit"
   },

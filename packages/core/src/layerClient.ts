@@ -1,6 +1,8 @@
 import type { DataTag } from "./dataTag";
 import type { LayerCancelReason } from "./errors";
 import { LayerStack } from "./layerStack";
+import { callListener } from "./notifyManager";
+import { hasNeighbours } from "./shown";
 import type {
   DefaultLayerError,
   DismissAllOptions,
@@ -54,16 +56,27 @@ export class LayerClient {
       stack.onLayerDismiss = (layer) => this.#drainChildStacks(layer.id);
       stack.onNotify = (event) => {
         for (const listener of this.#notifyListeners) {
-          try {
-            listener(event);
-          } catch {
-            // Isolate listeners so one throw cannot abort open / ensureStack.
-          }
+          // Counted as a listener, so that its close is not taken for a blocker's.
+          callListener(() => {
+            try {
+              return listener(event);
+            } catch {
+              // Isolate listeners so one throw cannot abort open / ensureStack.
+            }
+          });
         }
       };
       this.#stacks.set(id, stack);
+      try {
+        if (process.env.NODE_ENV !== "production")
+          hasNeighbours(stack, () =>
+            [...this.#stacks]
+              .filter(([other, { size }]) => other !== id && size > 0)
+              .map(([other]) => other),
+          );
+      } catch {}
       stack.emitRegisterNotify();
-      this.#stackListeners.forEach((l) => l(id));
+      this.#stackListeners.forEach((l) => callListener(() => l(id)));
     }
     return stack;
   }
