@@ -1,6 +1,10 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "lib": ["ESNext"], "types": ["node"] },
+  "compilerOptions": {
+    "customConditions": [],
+    "lib": ["ESNext"],
+    "types": ["node"]
+  },
   "include": ["react-native/**/*"],
   "exclude": []
 }

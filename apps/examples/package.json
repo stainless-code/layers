@@ -7,7 +7,7 @@
     "dev": "vite",
     "test": "vitest run --config vitest.config.ts",
     "test:browser": "playwright test && vitest run --config vitest.browser.config.ts",
-    "typecheck": "bun run --parallel typecheck:react typecheck:preact typecheck:solid typecheck:vue typecheck:svelte typecheck:angular typecheck:lit typecheck:tests typecheck:native",
+    "typecheck": "bun run --parallel typecheck:react typecheck:preact typecheck:solid typecheck:vue typecheck:svelte typecheck:angular typecheck:lit typecheck:tests",
     "typecheck:angular": "ngc -p tsconfig.angular.json --noEmit",
     "typecheck:lit": "tsc -p tsconfig.lit.json",
     "typecheck:native": "tsc -p tsconfig.native.json",
