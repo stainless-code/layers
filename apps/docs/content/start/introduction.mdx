@@ -6,9 +6,70 @@ description: Layers opens dialogs, drawers and toasts from any line of your code
 sidebar:
   label: What Layers is
 search:
-  keywords: ["about", "what is layers", "overview", "headless", "modal manager", "dialog manager", "licence"]
+  boost: 3
+  keywords: ["about", "what is layers", "overview", "introduction", "headless", "modal manager", "dialog manager", "popup", "licence"]
 ---
 
-{/* stub */}
+Someone clicks **Delete**. Your function has to stop, ask, and go on only after a yes. Usually that becomes a flag, a dialog that listens to it, and a callback that carries on somewhere else.
 
-This page isn’t written yet.
+With Layers it stays one line:
+
+```ts
+const ok = await confirm.open({ title: "Delete this project?" });
+```
+
+The dialog opens, somebody answers, and the next line has the answer. It works from a button, a store, a route or a request, because this line needs no component around it.
+
+A **layer** is anything that appears on top of your page: a dialog, a drawer, a toast, a sheet. Layers keeps track of what is open, what waits, and who gets which answer. Your components draw it.
+
+## You choose three things
+
+| You choose | For example | Find yours |
+| --- | --- | --- |
+| **What you show** | A question, a form, a drawer, a toast, progress, several steps | [Pick an example](/examples) |
+| **Your framework** | React, Vue, Svelte, Solid, Angular, Preact, Lit, Alpine or none | [Find your framework](/frameworks) |
+| **What you draw it with** | The dialog element of the browser, Base UI, React Aria, or your own markup | [See how they meet](/ui) |
+
+Each of the first goes with each of the others. Change one later, and the other two stay as they are. [Why Layers is made like this](/concepts/principles).
+
+## What it looks like
+
+A layer is described once: what it gets, what it answers, and the component that draws it. The component answers with `call.end`:
+
+```tsx
+export const confirm = layerOptions<{ title: string }, boolean>({
+  key: ["confirm"],
+  component: ({ call, payload }) => (
+    <dialog open>
+      <h2>{payload.title}</h2>
+      <button onClick={() => call.end(false)}>Keep it</button>
+      <button onClick={() => call.end(true)}>Delete</button>
+    </dialog>
+  ),
+});
+```
+
+Your editor knows both ends: a missing title is an error where you ask, a wrong answer is an error in the dialog.
+
+## What else it takes care of
+
+- [Three questions at once](/guides/one-at-a-time): show one, keep the others in line
+- [Unsaved work](/guides/ask-before-closing): ask before something closes, however it was closed
+- [Data that has to load first](/guides/load-data), with an error and a second try
+- [Staying open while saving](/guides/save-before-closing), and closing when it worked
+- [A dialog inside a dialog](/guides/one-inside-another): when the outer one goes, the inner one goes
+- [Changing what is already open](/guides/change-what-is-open), such as the progress of an upload
+- [Sliding out before it goes](/guides/animate), while your code goes on
+- [Closing everything](/guides/close-everything), for example at logout
+
+## What stays yours
+
+Markup, look, focus, keyboard and what a screen reader says. Layers draws nothing. The [dialog element of the browser](/ui/dialog-element) does most of this for you, and so does a [UI library](/ui).
+
+## What it costs
+
+Nothing. Layers is open source under the MIT licence, also for use at work. The core has no dependencies.
+
+You solve this in another way today? [See what differs](/compare). What comes next is on the [roadmap](/roadmap).
+
+Next: [your first dialog](/start/quickstart).

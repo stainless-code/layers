@@ -6,9 +6,35 @@ description: A question, a form, a drawer, a toast, progress or several steps. P
 sidebar:
   label: Overview
 search:
-  keywords: ["modal", "popup", "recipes", "example"]
+  boost: 2
+  keywords: ["modal", "popup", "recipes", "example", "dialog", "sheet", "snackbar", "wizard", "copy paste"]
+related:
+  - /start/quickstart
+  - /ui
+  - /frameworks
+  - /guides/one-at-a-time
 ---
 
-{/* stub */}
+Each example is a whole program in React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine. All of them run in a browser before they come here, with a mouse and with the keyboard.
 
-This page isn’t written yet.
+| You want to | What comes back | |
+| --- | --- | --- |
+| **Ask before you delete** | `true` or `false` | [Confirm dialog](/examples/confirm-dialog) |
+| **Ask for something in a form** | the values, or `undefined` | [Form dialog](/examples/form-dialog) |
+| **Slide something in from the side** | what somebody picked | [Drawer](/examples/drawer) |
+| **Say that something happened,** and let them undo it | `true` after a click on Undo | [Toast](/examples/toast) |
+| **Show how far an upload is** | nothing, it only shows | [Progress](/examples/progress) |
+| **Show a few steps, one after another** | an answer for each step | [Several steps](/examples/several-steps) |
+| **Ask before someone leaves a page** | save, throw away or stay | [Unsaved changes](/examples/unsaved-changes) |
+
+## How to use one
+
+1. Choose your framework in the row of names on top of the page. The choice stays for the next page.
+2. Copy the files. The first ones describe and draw the layer, the last one is an app that opens it.
+3. Change the markup and the words. They are yours.
+
+The dialogs are drawn with the `<dialog>` element of the browser and have no styles, so that you see what is needed and nothing else. You have a UI library already? Keep the parts with `layerOptions` and `open`, and [draw them with your library](/ui).
+
+## Something else?
+
+A menu, a command palette, a picture viewer: whatever lies on top of the page and may give an answer works in the same way. Describe it with [`layerOptions`](/reference/options), draw it, and answer with `call.end`.

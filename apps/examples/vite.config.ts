@@ -17,6 +17,7 @@ const plugins: Record<Framework, () => Promise<PluginOption>> = {
   react: async () => [],
   preact: async () => [],
   lit: async () => [],
+  plain: async () => [],
   vue: async () => (await import("@vitejs/plugin-vue")).default(),
   solid: async () => (await import("vite-plugin-solid")).default(),
   svelte: async () =>
@@ -69,5 +70,7 @@ export default defineConfig(async () => ({
   cacheDir: `node_modules/.vite/${framework}`,
   server: { port: portOf(framework), strictPort: true },
   oxc: compilers[framework],
+  // Found before the first page, so that no page reloads in the middle of a test.
+  optimizeDeps: { entries: [`*/${framework}/main.{ts,tsx}`] },
   plugins: [pages, await plugins[framework]()],
 }));

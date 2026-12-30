@@ -41,6 +41,7 @@ const html = renderToString(createElement(App));
     padding: 0.625rem 0.625rem 0;
 
     & .app {
+      position: relative;
       display: grid;
       place-content: center;
       min-height: 11.5rem;
@@ -49,6 +50,7 @@ const html = renderToString(createElement(App));
       background: var(--sc-paper);
       box-shadow: var(--sc-well-shadow);
       text-align: center;
+      overflow: clip;
     }
 
     & figcaption {
@@ -79,8 +81,12 @@ const html = renderToString(createElement(App));
       box-shadow: var(--sc-key-light);
     }
 
-    & button:focus-visible,
-    & input:focus-visible {
+    & button:disabled {
+      color: var(--sc-key-label);
+      cursor: default;
+    }
+
+    & :is(button, input, select):focus-visible {
       outline: 2px solid var(--blume-accent);
       outline-offset: 3px;
     }
@@ -118,11 +124,11 @@ const html = renderToString(createElement(App));
     }
 
     & dialog button {
-      margin-inline-end: 0.625rem;
+      margin: 0.375rem 0.625rem 0 0;
     }
 
     /* The last one goes on: it is the answer that changes something. */
-    & dialog button:last-of-type {
+    & dialog:not(.drawer) button:last-of-type {
       background: var(--sc-main);
       box-shadow:
         inset 0 1px 0 rgb(255 255 255 / 0.25),
@@ -130,7 +136,12 @@ const html = renderToString(createElement(App));
       color: #ffffff;
     }
 
-    & dialog label {
+    & dialog p {
+      margin: 0 0 1.25rem;
+      color: var(--sc-label-strong);
+    }
+
+    & label {
       display: grid;
       gap: 0.375rem;
       margin-bottom: 1.25rem;
@@ -139,7 +150,8 @@ const html = renderToString(createElement(App));
       font-weight: 600;
     }
 
-    & dialog input {
+    & :is(input, select) {
+      width: 100%;
       height: 2.75rem;
       padding-inline: 0.875rem;
       border-radius: 0.625rem;
@@ -148,10 +160,79 @@ const html = renderToString(createElement(App));
       color: var(--sc-ink);
       font-size: 1rem;
     }
+
+    & .drawer {
+      width: min(20rem, calc(100vw - 2rem));
+      height: 100dvh;
+      max-height: none;
+      margin: 0 0 0 auto;
+      border-radius: 1.125rem 0 0 1.125rem;
+    }
+
+    & .drawer button {
+      display: block;
+      width: 100%;
+      margin-block-end: 0.75rem;
+      text-align: start;
+    }
+
+    /* Room for three toasts under what stands above them. */
+    & .app:has(.toasts) {
+      align-content: start;
+      min-height: 18.5rem;
+    }
+
+    & .toasts {
+      position: absolute;
+      inset: auto 0.75rem 0.75rem auto;
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    & .toast {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      margin: 0;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      border-radius: 0.875rem;
+      background: var(--sc-plate);
+      box-shadow:
+        inset 0 1px 0 var(--sc-highlight),
+        0 0 0 1px var(--sc-rule),
+        0 16px 32px -16px rgb(0 0 0 / 0.6);
+      color: var(--sc-ink);
+      font-size: 0.9375rem;
+    }
+
+    & .toast:has(progress) {
+      padding: 0.875rem 1rem;
+    }
+
+    & progress {
+      width: 8rem;
+      height: 0.5rem;
+      overflow: hidden;
+      border-radius: 0.25rem;
+      background: var(--sc-key-edge);
+
+      &::-webkit-progress-bar {
+        background: none;
+      }
+
+      &::-webkit-progress-value {
+        background: var(--blume-accent);
+      }
+
+      &::-moz-progress-bar {
+        background: var(--blume-accent);
+      }
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    .live dialog[open] {
+    .live dialog[open]:not(.drawer),
+    .live .toast {
       animation: live-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 

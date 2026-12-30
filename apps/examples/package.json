@@ -24,6 +24,7 @@
     "@angular/compiler-cli": "22.3.4",
     "@angular/core": "22.3.4",
     "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
     "@base-ui/react": "1.10.0",
     "@lit/context": "1.1.6",
     "@playwright/test": "1.65.2",
@@ -37,6 +38,7 @@
     "@stainless-code/svelte-layers": "workspace:*",
     "@stainless-code/vue-layers": "workspace:*",
     "@sveltejs/vite-plugin-svelte": "7.2.0",
+    "@tanstack/react-router": "1.172.1",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-vue": "6.1.2",
@@ -47,6 +49,7 @@
     "react": "19.2.7",
     "react-aria-components": "1.23.0",
     "react-dom": "19.2.7",
+    "react-router": "8.5.5",
     "solid-js": "1.9.21",
     "svelte": "5.56.6",
     "svelte-check": "4.7.3",
@@ -54,6 +57,7 @@
     "vite": "8.1.7",
     "vite-plugin-solid": "2.11.12",
     "vue": "3.5.48",
+    "vue-router": "5.7.7",
     "vue-tsc": "3.3.7"
   }
 }

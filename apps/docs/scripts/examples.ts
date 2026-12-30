@@ -3,10 +3,10 @@
  * and agents see it. It comes from the files that the tests run: between the comments
  * `example: confirm-dialog/react` and `end` in a page, `bun run docs:examples` writes
  * every file of that folder. With the name of a file, it is the part of it between
- * `#region code` and `#endregion`. check-content.ts fails when a page has something else.
+ * `#region code` and `#endregion`, or the whole file without them. check-content.ts fails when a page has something else.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 const app = join(import.meta.dirname, "..");
 const examples = join(app, "../examples");
@@ -36,12 +36,12 @@ const fence = (path: string, file: string): string => {
   return `\`\`\`${languageOf(file)} title="${file}"\n${code}\n\`\`\``;
 };
 
-/** Only the part of a file that a reader needs, without its imports. */
+/** Only the part of a file that a reader needs, without its imports, or all of it. */
 function partOf(path: string): string {
   const source = readFileSync(join(examples, path), "utf8");
   const [, code] =
     /\/\/ #region code\n([\s\S]*?)\n\/\/ #endregion/u.exec(source) ?? [];
-  if (!code) throw new Error(`apps/examples/${path}: no region "code"`);
+  if (!code) return fence(dirname(path), basename(path));
   return `\`\`\`${languageOf(path)}\n${code}\n\`\`\``;
 }
 

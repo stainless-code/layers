@@ -6,9 +6,142 @@ description: Install Layers, write one confirm dialog, open it from a button and
 sidebar:
   label: Quickstart
 search:
-  keywords: ["install", "setup", "getting started", "quickstart", "modal"]
+  boost: 3
+  keywords: ["install", "setup", "getting started", "quickstart", "modal", "popup", "confirm", "npm"]
+related:
+  - /examples
+  - /guides/open-from-anywhere
+  - /ui
+  - /concepts/how-it-fits
 ---
 
-{/* stub */}
+A button asks "Delete this project?" and gets `true` or `false` back. Two files, and nothing else to install.
 
-This page isn’t written yet.
+This page is for React. The same dialog in [Vue](/frameworks/vue), [Svelte](/frameworks/svelte), [Solid](/frameworks/solid), [Angular](/frameworks/angular), [Preact](/frameworks/preact), [Lit](/frameworks/lit), [Alpine](/frameworks/alpine), or [without a framework](/frameworks/your-own).
+
+## Install
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+It contains the core, so this is the only package you need.
+
+## Write the two files
+
+{/* example: confirm-dialog/react */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+## What each part does
+
+1. **`layerOptions`** describes the layer. The first type is what it gets, the second is what it answers. `key` is its name.
+2. **`ConfirmDialog`** draws it. `payload` is what you passed to `open`, and `call.end(answer)` closes the dialog and sends the answer back.
+3. **`StackProvider`** holds what is open. Put it around your app.
+4. **`StackOutlet`** draws what is open. One is enough. Put it inside the provider, after your page.
+5. **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.
+
+The dialog is the `<dialog>` element of the browser. It brings the backdrop, keeps the focus inside, and tells you when somebody presses Escape. [Why it is written like this](/ui/dialog-element).
+
+## Check that it works
+
+- Click **Delete project**. The dialog opens, and the focus is on **Keep it**.
+- Press Escape. The dialog goes, the text says "You kept the project.", and the focus is back on the button.
+- Click again, and choose **Delete**. The text says "The project is deleted."
+
+Nothing appears? [Questions and problems](/help) has the usual reasons.
+
+## Write the next one
+
+Every other dialog is one more file like `confirm.tsx`. The provider and the outlet stay as they are. [Pick an example](/examples), or [ask from code outside of a component](/guides/open-from-anywhere).
+
+## What it runs on
+
+React 18 or 19. The versions of the other frameworks are in [Layers in your framework](/frameworks).
+
+Layers is before version 1.0, so a minor release can change something. The [changelog](/changelog) says so when it does.

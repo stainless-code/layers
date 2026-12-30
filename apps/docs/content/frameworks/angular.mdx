@@ -2,13 +2,180 @@
 title: Layers in Angular
 seo:
   title: Await a dialog in Angular
-description: Install, first dialog as a standalone component with its inputs, and all functions of Layers for Angular 19 and newer.
+description: Install Layers, write your first dialog as a standalone component with its inputs, and find every function of the package for Angular 19 and newer.
 sidebar:
   label: Angular
 search:
-  keywords: ["signals", "modal", "service"]
+  boost: 2
+  keywords: ["angular", "injectLayer", "signals", "standalone", "modal service", "MatDialog", "NG0303", "ViewContainerRef"]
+related:
+  - /examples/confirm-dialog
+  - /guides/open-from-anywhere
+  - /guides/one-inside-another
+  - /ui/dialog-element
 ---
 
-{/* stub */}
+For Angular 19 and newer.
 
-This page isn’t written yet.
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/angular */}
+
+```ts title="layer-view.ts"
+import { Directive, Input } from "@angular/core";
+import type { LayerComponentProps } from "@stainless-code/angular-layers";
+
+/** Everything that Layers gives a component. Extend it for each dialog. */
+@Directive()
+export abstract class LayerView<P, R> {
+  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
+  @Input({ required: true }) payload!: P;
+  @Input() data?: LayerComponentProps<P, R>["data"];
+  @Input() error?: LayerComponentProps<P, R>["error"];
+  @Input() phase?: LayerComponentProps<P, R>["phase"];
+  @Input() transition?: LayerComponentProps<P, R>["transition"];
+  @Input() dismissing = false;
+  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
+}
+```
+
+```ts title="confirm.ts"
+import { Component, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+
+import { LayerView } from "./layer-view";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+@Component({
+  selector: "confirm-dialog",
+  template: `
+    <dialog #dialog [attr.aria-label]="payload.title" (cancel)="cancel($event)">
+      <h2>{{ payload.title }}</h2>
+      <button (click)="call.end(false)">Keep it</button>
+      <button (click)="call.end(true)">{{ payload.action }}</button>
+    </dialog>
+  `,
+})
+class ConfirmDialog
+  extends LayerView<Question, boolean>
+  implements AfterViewInit, OnDestroy
+{
+  readonly opener = document.activeElement as HTMLElement | null;
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+
+  ngAfterViewInit() {
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call.end(false);
+  }
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```ts title="app.ts"
+import { Component, inject, signal, ViewContainerRef } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+  renderStack,
+} from "@stainless-code/angular-layers";
+
+import { confirm } from "./confirm";
+
+@Component({
+  selector: "app-root",
+  providers: [provideLayerClient()],
+  template: `
+    <button (click)="remove()">Delete project</button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+export class App {
+  readonly dialog = injectLayer(confirm);
+  readonly status = signal("The project is here.");
+
+  constructor() {
+    renderStack(inject(ViewContainerRef));
+  }
+
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    this.status.set(ok ? "The project is deleted." : "You kept the project.");
+  }
+}
+```
+
+{/* end */}
+
+## What each file does
+
+- **`layer-view.ts`** has the inputs that Layers sets on every dialog. Write it once and extend it. An input that is missing leaves the dialog empty, and Angular writes `NG0303` to the console.
+- **`confirm.ts`** describes the layer and draws it. The first type is what it gets, the second is what it answers. `call.end(answer)` sends the answer back.
+- **`app.ts`** holds what is open, draws it, and asks. The line with `await` waits until somebody answers.
+
+`renderStack` puts the dialogs right after the element of the `ViewContainerRef` that you give it. Call it once for each stack, in the constructor.
+
+`provideLayerClient()` can also stand in the `providers` of `bootstrapApplication`. Then services can ask too:
+
+{/* example: parts/angular/projects.service.ts */}
+
+```ts
+@Injectable({ providedIn: "root" })
+export class Projects {
+  readonly api = inject(Api);
+  readonly dialog = injectLayer(confirm);
+
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    if (ok) await this.api.removeProject();
+  }
+}
+```
+
+{/* end */}
+
+## All functions
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `provideLayerClient(client)`. Without `client`, it makes one |
+| Draw a stack | `renderStack(viewContainer, stack)`. Without `stack`, it is the one named `default` |
+| Open a layer from a component or a service | `injectLayer(options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `injectStack({ stack, select })`, or `injectLayerState({ key })` for one kind |
+| Know what waits | [`injectQueuedStack`, `injectLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Give one stack its own functions | `createStackHook({ stack })` |
+| Draw the layers yourself | [`useStackHandles(stack)`](/guides/draw-it-yourself) |
+| Get the client | `useLayerClient()`, or `inject(LAYER_CLIENT)` |
+
+What they return is a signal: `dialog.top()` is the dialog on top, or `null`. `useLayer`, `useStack` and the others with `use` are the same functions under the names of the other frameworks.
+
+`call` is an input, so it isn’t there in the constructor or in a field. Build a [group](/guides/one-inside-another) or a [save flow](/guides/save-before-closing) in `ngOnInit`, inside of `runInInjectionContext`.

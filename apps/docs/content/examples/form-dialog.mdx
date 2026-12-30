@@ -1,14 +1,1117 @@
 ---
-title: Ask for a name
+title: A form that gives you its values
 seo:
   title: Form dialog that returns its values
-description: Open a small form in a dialog and get the values back as a typed object, or undefined when it was closed.
+description: Open a small form in a dialog and get the values back as a typed object, or undefined when it was closed. In eight frameworks.
 sidebar:
   label: Form dialog
 search:
-  keywords: ["prompt", "modal form", "input dialog", "window.prompt"]
+  boost: 2
+  keywords: ["prompt", "modal form", "input dialog", "window.prompt", "popup form", "edit dialog", "FormData"]
+related:
+  - /guides/ask-before-closing
+  - /guides/save-before-closing
+  - /guides/load-data
+  - /ui/dialog-element
 ---
 
-{/* stub */}
+<Frameworks />
 
-This page isn’t written yet.
+Somebody wants to invite a colleague. You need an email address and a role, and nothing if they change their mind.
+
+```ts
+const person = await dialog.open({ team: "Design" });
+if (person) console.log(person.email, person.role);
+```
+
+`person` has the values of the form. It is `undefined` when somebody pressed **Cancel** or Escape. Your editor knows both cases and asks you to check.
+
+<Live example="form-dialog" text="A form in a dialog. The button behind it gets the email address and the role. Cancel and Escape give it nothing. This one is the React version." />
+
+## The whole program
+
+`Modal` is the `<dialog>` element with a title. You write it once and use it for every dialog. The form is an ordinary form: the browser checks the email address, because the field has `type="email"` and `required`.
+
+<View title="React">
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: form-dialog/react */}
+
+```tsx title="invite.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { Modal } from "./Modal";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
+
+function InviteDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ team: string }, Invitation | undefined>) {
+  return (
+    <Modal title={`Invite to ${payload.team}`} onClose={() => void call.end()}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          void call.end({
+            email: String(values.get("email")),
+            role: String(values.get("role")),
+          });
+        }}
+      >
+        <label>
+          Email <input name="email" type="email" required />
+        </label>
+        <label>
+          Role{" "}
+          <select name="role">
+            <option>Reader</option>
+            <option>Editor</option>
+          </select>
+        </label>
+        <button type="button" onClick={() => void call.end()}>
+          Cancel
+        </button>
+        <button>Invite</button>
+      </form>
+    </Modal>
+  );
+}
+
+export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { invite } from "./invite";
+
+function Team() {
+  const dialog = useLayer(invite);
+  const [status, setStatus] = useState("Nobody is invited yet.");
+
+  async function add() {
+    const person = await dialog.open({ team: "Design" });
+    if (person) setStatus(`${person.email} is invited as ${person.role}.`);
+  }
+
+  return (
+    <>
+      <button onClick={add}>Invite someone</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Team />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: form-dialog/vue */}
+
+```vue title="InviteDialog.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import type { Invitation } from "./invite";
+import Modal from "./Modal.vue";
+
+defineProps<LayerComponentProps<{ team: string }, Invitation | undefined>>();
+
+const email = ref("");
+const role = ref("Reader");
+</script>
+
+<template>
+  <Modal :title="`Invite to ${payload.team}`" @close="call.end()">
+    <form @submit.prevent="call.end({ email, role })">
+      <label>Email <input v-model="email" type="email" required /></label>
+      <label>
+        Role
+        <select v-model="role">
+          <option>Reader</option>
+          <option>Editor</option>
+        </select>
+      </label>
+      <button type="button" @click="call.end()">Cancel</button>
+      <button>Invite</button>
+    </form>
+  </Modal>
+</template>
+```
+
+```vue title="Modal.vue"
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
+
+defineProps<{ title: string }>();
+const emit = defineEmits<{ close: [] }>();
+
+const dialog = useTemplateRef("dialog");
+const id = useId();
+
+onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+</script>
+
+<template>
+  <dialog ref="dialog" :aria-labelledby="id" @cancel.prevent="emit('close')">
+    <h2 :id="id">{{ title }}</h2>
+    <slot />
+  </dialog>
+</template>
+```
+
+```ts title="invite.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import InviteDialog from "./InviteDialog.vue";
+
+export interface Invitation {
+  email: string;
+  role: string;
+}
+
+export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```vue title="Team.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { invite } from "./invite";
+
+const dialog = useLayer(invite);
+const status = ref("Nobody is invited yet.");
+
+async function add() {
+  const person = await dialog.open({ team: "Design" });
+  if (person) status.value = `${person.email} is invited as ${person.role}.`;
+}
+</script>
+
+<template>
+  <button @click="add">Invite someone</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Team from "./Team.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Team />
+  <StackOutlet />
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: form-dialog/svelte */}
+
+```svelte title="InviteDialog.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import type { Invitation, Team } from "./invite";
+  import Modal from "./Modal.svelte";
+
+  let {
+    call,
+    payload,
+  }: {
+    call: LayerCallContext<Team, Invitation | undefined>;
+    payload: Team;
+  } = $props();
+
+  let email = $state("");
+  let role = $state("Reader");
+
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    void call.end({ email, role });
+  }
+</script>
+
+<Modal title="Invite to {payload.team}" onclose={() => call.end()}>
+  <form onsubmit={submit}>
+    <label>Email <input bind:value={email} type="email" required /></label>
+    <label>
+      Role
+      <select bind:value={role}>
+        <option>Reader</option>
+        <option>Editor</option>
+      </select>
+    </label>
+    <button type="button" onclick={() => call.end()}>Cancel</button>
+    <button>Invite</button>
+  </form>
+</Modal>
+```
+
+```svelte title="Modal.svelte"
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let {
+    title,
+    onclose,
+    children,
+  }: { title: string; onclose: () => void; children: Snippet } = $props();
+
+  const id = $props.id();
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    onclose();
+  }
+</script>
+
+<dialog {@attach modal} aria-labelledby={id} oncancel={cancel}>
+  <h2 {id}>{title}</h2>
+  {@render children()}
+</dialog>
+```
+
+```ts title="invite.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Team {
+  team: string;
+}
+
+export interface Invitation {
+  email: string;
+  role: string;
+}
+
+export const invite = layerOptions<Team, Invitation | undefined>({
+  key: ["invite"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { invite } from "./invite";
+  import type { Invitation, Team } from "./invite";
+  import InviteDialog from "./InviteDialog.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const dialog = createLayer(invite);
+  let status = $state("Nobody is invited yet.");
+
+  async function add() {
+    const person = await dialog.open({ team: "Design" });
+    if (person) status = `${person.email} is invited as ${person.role}.`;
+  }
+</script>
+
+<button onclick={add}>Invite someone</button>
+<p role="status">{status}</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <InviteDialog
+      call={call as LayerCallContext<Team, Invitation | undefined>}
+      payload={layer.payload as Team}
+    />
+  {/if}
+{/each}
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte#svelte-3-and-4) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: form-dialog/solid */}
+
+```tsx title="invite.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+
+import { Modal } from "./Modal";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
+
+function InviteDialog(
+  props: LayerComponentProps<{ team: string }, Invitation | undefined>,
+) {
+  return (
+    <Modal
+      title={`Invite to ${props.payload.team}`}
+      onClose={() => void props.call.end()}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          void props.call.end({
+            email: String(values.get("email")),
+            role: String(values.get("role")),
+          });
+        }}
+      >
+        <label>
+          Email <input name="email" type="email" required />
+        </label>
+        <label>
+          Role{" "}
+          <select name="role">
+            <option>Reader</option>
+            <option>Editor</option>
+          </select>
+        </label>
+        <button type="button" onClick={() => void props.call.end()}>
+          Cancel
+        </button>
+        <button>Invite</button>
+      </form>
+    </Modal>
+  );
+}
+
+export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```tsx title="Modal.tsx"
+import { createUniqueId, onCleanup, onMount } from "solid-js";
+import type { ParentProps } from "solid-js";
+
+export function Modal(
+  props: ParentProps<{ title: string; onClose: () => void }>,
+) {
+  let dialog!: HTMLDialogElement;
+  const id = createUniqueId();
+
+  onMount(() => dialog.showModal());
+  onCleanup(() => dialog.close());
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        props.onClose();
+      }}
+    >
+      <h2 id={id}>{props.title}</h2>
+      {props.children}
+    </dialog>
+  );
+}
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { invite } from "./invite";
+
+function Team() {
+  const dialog = useLayer(invite);
+  const [status, setStatus] = createSignal("Nobody is invited yet.");
+
+  async function add() {
+    const person = await dialog.open({ team: "Design" });
+    if (person) setStatus(`${person.email} is invited as ${person.role}.`);
+  }
+
+  return (
+    <>
+      <button onClick={add}>Invite someone</button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Team />
+      <StackOutlet />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: form-dialog/angular */}
+
+```ts title="invite.ts"
+import { Component } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+
+import { LayerView } from "./layer-view";
+import { Modal } from "./modal";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
+
+@Component({
+  selector: "invite-dialog",
+  imports: [Modal],
+  template: `
+    <app-modal [heading]="'Invite to ' + payload.team" (closed)="call.end()">
+      <form (submit)="submit($event, email.value, role.value)">
+        <label>Email <input #email type="email" required /></label>
+        <label>
+          Role
+          <select #role>
+            <option>Reader</option>
+            <option>Editor</option>
+          </select>
+        </label>
+        <button type="button" (click)="call.end()">Cancel</button>
+        <button>Invite</button>
+      </form>
+    </app-modal>
+  `,
+})
+class InviteDialog extends LayerView<{ team: string }, Invitation | undefined> {
+  submit(event: Event, email: string, role: string) {
+    event.preventDefault();
+    void this.call.end({ email, role });
+  }
+}
+
+export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```ts title="modal.ts"
+import { Component, input, output, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+
+@Component({
+  selector: "app-modal",
+  template: `
+    <dialog #dialog [attr.aria-label]="heading()" (cancel)="cancel($event)">
+      <h2>{{ heading() }}</h2>
+      <ng-content />
+    </dialog>
+  `,
+})
+export class Modal implements AfterViewInit, OnDestroy {
+  readonly heading = input.required<string>();
+  readonly closed = output<void>();
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+  readonly opener = document.activeElement as HTMLElement | null;
+
+  ngAfterViewInit() {
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    this.closed.emit();
+  }
+}
+```
+
+```ts title="layer-view.ts"
+import { Directive, Input } from "@angular/core";
+import type { LayerComponentProps } from "@stainless-code/angular-layers";
+
+/** Everything that Layers gives a component. Extend it for each dialog. */
+@Directive()
+export abstract class LayerView<P, R> {
+  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
+  @Input({ required: true }) payload!: P;
+  @Input() data?: LayerComponentProps<P, R>["data"];
+  @Input() error?: LayerComponentProps<P, R>["error"];
+  @Input() phase?: LayerComponentProps<P, R>["phase"];
+  @Input() transition?: LayerComponentProps<P, R>["transition"];
+  @Input() dismissing = false;
+  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
+}
+```
+
+```ts title="app.ts"
+import { Component, inject, signal, ViewContainerRef } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+  renderStack,
+} from "@stainless-code/angular-layers";
+
+import { invite } from "./invite";
+
+@Component({
+  selector: "app-root",
+  providers: [provideLayerClient()],
+  template: `
+    <button (click)="add()">Invite someone</button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+export class App {
+  readonly dialog = injectLayer(invite);
+  readonly status = signal("Nobody is invited yet.");
+
+  constructor() {
+    renderStack(inject(ViewContainerRef));
+  }
+
+  async add() {
+    const person = await this.dialog.open({ team: "Design" });
+    if (person) {
+      this.status.set(`${person.email} is invited as ${person.role}.`);
+    }
+  }
+}
+```
+
+{/* end */}
+
+This is for Angular 19 and newer. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: form-dialog/preact */}
+
+```tsx title="invite.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+
+import { Modal } from "./Modal";
+
+interface Invitation {
+  email: string;
+  role: string;
+}
+
+function InviteDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ team: string }, Invitation | undefined>) {
+  return (
+    <Modal title={`Invite to ${payload.team}`} onClose={() => void call.end()}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const values = new FormData(event.currentTarget);
+          void call.end({
+            email: String(values.get("email")),
+            role: String(values.get("role")),
+          });
+        }}
+      >
+        <label>
+          Email <input name="email" type="email" required />
+        </label>
+        <label>
+          Role{" "}
+          <select name="role">
+            <option>Reader</option>
+            <option>Editor</option>
+          </select>
+        </label>
+        <button type="button" onClick={() => void call.end()}>
+          Cancel
+        </button>
+        <button>Invite</button>
+      </form>
+    </Modal>
+  );
+}
+
+export const invite = layerOptions<{ team: string }, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```tsx title="Modal.tsx"
+import type { ComponentChildren } from "preact";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ComponentChildren;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { invite } from "./invite";
+
+function Team() {
+  const dialog = useLayer(invite);
+  const [status, setStatus] = useState("Nobody is invited yet.");
+
+  async function add() {
+    const person = await dialog.open({ team: "Design" });
+    if (person) setStatus(`${person.email} is invited as ${person.role}.`);
+  }
+
+  return (
+    <>
+      <button onClick={add}>Invite someone</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Team />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: form-dialog/lit */}
+
+```ts title="invite-dialog.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property } from "lit/decorators.js";
+
+import "./modal";
+
+interface Team {
+  team: string;
+}
+
+interface Invitation {
+  email: string;
+  role: string;
+}
+
+@customElement("invite-dialog")
+class InviteDialog extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<
+    Team,
+    Invitation | undefined
+  >;
+  @property({ attribute: false }) payload!: Team;
+
+  submit(event: SubmitEvent) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget as HTMLFormElement);
+    void this.call.end({
+      email: String(values.get("email")),
+      role: String(values.get("role")),
+    });
+  }
+
+  render() {
+    return html`
+      <app-modal
+        heading="Invite to ${this.payload.team}"
+        @closed=${() => this.call.end()}
+      >
+        <form @submit=${this.submit}>
+          <label>Email <input name="email" type="email" required /></label>
+          <label>
+            Role
+            <select name="role">
+              <option>Reader</option>
+              <option>Editor</option>
+            </select>
+          </label>
+          <button type="button" @click=${() => this.call.end()}>Cancel</button>
+          <button>Invite</button>
+        </form>
+      </app-modal>
+    `;
+  }
+}
+
+export const invite = layerOptions<Team, Invitation | undefined>({
+  key: ["invite"],
+  component: InviteDialog,
+});
+```
+
+```ts title="modal.ts"
+import { html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+/** Sends `closed` when somebody presses Escape. */
+@customElement("app-modal")
+export class Modal extends LitElement {
+  @property() heading = "";
+  @query("dialog") dialog!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    // A step that is skipped at once is gone before it is drawn.
+    if (this.isConnected) this.dialog.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  render() {
+    return html`
+      <dialog aria-labelledby="heading" @cancel=${this.cancel}>
+        <h2 id="heading">${this.heading}</h2>
+        <slot></slot>
+      </dialog>
+    `;
+  }
+}
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { invite } from "./invite-dialog";
+
+defineStackElements();
+
+@customElement("design-team")
+export class DesignTeam extends LitElement {
+  dialog = useLayer(this, invite);
+  @state() status = "Nobody is invited yet.";
+
+  async add() {
+    const person = await this.dialog.open({ team: "Design" });
+    if (person) this.status = `${person.email} is invited as ${person.role}.`;
+  }
+
+  render() {
+    return html`
+      <button @click=${this.add}>Invite someone</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <design-team></design-team>
+      <stack-outlet></stack-outlet>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: form-dialog/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Invite someone</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("team", () => ({
+          status: "Nobody is invited yet.",
+          async add() {
+            const person = await this.$layers.open({
+              key: ["invite"],
+              payload: { team: "Design" },
+            });
+            if (person) {
+              this.status = `${person.email} is invited as ${person.role}.`;
+            }
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="team">
+    <button @click="add">Invite someone</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        :aria-label="'Invite to ' + $layer.payload.team"
+        @cancel.prevent="$layer.call.end()"
+      >
+        <h2 x-text="'Invite to ' + $layer.payload.team"></h2>
+        <form
+          x-data="{ email: '', role: 'Reader' }"
+          @submit.prevent="$layer.call.end({ email, role })"
+        >
+          <label>Email <input x-model="email" type="email" required /></label>
+          <label>
+            Role
+            <select x-model="role">
+              <option>Reader</option>
+              <option>Editor</option>
+            </select>
+          </label>
+          <button type="button" @click="$layer.call.end()">Cancel</button>
+          <button>Invite</button>
+        </form>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page. The script of Layers has to stand before the one of Alpine.
+
+</View>
+
+## What happens when
+
+- **The form is sent only when it is valid.** The browser shows what is missing, and the dialog stays open.
+- **Enter in the field sends the form,** because the last button is its submit button. **Cancel** has `type="button"`, so it doesn’t.
+- **The values are yours to check again.** What comes back is what somebody typed. Your server has to look at it as always.
+
+## A value to start with
+
+What you pass to `open` arrives as `payload`. For a form that changes something, pass what is there today:
+
+```tsx
+<input name="email" type="email" defaultValue={payload.email} required />
+```
+
+## More for a form
+
+- Somebody typed and presses Escape? [Ask before closing](/guides/ask-before-closing).
+- The server has to accept it first? [Stay open while saving](/guides/save-before-closing).
+- The form needs data from the server? [Load data for a dialog](/guides/load-data).

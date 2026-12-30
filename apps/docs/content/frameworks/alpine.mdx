@@ -2,13 +2,145 @@
 title: Layers in Alpine
 seo:
   title: Await a dialog in Alpine.js
-description: "Two script tags and one template: a dialog in Alpine that any handler can open and wait for."
+description: Two script tags and one template give you a dialog in Alpine that any handler can open and wait for. With a CDN or as a package.
 sidebar:
   label: Alpine
 search:
-  keywords: ["alpinejs", "cdn", "modal"]
+  boost: 2
+  keywords: ["alpine", "alpinejs", "cdn", "no build", "script tag", "x-layer-outlet", "$layers", "modal", "livewire", "html"]
+related:
+  - /examples/confirm-dialog
+  - /examples/toast
+  - /guides/one-at-a-time
+  - /ui/dialog-element
 ---
 
-{/* stub */}
+For Alpine 3.13 and newer. You need no build and no package: this is a whole page.
 
-This page isn’t written yet.
+## A confirm dialog
+
+{/* example: confirm-dialog/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Delete a project</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("project", () => ({
+          status: "The project is here.",
+          async remove() {
+            const ok = await this.$layers.open({
+              key: ["confirm"],
+              payload: { title: "Delete this project?", action: "Delete" },
+            });
+            this.status = ok
+              ? "The project is deleted."
+              : "You kept the project.";
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="project">
+    <button @click="remove">Delete project</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        :aria-label="$layer.payload.title"
+        @cancel.prevent="$layer.call.end(false)"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <button @click="$layer.call.end(false)">Keep it</button>
+        <button
+          @click="$layer.call.end(true)"
+          x-text="$layer.payload.action"
+        ></button>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+The script of Layers has to stand **before** the one of Alpine. Otherwise Alpine starts without it, and `$layers` isn’t defined.
+
+## What each part does
+
+- **`$layers.open({ key, payload })`** opens a layer and waits. `payload` is what your template gets.
+- **`x-layer-outlet="'default'"`** on a `<template>` draws one copy for each open layer of that stack. The name is JavaScript, so it needs its own quotes.
+- **`$layer`** is what the layer received: `$layer.payload`, `$layer.call`, and [the rest](/reference/call).
+- **`$layer.call.end(answer)`** closes it and sends the answer back.
+
+A `<template>` draws every layer of its stack in the same way. For a second kind of dialog, use a second stack with a template of its own: `$layers.open({ stack: "toasts", … })` and `x-layer-outlet="'toasts'"`.
+
+## With a package
+
+```package-install
+npm i @stainless-code/alpine-layers alpinejs
+```
+
+```js
+import layers from "@stainless-code/alpine-layers";
+import Alpine from "alpinejs";
+
+Alpine.plugin(layers);
+Alpine.start();
+```
+
+This way you can also give a stack its options, for example to [show one at a time](/guides/one-at-a-time). Do it before `Alpine.plugin(layers)`:
+
+```js
+import layers, {
+  LayerClient,
+  setLayerClient,
+} from "@stainless-code/alpine-layers";
+
+setLayerClient(
+  new LayerClient({
+    defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+  }),
+);
+```
+
+Without a build, `https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/+esm` has the same imports. [Several steps in a row](/examples/several-steps) is a whole page that uses it.
+
+## Everything in the package
+
+| You want to | Use |
+| --- | --- |
+| Open a layer from the markup | `$layers.open({ key, payload, stack })` |
+| Close all layers of a stack | `$layers.dismissAll(stack, answer)` |
+| Reach a stack | `$layers.getStack(stack)` |
+| Draw a stack | `x-layer-outlet="'toasts'"` |
+| Read what the layer received | `$layer` |
+| Loop over a stack yourself | `x-data="layerStack('toasts')"`, with `states` and `callFor` |
+| Get a typed handle in a script | `createLayer(options)` |
+| Know what is open, or what waits | `useStack`, `createLayerState`, `useQueuedStack`, `createLayerQueuedState` |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Give one stack its own functions | `createStackHook({ stack })` |
+| Set or get the client | `setLayerClient(client)`, `getLayerClient()` |
+
+The functions are in the package and in the `+esm` address, not in the script tag of the first example.

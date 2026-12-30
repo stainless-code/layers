@@ -1,9 +1,9 @@
 /**
  * Checks the addresses of the built site: each one in the sitemap has a page that names
- * itself as canonical, and the links of the home page, the 404 page and the packages
- * lead to a page and a heading.
+ * itself as canonical, and the links of the home page, the 404 page and the
+ * repository (`product.linkedFrom`) lead to a page and a heading.
  *
- * With `--release`, a wrong link in the packages is a problem and not a note: their
+ * With `--release`, a wrong link in the repository is a problem and not a note: the
  * READMEs change in the release that puts the site online.
  */
 import { spawnSync } from "node:child_process";
@@ -71,22 +71,21 @@ const { stdout } = spawnSync(
     "-hoE",
     `${SITE}${BASE}/[a-z][A-Za-z0-9/._#-]*`,
     "--",
-    "README.md",
-    "packages",
+    ...product.linkedFrom,
   ],
   { cwd: repository, encoding: "utf8" },
 );
-const inPackages = new Set(stdout.trim().split("\n").filter(Boolean));
-for (const link of inPackages) {
+const inRepository = new Set(stdout.trim().split("\n").filter(Boolean));
+for (const link of inRepository) {
   const route = link.replace(/[.]$/u, "").slice(SITE.length + BASE.length);
   const problem = linkProblem(route);
-  if (problem) notes.push(`the packages link to ${route}, which ${problem}`);
+  if (problem) notes.push(`the repository links to ${route}, which ${problem}`);
 }
 
 if (release) problems.push(...notes);
 else if (notes.length > 0) {
   console.log(
-    `check-addresses: still to do, ${notes.length} links in the packages`,
+    `check-addresses: still to do, ${notes.length} links in the repository`,
   );
 }
 if (problems.length > 0) {
@@ -94,5 +93,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-addresses: ${addresses.length} pages, ${inPackages.size} links in the packages`,
+  `check-addresses: ${addresses.length} pages, ${inRepository.size} links in the repository`,
 );

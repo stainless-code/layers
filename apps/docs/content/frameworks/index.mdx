@@ -4,9 +4,61 @@ description: React, Vue, Svelte, Solid, Angular, Preact, Lit, Alpine or none. Wh
 sidebar:
   label: Overview
 search:
-  keywords: ["adapters", "hooks", "composables"]
+  boost: 2
+  keywords: ["adapters", "hooks", "composables", "versions", "react", "vue", "svelte", "solid", "angular", "preact", "lit", "alpine"]
 ---
 
-{/* stub */}
+Install the package of your framework. It contains the core, so it is the only one you need.
 
-This page isn’t written yet.
+| Framework | Package | Version |
+| --- | --- | --- |
+| [React](/frameworks/react) | `@stainless-code/react-layers` | 18 or 19 |
+| [Vue](/frameworks/vue) | `@stainless-code/vue-layers` | 3.3 or newer |
+| [Svelte](/frameworks/svelte) | `@stainless-code/svelte-layers` | 5.7 or newer, with runes |
+| [Svelte with stores](/frameworks/svelte#svelte-3-and-4) | `@stainless-code/svelte-layers/store` | 3 or newer |
+| [Solid](/frameworks/solid) | `@stainless-code/solid-layers` | 1.6 or newer, not 2 |
+| [Angular](/frameworks/angular) | `@stainless-code/angular-layers` | 19 or newer |
+| [Preact](/frameworks/preact) | `@stainless-code/preact-layers` | 10.19 or newer |
+| [Lit](/frameworks/lit) | `@stainless-code/lit-layers` | 3.2 or newer |
+| [Alpine](/frameworks/alpine) | `@stainless-code/alpine-layers` | 3.13 or newer |
+| [None, or your own](/frameworks/your-own) | `@stainless-code/layers` | |
+
+Each page shows a whole confirm dialog and every function of the package.
+
+## The same in every framework
+
+These come from the core. They have the same name and the same options everywhere, and each package exports them:
+
+- `layerOptions` describes a layer, and `LayerClient` holds what is open.
+- `open`, `upsert`, `update`, `dismiss` and `cancelQueued` are on every handle. A handle is what you get for one layer, for example from `useLayer`.
+- What your component receives: `call`, `payload`, `data`, `error`, `phase`, `transition`, `dismissing` and `actionStatus`. [What a layer receives](/reference/call).
+
+So a guide that is written for React helps you too: the part that differs is the component.
+
+## What differs
+
+What holds everything that is open, what draws it, and what gives you `open`:
+
+| Framework | Hold it | Draw it | Open |
+| --- | --- | --- | --- |
+| React, Preact | `<StackProvider>` | `<StackOutlet>` | `useLayer` |
+| Vue | `provideLayerClient()` | `<StackOutlet>` | `useLayer` |
+| Svelte | `setLayerClient()` | `useStack()`, `{#each}` | `createLayer` |
+| Solid | `LayerClientContext` | `<StackOutlet>` | `useLayer` |
+| Angular | `provideLayerClient()` | `renderStack()` | `injectLayer` |
+| Lit | `provideLayerClient(this)` | `<stack-outlet>` | `useLayer(this, …)` |
+| Alpine | nothing needed | `x-layer-outlet` | `$layers.open` |
+
+How to see what waits, how to open from state, and how to read a value that changes:
+
+| Framework | What waits | From state | Read it |
+| --- | --- | --- | --- |
+| React, Preact | `useQueuedStack` | `createStackHook` | as it is |
+| Vue | `useQueuedStack` | `createStackHook` | `.value` |
+| Svelte | `createQueuedStack` | an effect | `.current`, or `$` with stores |
+| Solid | `useQueuedStack` | `createStackHook` | `top()` |
+| Angular | `injectQueuedStack` | an effect | `top()` |
+| Lit | `useQueuedStack(this, …)` | `createStackHook` | `.current` |
+| Alpine | `useQueuedStack` | an effect | `.current` |
+
+`useStack`, `useLayerGroup` and `useMutationFlow` have the same name in all of them. In Lit, the element comes first: `useStack(this)`.

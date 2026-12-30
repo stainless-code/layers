@@ -8,6 +8,7 @@ export const FRAMEWORKS = [
   "svelte-store",
   "angular",
   "lit",
+  "plain",
 ] as const;
 export type Framework = (typeof FRAMEWORKS)[number];
 

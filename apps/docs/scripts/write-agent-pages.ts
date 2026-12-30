@@ -1,10 +1,11 @@
 /**
- * An example is written for eight frameworks, and an agent needs one. For every page with
- * programs under the names of frameworks, this writes one more Markdown file for each:
- * `examples/confirm-dialog/vue.md` has the same texts, and the code for Vue only. The file
- * with all of them names these at the top.
+ * An example can be written for several frameworks, and an agent needs one. For every page
+ * with programs under the names in `product.frameworks`, this writes one more Markdown file
+ * for each: `examples/confirm-dialog/vue.md` has the same texts, and the code for Vue only.
+ * The file with all of them names these at the top.
  *
- * The marks of examples.ts say nothing to a reader, so they go from every Markdown file.
+ * The comments that tell a script where to write say nothing to a reader. They are in
+ * `product.marks`, and go from every Markdown file.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,27 +13,28 @@ import { join } from "node:path";
 import { product } from "../product";
 
 const HOME = product.site + product.base;
-const NAMES = product.frameworks;
-type Name = (typeof NAMES)[number];
+const NAMES: readonly string[] = product.frameworks;
 
 const dist = join(import.meta.dirname, "../dist");
-const isName = (text: string): text is Name =>
-  (NAMES as readonly string[]).includes(text);
 
 /** The lines of a page, each with the framework whose heading it stands under. */
-function linesOf(page: string): { line: string; of?: Name }[] {
-  let of: Name | undefined;
+function linesOf(page: string): { line: string; of?: string }[] {
+  let of: string | undefined;
   let isCode = false;
   return page.split("\n").map((line) => {
     if (/^ {0,3}```/u.test(line)) isCode = !isCode;
     const [, marks = "", title = ""] =
       (!isCode && /^(#{1,3}) (.+)$/u.exec(line)) || [];
-    if (marks) of = marks.length === 3 && isName(title) ? title : undefined;
+    if (marks)
+      of = marks.length === 3 && NAMES.includes(title) ? title : undefined;
     return { line, of };
   });
 }
 
-const MARKS = /\{\/\* (?:example: [\w./-]+|end) \*\/\}\n+/gu;
+const MARKS = new RegExp(
+  `\\{/\\* (?:(?:${product.marks.join("|")}): [^*]+|end) \\*/\\}\\n+`,
+  "gu",
+);
 
 /** The text of a file. Where it has marks, they are taken out of the file, too. */
 function withoutMarks(path: string): string {
@@ -71,5 +73,6 @@ for (const file of new Bun.Glob("**/*.{md,mdx}").scanSync(dist)) {
     `${head}\nThis file has the code for ${names.length} frameworks. The same page with one of them: ${links.join(", ")}.\n${body.join("")}`,
   );
 }
-if (written === 0) throw new Error("write-agent-pages: found no examples");
+if (NAMES.length > 0 && written === 0)
+  throw new Error("write-agent-pages: found no examples");
 console.log(`write-agent-pages: ${written} files`);

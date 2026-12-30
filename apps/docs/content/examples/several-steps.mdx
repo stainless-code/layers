@@ -2,13 +2,1123 @@
 title: Several steps in a row
 seo:
   title: Onboarding steps, one after another
-description: Open three steps at once and let them appear one after another. Go on, skip one, or skip the rest.
+description: Open three steps at once and let them appear one after another. Go on, skip one, or skip the rest. In eight frameworks.
 sidebar:
   label: Several steps
 search:
-  keywords: ["wizard", "stepper", "onboarding", "tour", "multi-step"]
+  boost: 2
+  keywords: ["wizard", "stepper", "onboarding", "tour", "multi-step", "queue", "walkthrough", "modal sequence"]
+related:
+  - /guides/one-at-a-time
+  - /guides/close-everything
+  - /examples/form-dialog
+  - /concepts/keys-and-types
 ---
 
-{/* stub */}
+<Frameworks />
 
-This page isn’t written yet.
+A tour has three steps. You know all three from the start, so open all three. They wait in line, and the next one appears when the one before is answered.
+
+```ts
+const answers = steps.map((step) => dialog.open(step));
+```
+
+That works because the stack `tour` shows one layer at a time. Its strategy is `serial`.
+
+<Live example="several-steps" text="Start the tour and go through three steps. Skip the rest closes the open step and those that still wait. This one is the React version." />
+
+## The whole program
+
+`dismissAll("skip")` answers the steps that still wait, so none of them appears.
+
+<View title="React">
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: several-steps/react */}
+
+```tsx title="step.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { Modal } from "./Modal";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
+
+function StepDialog({ call, payload }: LayerComponentProps<Step, Answer>) {
+  return (
+    <Modal title={payload.title} onClose={() => void call.end("skip")}>
+      <p>{payload.text}</p>
+      <button onClick={() => void call.end("skip")}>Skip the rest</button>
+      <button onClick={() => void call.end("next")}>Next</button>
+    </Modal>
+  );
+}
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { step } from "./step";
+
+const client = new LayerClient({
+  defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+});
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+function Tour() {
+  const dialog = useLayer(step);
+  const [status, setStatus] = useState("Three steps are waiting.");
+
+  async function start() {
+    const answers = steps.map((payload) => dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await dialog.stack.dismissAll("skip");
+    }
+    setStatus(`You saw ${seen} of ${steps.length} steps.`);
+  }
+
+  return (
+    <>
+      <button onClick={start}>Start the tour</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider client={client}>
+      <Tour />
+      <StackOutlet stack="tour" />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: several-steps/vue */}
+
+```vue title="StepDialog.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+
+import Modal from "./Modal.vue";
+import type { Answer, Step } from "./step";
+
+defineProps<LayerComponentProps<Step, Answer>>();
+</script>
+
+<template>
+  <Modal :title="payload.title" @close="call.end('skip')">
+    <p>{{ payload.text }}</p>
+    <button @click="call.end('skip')">Skip the rest</button>
+    <button @click="call.end('next')">Next</button>
+  </Modal>
+</template>
+```
+
+```ts title="step.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import StepDialog from "./StepDialog.vue";
+
+export interface Step {
+  title: string;
+  text: string;
+}
+export type Answer = "next" | "skip";
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```vue title="Tour.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { step } from "./step";
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+const dialog = useLayer(step);
+const status = ref("Three steps are waiting.");
+
+async function start() {
+  const answers = steps.map((payload) => dialog.open(payload));
+  let seen = 0;
+  for (const answer of answers) {
+    if ((await answer) === "next") seen += 1;
+    else await dialog.stack.dismissAll("skip");
+  }
+  status.value = `You saw ${seen} of ${steps.length} steps.`;
+}
+</script>
+
+<template>
+  <button @click="start">Start the tour</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import {
+  LayerClient,
+  provideLayerClient,
+  StackOutlet,
+} from "@stainless-code/vue-layers";
+
+import Tour from "./Tour.vue";
+
+provideLayerClient(
+  new LayerClient({
+    defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+  }),
+);
+</script>
+
+<template>
+  <Tour />
+  <StackOutlet stack="tour" />
+</template>
+```
+
+```vue title="Modal.vue"
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
+
+defineProps<{ title: string }>();
+const emit = defineEmits<{ close: [] }>();
+
+const dialog = useTemplateRef("dialog");
+const id = useId();
+
+onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+</script>
+
+<template>
+  <dialog ref="dialog" :aria-labelledby="id" @cancel.prevent="emit('close')">
+    <h2 :id="id">{{ title }}</h2>
+    <slot />
+  </dialog>
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: several-steps/svelte */}
+
+```svelte title="StepDialog.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import Modal from "./Modal.svelte";
+  import type { Answer, Step } from "./step";
+
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Step, Answer>; payload: Step } = $props();
+</script>
+
+<Modal title={payload.title} onclose={() => call.end("skip")}>
+  <p>{payload.text}</p>
+  <button onclick={() => call.end("skip")}>Skip the rest</button>
+  <button onclick={() => call.end("next")}>Next</button>
+</Modal>
+```
+
+```ts title="step.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Step {
+  title: string;
+  text: string;
+}
+export type Answer = "next" | "skip";
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    LayerClient,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { step } from "./step";
+  import type { Answer, Step } from "./step";
+  import StepDialog from "./StepDialog.svelte";
+
+  const steps = [
+    { title: "Welcome", text: "This is where your projects are." },
+    { title: "Search", text: "Press / to find one." },
+    { title: "Share", text: "Invite somebody with the button on top." },
+  ];
+
+  setLayerClient(
+    new LayerClient({
+      defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+    }),
+  );
+  const tour = useStack({ stack: "tour" });
+  const dialog = createLayer(step);
+  let status = $state("Three steps are waiting.");
+
+  async function start() {
+    const answers = steps.map((payload) => dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await dialog.stack.dismissAll("skip");
+    }
+    status = `You saw ${seen} of ${steps.length} steps.`;
+  }
+</script>
+
+<button onclick={start}>Start the tour</button>
+<p role="status">{status}</p>
+
+{#each tour.current as layer (layer.id)}
+  {@const call = tour.callFor(layer)}
+  {#if call}
+    <StepDialog
+      call={call as LayerCallContext<Step, Answer>}
+      payload={layer.payload as Step}
+    />
+  {/if}
+{/each}
+```
+
+```svelte title="Modal.svelte"
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let {
+    title,
+    onclose,
+    children,
+  }: { title: string; onclose: () => void; children: Snippet } = $props();
+
+  const id = $props.id();
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    onclose();
+  }
+</script>
+
+<dialog {@attach modal} aria-labelledby={id} oncancel={cancel}>
+  <h2 {id}>{title}</h2>
+  {@render children()}
+</dialog>
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte#svelte-3-and-4) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: several-steps/solid */}
+
+```tsx title="step.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+
+import { Modal } from "./Modal";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
+
+function StepDialog(props: LayerComponentProps<Step, Answer>) {
+  return (
+    <Modal
+      title={props.payload.title}
+      onClose={() => void props.call.end("skip")}
+    >
+      <p>{props.payload.text}</p>
+      <button onClick={() => void props.call.end("skip")}>Skip the rest</button>
+      <button onClick={() => void props.call.end("next")}>Next</button>
+    </Modal>
+  );
+}
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { step } from "./step";
+
+const client = new LayerClient({
+  defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+});
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+function Tour() {
+  const dialog = useLayer(step);
+  const [status, setStatus] = createSignal("Three steps are waiting.");
+
+  async function start() {
+    const answers = steps.map((payload) => dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await dialog.stack.dismissAll("skip");
+    }
+    setStatus(`You saw ${seen} of ${steps.length} steps.`);
+  }
+
+  return (
+    <>
+      <button onClick={start}>Start the tour</button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={client}>
+      <Tour />
+      <StackOutlet stack="tour" />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+```tsx title="Modal.tsx"
+import { createUniqueId, onCleanup, onMount } from "solid-js";
+import type { ParentProps } from "solid-js";
+
+export function Modal(
+  props: ParentProps<{ title: string; onClose: () => void }>,
+) {
+  let dialog!: HTMLDialogElement;
+  const id = createUniqueId();
+
+  onMount(() => dialog.showModal());
+  onCleanup(() => dialog.close());
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        props.onClose();
+      }}
+    >
+      <h2 id={id}>{props.title}</h2>
+      {props.children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: several-steps/angular */}
+
+```ts title="step.ts"
+import { Component } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+
+import { LayerView } from "./layer-view";
+import { Modal } from "./modal";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
+
+@Component({
+  selector: "step-dialog",
+  imports: [Modal],
+  template: `
+    <app-modal [heading]="payload.title" (closed)="call.end('skip')">
+      <p>{{ payload.text }}</p>
+      <button (click)="call.end('skip')">Skip the rest</button>
+      <button (click)="call.end('next')">Next</button>
+    </app-modal>
+  `,
+})
+class StepDialog extends LayerView<Step, Answer> {}
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```ts title="app.ts"
+import { Component, signal } from "@angular/core";
+import {
+  injectLayer,
+  LayerClient,
+  provideLayerClient,
+} from "@stainless-code/angular-layers";
+
+import { LayerOutlet } from "./layer-outlet";
+import { step } from "./step";
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+@Component({
+  selector: "app-tour",
+  template: `
+    <button (click)="start()">Start the tour</button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+class Tour {
+  readonly dialog = injectLayer(step);
+  readonly status = signal("Three steps are waiting.");
+
+  async start() {
+    const answers = steps.map((payload) => this.dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await this.dialog.stack.dismissAll("skip");
+    }
+    this.status.set(`You saw ${seen} of ${steps.length} steps.`);
+  }
+}
+
+@Component({
+  selector: "app-root",
+  imports: [LayerOutlet, Tour],
+  providers: [
+    provideLayerClient(
+      new LayerClient({
+        defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+      }),
+    ),
+  ],
+  template: `
+    <app-tour />
+    <layer-outlet stack="tour" />
+  `,
+})
+export class App {}
+```
+
+```ts title="layer-outlet.ts"
+import {
+  Component,
+  HostAttributeToken,
+  inject,
+  ViewContainerRef,
+} from "@angular/core";
+import { renderStack } from "@stainless-code/angular-layers";
+
+/** Draws the layers of a stack where it stands: `<layer-outlet stack="toasts" />`. */
+@Component({ selector: "layer-outlet", template: "" })
+export class LayerOutlet {
+  constructor() {
+    const stack = inject(new HostAttributeToken("stack"), { optional: true });
+    renderStack(inject(ViewContainerRef), stack ?? "default");
+  }
+}
+```
+
+```ts title="modal.ts"
+import { Component, input, output, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+
+@Component({
+  selector: "app-modal",
+  template: `
+    <dialog #dialog [attr.aria-label]="heading()" (cancel)="cancel($event)">
+      <h2>{{ heading() }}</h2>
+      <ng-content />
+    </dialog>
+  `,
+})
+export class Modal implements AfterViewInit, OnDestroy {
+  readonly heading = input.required<string>();
+  readonly closed = output<void>();
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+  readonly opener = document.activeElement as HTMLElement | null;
+
+  ngAfterViewInit() {
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    this.closed.emit();
+  }
+}
+```
+
+```ts title="layer-view.ts"
+import { Directive, Input } from "@angular/core";
+import type { LayerComponentProps } from "@stainless-code/angular-layers";
+
+/** Everything that Layers gives a component. Extend it for each dialog. */
+@Directive()
+export abstract class LayerView<P, R> {
+  @Input({ required: true }) call!: LayerComponentProps<P, R>["call"];
+  @Input({ required: true }) payload!: P;
+  @Input() data?: LayerComponentProps<P, R>["data"];
+  @Input() error?: LayerComponentProps<P, R>["error"];
+  @Input() phase?: LayerComponentProps<P, R>["phase"];
+  @Input() transition?: LayerComponentProps<P, R>["transition"];
+  @Input() dismissing = false;
+  @Input() actionStatus?: LayerComponentProps<P, R>["actionStatus"];
+}
+```
+
+{/* end */}
+
+This is for Angular 19 and newer. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: several-steps/preact */}
+
+```tsx title="step.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+
+import { Modal } from "./Modal";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
+
+function StepDialog({ call, payload }: LayerComponentProps<Step, Answer>) {
+  return (
+    <Modal title={payload.title} onClose={() => void call.end("skip")}>
+      <p>{payload.text}</p>
+      <button onClick={() => void call.end("skip")}>Skip the rest</button>
+      <button onClick={() => void call.end("next")}>Next</button>
+    </Modal>
+  );
+}
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { step } from "./step";
+
+const client = new LayerClient({
+  defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+});
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+function Tour() {
+  const dialog = useLayer(step);
+  const [status, setStatus] = useState("Three steps are waiting.");
+
+  async function start() {
+    const answers = steps.map((payload) => dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await dialog.stack.dismissAll("skip");
+    }
+    setStatus(`You saw ${seen} of ${steps.length} steps.`);
+  }
+
+  return (
+    <>
+      <button onClick={start}>Start the tour</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider client={client}>
+      <Tour />
+      <StackOutlet stack="tour" />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="Modal.tsx"
+import type { ComponentChildren } from "preact";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ComponentChildren;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: several-steps/lit */}
+
+```ts title="step-dialog.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property } from "lit/decorators.js";
+
+import "./modal";
+
+interface Step {
+  title: string;
+  text: string;
+}
+type Answer = "next" | "skip";
+
+@customElement("step-dialog")
+class StepDialog extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<Step, Answer>;
+  @property({ attribute: false }) payload!: Step;
+
+  render() {
+    return html`
+      <app-modal
+        heading=${this.payload.title}
+        @closed=${() => this.call.end("skip")}
+      >
+        <p>${this.payload.text}</p>
+        <button @click=${() => this.call.end("skip")}>Skip the rest</button>
+        <button @click=${() => this.call.end("next")}>Next</button>
+      </app-modal>
+    `;
+  }
+}
+
+export const step = layerOptions<Step, Answer>({
+  stack: "tour",
+  key: ["step"],
+  component: StepDialog,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  LayerClient,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { step } from "./step-dialog";
+
+defineStackElements();
+
+const steps = [
+  { title: "Welcome", text: "This is where your projects are." },
+  { title: "Search", text: "Press / to find one." },
+  { title: "Share", text: "Invite somebody with the button on top." },
+];
+
+@customElement("project-tour")
+export class ProjectTour extends LitElement {
+  dialog = useLayer(this, step);
+  @state() status = "Three steps are waiting.";
+
+  async start() {
+    const answers = steps.map((payload) => this.dialog.open(payload));
+    let seen = 0;
+    for (const answer of answers) {
+      if ((await answer) === "next") seen += 1;
+      else await this.dialog.stack.dismissAll("skip");
+    }
+    this.status = `You saw ${seen} of ${steps.length} steps.`;
+  }
+
+  render() {
+    return html`
+      <button @click=${this.start}>Start the tour</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(
+      this,
+      new LayerClient({
+        defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+      }),
+    );
+  }
+
+  render() {
+    return html`
+      <project-tour></project-tour>
+      <stack-outlet stack="tour"></stack-outlet>
+    `;
+  }
+}
+```
+
+```ts title="modal.ts"
+import { html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+/** Sends `closed` when somebody presses Escape. */
+@customElement("app-modal")
+export class Modal extends LitElement {
+  @property() heading = "";
+  @query("dialog") dialog!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    // A step that is skipped at once is gone before it is drawn.
+    if (this.isConnected) this.dialog.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  render() {
+    return html`
+      <dialog aria-labelledby="heading" @cancel=${this.cancel}>
+        <h2 id="heading">${this.heading}</h2>
+        <slot></slot>
+      </dialog>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: several-steps/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Start the tour</title>
+    <script type="module">
+      import Alpine from "https://cdn.jsdelivr.net/npm/alpinejs@3/+esm";
+      import layers, {
+        LayerClient,
+        setLayerClient,
+      } from "https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/+esm";
+
+      setLayerClient(
+        new LayerClient({
+          defaultStackOptions: { tour: { scope: { strategy: "serial" } } },
+        }),
+      );
+      Alpine.plugin(layers);
+
+      const steps = [
+        { title: "Welcome", text: "This is where your projects are." },
+        { title: "Search", text: "Press / to find one." },
+        { title: "Share", text: "Invite somebody with the button on top." },
+      ];
+
+      Alpine.data("tour", () => ({
+        status: "Three steps are waiting.",
+        async start() {
+          const answers = steps.map((payload) =>
+            this.$layers.open({ stack: "tour", key: ["step"], payload }),
+          );
+          let seen = 0;
+          for (const answer of answers) {
+            if ((await answer) === "next") seen += 1;
+            else await this.$layers.dismissAll("tour", "skip");
+          }
+          this.status = `You saw ${seen} of ${steps.length} steps.`;
+        },
+      }));
+      Alpine.data("modal", () => ({
+        init() {
+          this.$el.showModal();
+        },
+        destroy() {
+          this.$el.close();
+        },
+      }));
+
+      Alpine.start();
+    </script>
+  </head>
+  <body x-data="tour">
+    <button @click="start">Start the tour</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'tour'">
+      <dialog
+        x-data="modal"
+        :aria-label="$layer.payload.title"
+        @cancel.prevent="$layer.call.end('skip')"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <p x-text="$layer.payload.text"></p>
+        <button @click="$layer.call.end('skip')">Skip the rest</button>
+        <button @click="$layer.call.end('next')">Next</button>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+The script tag of the other examples has no way to give a stack its options. So this page imports Layers and Alpine as modules, and starts Alpine itself.
+
+</View>
+
+## What happens when
+
+- **A waiting step isn’t drawn,** and it gets no focus. It becomes a dialog when its turn comes.
+- **Each step has its own answer.** That is why the loop can count what somebody has seen.
+- **Escape skips the rest here.** That is a choice of this example, in `onClose`.
+
+## When a step depends on the one before
+
+Then open them one by one. That needs no `serial`, only `await`:
+
+```ts
+const plan = await choosePlan.open(undefined);
+if (!plan) return;
+const address = plan === "free" ? undefined : await askAddress.open({ plan });
+await sayWelcome.open({ plan, address });
+```
+
+Each answer is there for the next question. For a **Back** button, let a step answer `"back"` and put a loop around it.
+
+## All steps in one dialog
+
+A wizard with one frame around all steps is one layer. Keep the number of the step in the state of its component, and let it answer once, at the end.
