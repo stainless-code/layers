@@ -21,7 +21,7 @@ The Angular adapter for Layers — open any layer from anywhere and `await` a ty
 ## Taste
 
 ```ts
-import { Component, ViewContainerRef, inject } from "@angular/core";
+import { Component, inject, Input, ViewContainerRef } from "@angular/core";
 import {
   injectLayer,
   layerOptions,
@@ -30,8 +30,11 @@ import {
   type LayerComponentProps,
 } from "@stainless-code/angular-layers";
 
+type Props = LayerComponentProps<{ title: string }, boolean>;
+
 @Component({
   selector: "confirm-dialog",
+  standalone: true,
   template: `
     <div role="dialog">
       <h2>{{ payload.title }}</h2>
@@ -40,29 +43,23 @@ import {
     </div>
   `,
 })
-class ConfirmDialogComponent {
-  call!: LayerComponentProps<{ title: string }, boolean>["call"];
-  payload!: { title: string };
+export class ConfirmDialogComponent {
+  // `renderStack` sets all of them. Angular logs an error for each one that is missing.
+  @Input({ required: true }) call!: Props["call"];
+  @Input({ required: true }) payload!: Props["payload"];
+  @Input() data: Props["data"];
+  @Input() error: Props["error"];
+  @Input() phase!: Props["phase"];
+  @Input() transition!: Props["transition"];
+  @Input() actionStatus!: Props["actionStatus"];
+  @Input() dismissing!: Props["dismissing"];
 }
 
-export const confirm = layerOptions({
+export const confirm = layerOptions<{ title: string }, boolean>({
   stack: "confirm",
   key: ["confirm", "remove"],
   component: ConfirmDialogComponent,
 });
-
-@Component({
-  selector: "app-root",
-  standalone: true,
-  providers: [provideLayerClient()],
-  template: `<ng-container #outlet />`,
-})
-export class AppComponent {
-  private vcr = inject(ViewContainerRef);
-  constructor() {
-    renderStack(this.vcr, "confirm");
-  }
-}
 
 @Component({
   selector: "remove-btn",
@@ -70,14 +67,24 @@ export class AppComponent {
   template: `<button type="button" (click)="remove()">Remove</button>`,
 })
 export class RemoveButtonComponent {
-  private readonly c = injectLayer(confirm);
+  private readonly confirmLayer = injectLayer(confirm);
 
   async remove() {
-    const ok = await this.c.open({
-      title: "Remove?",
-      message: "Sure?",
-    });
-    if (ok) deleteItem();
+    const ok = await this.confirmLayer.open({ title: "Remove?" });
+    if (ok) console.log("removed");
+  }
+}
+
+@Component({
+  selector: "app-root",
+  standalone: true,
+  imports: [RemoveButtonComponent],
+  providers: [provideLayerClient()],
+  template: `<remove-btn />`,
+})
+export class AppComponent {
+  constructor() {
+    renderStack(inject(ViewContainerRef), "confirm");
   }
 }
 ```

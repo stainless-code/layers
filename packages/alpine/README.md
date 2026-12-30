@@ -25,7 +25,7 @@ Load before Alpine core; the CDN entry listens for `alpine:init` and registers t
 ```html
 <script
   type="module"
-  src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn"
+  src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
 ></script>
 <script
   defer
