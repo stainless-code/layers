@@ -4,6 +4,7 @@ import data from "blume:data";
 import { contentHref } from "blume/components/content/base-href.ts";
 
 import PageLayout from "../components/blume/PageLayout.astro";
+import { newestFirst } from "../scripts/releases.ts";
 import { share } from "./_signature/index.ts";
 
 const { config } = data;
@@ -28,7 +29,7 @@ const releases = (await getCollection("docs"))
       },
     ];
   })
-  .toSorted((a, b) => Number(b.day) - Number(a.day));
+  .toSorted(newestFirst);
 
 const format = new Intl.DateTimeFormat("en", {
   dateStyle: "long",

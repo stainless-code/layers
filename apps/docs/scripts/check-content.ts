@@ -115,7 +115,7 @@ function headProblems(head: Head): string[] {
 /** Without the row of names, Blume shows its own small list. */
 const pickerProblems = (body: string): string[] =>
   body.includes("<View ") && !body.includes("<Frameworks />")
-    ? ["has code for several frameworks and no <Frameworks />"]
+    ? [`has code for several ${product.view.many} and no <Frameworks />`]
     : [];
 
 /** An agent sees the page as text: code behind a component isn't there. */

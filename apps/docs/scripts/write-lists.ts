@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { parts, STATES } from "../pages/_roadmap/parts";
 import type { State } from "../pages/_roadmap/parts";
 import { product } from "../product";
+import { newestFirst } from "./releases";
 
 const HOME = product.site + product.base;
 const app = join(import.meta.dirname, "..");
@@ -26,7 +27,7 @@ const releases = readdirSync(join(app, "content/changelog"))
     };
     return { ...changelog, day: String(date).slice(0, 10), description };
   })
-  .toSorted((a, b) => Bun.semver.order(b.version, a.version));
+  .toSorted(newestFirst);
 write("changelog", [
   `# ${product.name} changelog`,
   "",
