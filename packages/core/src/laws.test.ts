@@ -253,6 +253,24 @@ const TICKETS: Record<string, Ticket> = {
 
 const { LAWS_RUNS, LAWS_HISTORY, LAWS_SEED } = process.env;
 
+/** Plays a short history, where an action only says what matters about it. */
+const playShort = (actions: object[], setup?: Partial<Setup>) =>
+  play(
+    { one: "block", two: "block", gc: false, ...setup },
+    actions.map((action) => {
+      const whole = {
+        rest: true,
+        stack: 0,
+        key: 0,
+        of: 0,
+        where: "layer",
+        mode: "skipBlocked",
+        exit: 0,
+      };
+      return { ...whole, ...action } as unknown as Action;
+    }),
+  );
+
 async function check(history: History) {
   const facts = await play(history.setup, history.actions);
   const broken = judge(facts).find(
@@ -291,27 +309,38 @@ describe("the rules of Layers", () => {
     it(`${mayBreak ? `still breaks "${law}". If only some still do, the fix is half` : "holds"}: ${name}`, async () => {
       const broken = [];
       for (const actions of shows) {
-        const facts = await play(
-          { one: "block", two: "block", gc: false, ...setup },
-          actions.map((action) => {
-            const whole = {
-              rest: true,
-              stack: 0,
-              key: 0,
-              of: 0,
-              where: "layer",
-              mode: "skipBlocked",
-              exit: 0,
-            };
-            return { ...whole, ...action } as unknown as Action;
-          }),
-        );
+        const facts = await playShort(actions, setup);
         const laws = judge(facts).map((b) => b.law);
         broken.push(mayBreak ? laws.includes(law) : laws.join());
       }
       expect(broken).toEqual(shows.map(() => (mayBreak ? true : "")));
     });
   }
+
+  // Three in a ring are too rare for the generated histories of one run in CI.
+  it("hold for blockers that close each other's layer in a ring", async () => {
+    for (const size of [2, 3])
+      for (const stack of [0, 1])
+        for (const says of ["yes", "no"])
+          for (const waits of [true, false]) {
+            const ring = [...Array(size).keys()];
+            const facts = await playShort(
+              [
+                // The last one in the same stack, or in the other one.
+                ...ring.map((i) => ({
+                  do: "open",
+                  stack: i === size - 1 ? stack : 0,
+                })),
+                ...ring.map((of) =>
+                  closing((of + 1) % size, { of, says, waits }),
+                ),
+                dismissed,
+              ],
+              { one: "parallel" },
+            );
+            expect(judge(facts)).toEqual([]);
+          }
+  });
 
   it("are promised in the words that they quote", () => {
     for (const [words, place] of Object.values(LAWS)) {
