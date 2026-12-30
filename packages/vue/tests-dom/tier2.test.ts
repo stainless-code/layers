@@ -812,6 +812,55 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()[0]?.phase).toBe("active");
   });
 
+  it("a failed layer that upsert loads again: onResolved hears its answer once", async () => {
+    const loadFn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("one"))
+      .mockRejectedValueOnce(new Error("two"))
+      .mockResolvedValue(1);
+    const { client, stack, onResolved, setOpen } = setup({ loadFn });
+    const retry = async () => {
+      const answer = client.open({
+        stack: "modal",
+        key: ["modal", "rejects"],
+        payload: { title: "Again" },
+        upsert: true,
+        loadFn,
+      });
+      answer.catch(() => {});
+      await new Promise((r) => setTimeout(r, 0));
+      return { answer };
+    };
+    await collectUnhandled(() => setOpen(true));
+    await retry();
+    expect(stack.getSnapshot()[0]?.phase).toBe("error");
+    const { answer } = await retry();
+    expect(stack.getSnapshot().map((l) => l.phase)).toEqual(["active"]);
+    expect(onResolved).not.toHaveBeenCalled();
+
+    const layer = stack.getLayer(stack.getSnapshot()[0]!.id)!;
+    await stack.dismiss(layer, true as never);
+    expect(await answer).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onResolved.mock.calls).toEqual([[true]]);
+
+    await setOpen(false);
+    await setOpen(true);
+    expect(stack.getSnapshot().map((l) => l.phase)).toEqual(["active"]);
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed layer that nobody loads again is closed without an answer", async () => {
+    const loadFn = vi.fn().mockRejectedValue(new Error("gone"));
+    const { stack, onResolved, setOpen } = setup({ loadFn });
+    await collectUnhandled(() => setOpen(true));
+    await setOpen(false);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
   it("a failed validation is reported once; it opens again", async () => {
     let valid = false;
     const { stack, setOpen } = setup({

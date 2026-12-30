@@ -1,3 +1,4 @@
+import { ControlledPromise } from "./controlledPromise";
 import { LayerCancelledError } from "./errors";
 import type { LayerCancelReason } from "./errors";
 import { Layer } from "./layer";
@@ -161,10 +162,22 @@ export class LayerStack<
       if (opts.upsert) {
         const existing = this.findUnanswered(opts.key);
         if (existing) {
+          const failed = existing.state.phase === "error";
           this.#dispatch("update", () => {
+            if (failed) {
+              // The failed attempt is answered; this one gets its own promise.
+              existing.promise = new ControlledPromise();
+              existing.setPartial({
+                error: undefined,
+                phase: opts.loadFn ? "pending" : "active",
+              });
+            }
             existing.setPartial({ payload });
             this.#flush();
           });
+          if (failed && opts.loadFn) {
+            void this.#runLoad(existing, opts.loadFn);
+          }
           return existing;
         }
       }
@@ -212,6 +225,10 @@ export class LayerStack<
       transition: entering ? "entering" : "settled",
     });
     this.#flush();
+    if (layer.aborted) {
+      // A listener has closed it already.
+      return;
+    }
     if (entering) {
       layer.enterTimer = setTimeout(
         () => this.#settleEnter(layer),
@@ -237,11 +254,18 @@ export class LayerStack<
     layer: Layer<P, R, E, D>,
     loadFn: NonNullable<OpenOpts<P, D>["loadFn"]>,
   ): Promise<void> {
+    let loading: Promise<D> | D;
     try {
-      const data = await loadFn({
+      loading = loadFn({
         payload: layer.state.payload,
         signal: layer.abortController.signal,
       });
+    } catch (error) {
+      // Fails like a rejection, so `open` returns this attempt's promise first.
+      loading = Promise.reject(error);
+    }
+    try {
+      const data = await loading;
       if (layer.aborted) {
         return;
       }
@@ -260,12 +284,7 @@ export class LayerStack<
         // Drop the failed occupant and drain — no lasting error UI.
         // Mirror #commitDismiss: mark dismissed, then onLayerDismiss, then remove.
         layer.reject(error as E);
-        layer.setPartial({
-          error: error as E,
-          phase: "dismissed",
-          transition: "settled",
-          ended: true,
-        });
+        this.#leave(layer, { error: error as E });
         this.onLayerDismiss?.(layer);
         this.#remove(layer);
         return;
@@ -351,15 +370,16 @@ export class LayerStack<
       ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
     ];
     for (const check of checks) {
-      let allowed: boolean;
+      let allowed: unknown;
       try {
-        allowed = await check();
+        // A layer that leaves another way takes its question along: nobody can answer it.
+        allowed = await Promise.race([check(), layer.left.promise]);
       } catch (error) {
         // Fail-closed: an errored predicate vetoes (protect user data).
         console.warn("[layers] blocker threw; treating as veto", error);
         allowed = false;
       }
-      if (!allowed) {
+      if (!allowed || layer.state.phase === "dismissed") {
         return true;
       }
     }
@@ -376,14 +396,9 @@ export class LayerStack<
         this.#scopeQueue = this.#scopeQueue.filter(
           (entry) => entry.layer !== layer,
         );
-        layer.abort();
-        layer.resolve(response);
-        layer.setPartial({
-          phase: "dismissed",
+        this.#leave(layer, {
           transition: waiting ? "settled" : "exiting",
-          ended: true,
           response,
-          dismissing: false,
         });
         this.#flush();
         this.onLayerDismiss?.(layer);
@@ -397,6 +412,35 @@ export class LayerStack<
     } else {
       this.#remove(layer);
     }
+  }
+
+  /**
+   * The one way out for a layer: answers it if `patch` has a response, stops its timers
+   * and its load, marks it dismissed, and ends a dismissal that still waits for blockers.
+   */
+  #leave(
+    layer: Layer<P, R, E, D>,
+    patch: Partial<LayerState<P, R, E, D>>,
+  ): void {
+    const answer =
+      "response" in patch && !layer.promise.settled
+        ? { response: patch.response as R }
+        : undefined;
+    if (answer) layer.resolve(answer.response);
+    clearTimeout(layer.enterTimer);
+    layer.enterTimer = undefined;
+    clearTimeout(layer.exitTimer);
+    layer.exitTimer = undefined;
+    layer.setPartial({
+      phase: "dismissed",
+      transition: "settled",
+      ended: true,
+      dismissing: false,
+      ...patch,
+    });
+    // Only now: an abort listener that upserts must not find this layer.
+    layer.abort();
+    layer.left.resolve(answer);
   }
 
   settle(layer: Layer<P, R, E, D>): void {
@@ -425,6 +469,7 @@ export class LayerStack<
    * Bulk-dismisses active and queued layers, completing every `open()` with
    * `response` (including omitted/`undefined` when `undefined extends R` —
    * {@link DismissAllArgs} / {@link EndArgs} gate).
+   * Waits while a blocker is asked, but not for a layer that has left another way.
    * Honors {@link DismissAllMode}; does not reject — use {@link cancelAll} for
    * teardown without a completion value.
    */
@@ -440,14 +485,7 @@ export class LayerStack<
         // not activate a queued one. Queued callers get their response
         // without ever mounting.
         for (const entry of this.#scopeQueue) {
-          entry.layer.abort();
-          entry.layer.resolve(r);
-          entry.layer.setPartial({
-            phase: "dismissed",
-            transition: "settled",
-            ended: true,
-            response: r,
-          });
+          this.#leave(entry.layer, { response: r });
         }
         this.#scopeQueue = [];
         this.#flush();
@@ -508,23 +546,10 @@ export class LayerStack<
 
   /** Abort, reject open(), mark dismissed — no completion response. */
   #rejectCancel(layer: Layer<P, R, E, D>, error: LayerCancelledError): void {
-    if (layer.enterTimer) {
-      clearTimeout(layer.enterTimer);
-      layer.enterTimer = undefined;
-    }
-    if (layer.exitTimer) {
-      clearTimeout(layer.exitTimer);
-      layer.exitTimer = undefined;
-    }
-    layer.abort();
     layer.reject(error as E);
     // Prevent unhandledrejection when callers used void open().
     void layer.promise.promise.catch(() => {});
-    layer.setPartial({
-      phase: "dismissed",
-      transition: "settled",
-      ended: true,
-    });
+    this.#leave(layer, {});
   }
 
   /**
@@ -547,14 +572,7 @@ export class LayerStack<
           return false;
         }
         const entry = this.#scopeQueue[idx]!;
-        entry.layer.abort();
-        entry.layer.resolve(r);
-        entry.layer.setPartial({
-          phase: "dismissed",
-          transition: "settled",
-          ended: true,
-          response: r,
-        });
+        this.#leave(entry.layer, { response: r });
         this.#scopeQueue.splice(idx, 1);
         this.#flush();
         this.#mountNext();

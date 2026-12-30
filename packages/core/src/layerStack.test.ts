@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 
 import {
   isLayerCancelledError,
@@ -12,6 +12,7 @@ import { LayerClient } from "./layerClient";
 import { layerOptions } from "./layerOptions";
 import { LayerStack } from "./layerStack";
 import { notifyManager } from "./notifyManager";
+import type { StackOptions } from "./types";
 import {
   assertLayerKey,
   hashKey,
@@ -1108,6 +1109,206 @@ describe("LayerStack — upsert while blockers decide", () => {
   });
 });
 
+describe("LayerStack — upsert after a failed load", () => {
+  const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  /** Each load waits for the test to answer it, in order. */
+  function setup(scope?: StackOptions["scope"]) {
+    const stack = new LayerStack<{ n: number }, string, Error, string>("s", {
+      scope,
+    });
+    const loads: Array<{
+      payload: { n: number };
+      signal: AbortSignal;
+      resolve: (data: string) => void;
+      reject: (error: Error) => void;
+    }> = [];
+    const upsert = (n: number, load = true) => {
+      const layer = stack.open({
+        key: ["k"],
+        payload: { n },
+        upsert: true,
+        loadFn: load
+          ? (ctx) =>
+              new Promise<string>((resolve, reject) => {
+                loads.push({ ...ctx, resolve, reject });
+              })
+          : undefined,
+      });
+      const answer = layer.promise.promise.then(
+        (value) => ({ value }),
+        (error: Error) => ({ error: error.message }),
+      );
+      return { layer, answer };
+    };
+    const fail = async (message: string) => {
+      loads.at(-1)!.reject(new Error(message));
+      await tick();
+    };
+    const shown = () =>
+      stack
+        .getSnapshot()
+        .map((l) => [l.phase, l.payload.n, l.data, l.error?.message]);
+    return { stack, loads, upsert, fail, shown };
+  }
+
+  it("loads again in the same layer; the new promise gets the new answer", async () => {
+    for (const scope of [
+      undefined,
+      { strategy: "serial", onLoadError: "block" },
+    ] as const) {
+      const { stack, loads, upsert, fail, shown } = setup(scope);
+      const first = upsert(1);
+      const waiting = scope && stack.open({ key: ["b"], payload: { n: 0 } });
+      await fail("gone");
+      expect(await first.answer).toEqual({ error: "gone" });
+      expect(shown()[0]).toEqual(["error", 1, undefined, "gone"]);
+
+      const second = upsert(2);
+      expect(second.layer).toBe(first.layer);
+      expect(shown()).toEqual([["pending", 2, undefined, undefined]]);
+      expect(loads.map((l) => l.payload.n)).toEqual([1, 2]);
+      expect(loads[1]?.signal.aborted).toBe(false);
+
+      loads[1]!.resolve("data");
+      await tick();
+      expect(shown()).toEqual([["active", 2, "data", undefined]]);
+      await stack.dismiss(second.layer, "ok");
+      expect(await second.answer).toEqual({ value: "ok" });
+      if (waiting) expect(waiting.state.phase).toBe("active");
+    }
+  });
+
+  it("a second failure rejects that caller and can be tried once more", async () => {
+    const { stack, loads, upsert, fail, shown } = setup();
+    upsert(1);
+    await fail("one");
+    const second = upsert(2);
+    await fail("two");
+    expect(await second.answer).toEqual({ error: "two" });
+    expect(shown()).toEqual([["error", 2, undefined, "two"]]);
+
+    const third = upsert(3);
+    loads[2]!.resolve("data");
+    await tick();
+    expect(shown()).toEqual([["active", 3, "data", undefined]]);
+    await stack.dismiss(third.layer, "ok");
+    expect(await third.answer).toEqual({ value: "ok" });
+  });
+
+  it("while a load runs, the first or a later one, upsert starts no other", async () => {
+    const { loads, upsert, fail, shown } = setup();
+    const first = upsert(1);
+    const second = upsert(2);
+    expect(loads).toHaveLength(1);
+    expect(second.layer.promise).toBe(first.layer.promise);
+    await fail("gone");
+    expect(await second.answer).toEqual({ error: "gone" });
+
+    const third = upsert(3);
+    const { promise } = third.layer;
+    expect(upsert(4).layer.promise).toBe(promise);
+    expect(loads).toHaveLength(2);
+    expect(shown()).toEqual([["pending", 4, undefined, undefined]]);
+  });
+
+  it("onLoadError advance: the failed layer is gone, so a new one loads at its turn", async () => {
+    const { stack, loads, upsert, fail, shown } = setup({
+      strategy: "serial",
+      onLoadError: "advance",
+    });
+    const first = upsert(1);
+    const b = stack.open({ key: ["b"], payload: { n: 0 } });
+    await fail("gone");
+    expect(await first.answer).toEqual({ error: "gone" });
+    const second = upsert(2);
+    expect(second.layer).not.toBe(first.layer);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload.n)).toEqual([2]);
+    await stack.dismiss(b, "b");
+    expect(shown()).toEqual([["pending", 2, undefined, undefined]]);
+    loads[1]!.resolve("data");
+    await tick();
+    expect(shown()).toEqual([["active", 2, "data", undefined]]);
+  });
+
+  it("dismissed while it loads again: the new caller gets that answer, the load is aborted", async () => {
+    const { stack, loads, upsert, fail } = setup();
+    const { layer } = upsert(1);
+    await fail("gone");
+    const gate = deferred<boolean>();
+    layer.addBlocker(() => gate.promise);
+    const dismissed = stack.dismiss(layer, "closed");
+    const second = upsert(2);
+    expect(second.layer).toBe(layer);
+    gate.resolve(true);
+    expect(await dismissed).toBe(true);
+    expect(await second.answer).toEqual({ value: "closed" });
+    expect(loads[1]?.signal.aborted).toBe(true);
+    loads[1]!.resolve("late");
+    await tick();
+    expect(layer.state.phase).toBe("dismissed");
+  });
+
+  it("a load that throws at once, retried by a subscriber: each caller keeps its own answer", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("s");
+    const loadFn = (): string => {
+      if (++loads === 1) throw new Error("gone");
+      return "data";
+    };
+    let loads = 0;
+    const upsert = () =>
+      client.open<number, string>({
+        stack: "s",
+        key: ["k"],
+        payload: 0,
+        upsert: true,
+        loadFn,
+      });
+    let second: Promise<string> | undefined;
+    stack.subscribe(() => {
+      if (stack.getSnapshot()[0]?.phase === "error") second ??= upsert();
+    });
+    await expect(upsert()).rejects.toThrow("gone");
+    await tick();
+    expect(stack.getSnapshot()[0]?.phase).toBe("active");
+    await stack.dismiss(stack.find(["k"])!, "ok" as never);
+    expect(await second).toBe("ok");
+  });
+
+  it("an upsert from an abort listener of the leaving layer opens a new one", async () => {
+    const stack = new LayerStack<number, string>("s");
+    const upsert = () =>
+      stack.open({
+        key: ["k"],
+        payload: 0,
+        upsert: true,
+        loadFn: ({ signal }) => {
+          signal.addEventListener("abort", () => (next ??= upsert()));
+          return Promise.reject(new Error("gone"));
+        },
+      });
+    let next: ReturnType<typeof upsert> | undefined;
+    const first = upsert();
+    await expect(first.promise.promise).rejects.toThrow("gone");
+    await stack.dismiss(first, "x", { force: true });
+    expect(next).toBeDefined();
+    expect(next).not.toBe(first);
+    await expect(next!.promise.promise).rejects.toThrow("gone");
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([next!.id]);
+  });
+
+  it("an upsert without a loadFn shows the layer, as open does", async () => {
+    const { stack, upsert, fail, shown } = setup();
+    upsert(1);
+    await fail("gone");
+    const second = upsert(2, false);
+    expect(shown()).toEqual([["active", 2, undefined, undefined]]);
+    await stack.dismiss(second.layer, "ok");
+    expect(await second.answer).toEqual({ value: "ok" });
+  });
+});
+
 describe("LayerStack — gcTime", () => {
   it("restores data on re-open without re-running loadFn", async () => {
     let loadCalls = 0;
@@ -1305,6 +1506,102 @@ describe("LayerStack — transitions", () => {
     expect(stack.getQueuedSnapshot().map((l) => l.id)).toEqual([c.id]);
     stack.settle(b);
     expect(stack.getSnapshot().map((l) => l.id)).toEqual([c.id]);
+  });
+
+  it("closed while it enters, it stays exiting until it is removed", async () => {
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    type Stack = LayerStack<{ n: number }, boolean>;
+    type Opened = ReturnType<Stack["open"]>;
+    const ways: Array<(stack: Stack, layer: Opened) => Promise<unknown>> = [
+      (stack, layer) => stack.dismiss(layer, true),
+      (stack, layer) => stack.dismiss(layer, true, { force: true }),
+      (stack) => stack.dismissAll(true),
+      (stack) => stack.dismissAll(true, { mode: "stopAtBlocked" }),
+      (stack) => stack.dismissAll(true, { mode: "force" }),
+    ];
+    await Promise.all(
+      ways.flatMap((close) =>
+        ["exitingDelay", "settle"].map(async (end) => {
+          const stack: Stack = new LayerStack("s");
+          const layer = stack.open({
+            key: ["a"],
+            payload: { n: 1 },
+            enteringDelay: 15,
+            exitingDelay: 60,
+          });
+          const seen: string[] = [];
+          stack.subscribe(() => {
+            seen.push(...stack.getSnapshot().map((l) => l.transition));
+          });
+          await close(stack, layer);
+          expect(layer.enterTimer).toBeUndefined();
+          await wait(30);
+          expect(stack.getSnapshot()[0]?.transition).toBe("exiting");
+          if (end === "settle") stack.settle(layer);
+          else await wait(50);
+          expect(stack.getSnapshot()).toHaveLength(0);
+          expect(seen.filter((t) => t === "settled")).toEqual([]);
+        }),
+      ),
+    );
+  });
+
+  it("a layer that leaves while it enters takes its timer with it", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial", onLoadError: "advance" },
+    });
+    const instant = stack.open({
+      key: ["a"],
+      payload: { n: 1 },
+      enteringDelay: 10_000,
+    });
+    await stack.dismiss(instant, true);
+    expect(instant.enterTimer).toBeUndefined();
+
+    const failed = stack.open({
+      key: ["b"],
+      payload: { n: 1 },
+      enteringDelay: 10_000,
+      loadFn: () => Promise.reject(new Error("gone")),
+    });
+    await expect(failed.promise.promise).rejects.toThrow("gone");
+    expect(failed.enterTimer).toBeUndefined();
+    expect(stack.getSnapshot()).toHaveLength(0);
+
+    const leaving = stack.open({
+      key: ["c"],
+      payload: { n: 1 },
+      exitingDelay: 10_000,
+    });
+    await stack.dismiss(leaving, true);
+    expect(leaving.exitTimer).toBeDefined();
+    await stack.cancelAll();
+    expect(leaving.exitTimer).toBeUndefined();
+  });
+
+  it("closed by a listener while it opens, it gets no timer and starts no load", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("s");
+    const loadFn = mock(() => 1);
+    const stop = client.subscribeNotify(({ action, active }) => {
+      if (action !== "open") return;
+      void stack.dismiss(stack.getLayer(active[0]!.id)!, undefined, {
+        force: true,
+      });
+    });
+    const layer = stack.open({
+      key: ["a"],
+      payload: 0,
+      enteringDelay: 5,
+      exitingDelay: 10_000,
+      loadFn,
+    });
+    stop();
+    expect(layer.enterTimer).toBeUndefined();
+    expect(loadFn).not.toHaveBeenCalled();
+    await new Promise<void>((r) => setTimeout(r, 15));
+    expect(stack.getSnapshot()[0]?.transition).toBe("exiting");
+    stack.settle(layer);
   });
 
   it("settle during entering leaves phase untouched (pending load)", async () => {
@@ -1649,6 +1946,143 @@ describe("LayerStack — blockers", () => {
     expect(stack.getSnapshot()).toHaveLength(0);
     expect(await a.promise.promise).toBe(true);
     expect(await b.promise.promise).toBe(true);
+  });
+
+  describe("a layer that leaves while its blockers are undecided", () => {
+    const modes = ["skipBlocked", "stopAtBlocked", "force"] as const;
+    /** `"waits"` when the promise has not ended a moment later. */
+    const outcome = <T>(promise: Promise<T>): Promise<T | "waits"> =>
+      Promise.race([
+        promise,
+        new Promise<"waits">((r) => setTimeout(() => r("waits"), 5)),
+      ]);
+
+    function asking(strategy: "serial" | "parallel" = "parallel") {
+      const stack = new LayerStack<{ n: number }, string>("s", {
+        scope: { strategy },
+      });
+      const open = (key: string) =>
+        stack.open({ key: [key], payload: { n: 1 }, exitingDelay: 10_000 });
+      const gate = deferred<boolean>();
+      return { stack, open, gate };
+    }
+
+    it("closed by force: that dismissal ends, and so does dismissAll in each mode", async () => {
+      for (const mode of modes) {
+        const { stack, open, gate } = asking();
+        const layer = open("a");
+        const other = open("b");
+        layer.addBlocker(() => gate.promise);
+        const asked = stack.dismiss(layer, "asked");
+        await stack.dismiss(layer, "forced", { force: true });
+        expect(await outcome(asked)).toBe(true);
+        expect(await outcome(stack.dismissAll("all", { mode }))).not.toBe(
+          "waits",
+        );
+        expect(await layer.promise.promise).toBe("forced");
+        expect(await other.promise.promise).toBe("all");
+        stack.settle(layer);
+        stack.settle(other);
+      }
+    });
+
+    it("dismissAll waits for the question on the screen, and ends when force takes it away", async () => {
+      for (const mode of ["skipBlocked", "stopAtBlocked"] as const) {
+        const { stack, open, gate } = asking();
+        const layer = open("a");
+        layer.addBlocker(() => gate.promise);
+        const all = stack.dismissAll("all", { mode });
+        expect(await outcome(all)).toBe("waits");
+        expect(layer.state.dismissing).toBe(true);
+        await stack.dismiss(layer, "forced", { force: true });
+        expect(await outcome(all)).not.toBe("waits");
+        expect(await layer.promise.promise).toBe("forced");
+        stack.settle(layer);
+      }
+    });
+
+    it("an answer that comes later changes nothing and asks no further blocker", async () => {
+      for (const answer of [true, false]) {
+        const { stack, open, gate } = asking();
+        const layer = open("a");
+        const asked: string[] = [];
+        layer.addBlocker(() => {
+          asked.push("first");
+          return gate.promise;
+        });
+        layer.addBlocker(() => asked.push("second") > 0);
+        const dismissed = stack.dismiss(layer, "asked");
+        await stack.dismiss(layer, "forced", { force: true });
+        const { state } = layer;
+        const events: string[] = [];
+        stack.onNotify = (e) => events.push(e.action);
+        gate.resolve(answer);
+        expect(await dismissed).toBe(true);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(layer.state).toBe(state);
+        expect(state.response).toBe("forced");
+        expect(asked).toEqual(["first"]);
+        expect(events).toEqual([]);
+        stack.settle(layer);
+      }
+    });
+
+    it("a blocker that closes its own layer by force ends the question", async () => {
+      const { stack, open } = asking();
+      const layer = open("a");
+      let asked = 0;
+      layer.addBlocker(() => stack.dismiss(layer, "forced", { force: true }));
+      layer.addBlocker(() => ++asked > 0);
+      expect(await stack.dismiss(layer, "asked")).toBe(true);
+      expect(await layer.promise.promise).toBe("forced");
+      expect(asked).toBe(0);
+      stack.settle(layer);
+    });
+
+    it("cancelled, drained from the queue or dropped by a failed load, it ends too", async () => {
+      const leave: Array<
+        (stack: ReturnType<typeof asking>["stack"]) => unknown
+      > = [
+        (stack) => stack.cancelAll(),
+        (stack) => stack.cancelQueued(["b"], "cancelled"),
+        (stack) => stack.dismissAll("all", { mode: "force" }),
+      ];
+      for (const run of leave) {
+        const { stack, open, gate } = asking("serial");
+        void open("a").promise.promise.catch(() => {});
+        const waiting = open("b");
+        waiting.addBlocker(() => gate.promise);
+        const asked = stack.dismiss(waiting, "asked");
+        await run(stack);
+        expect(await outcome(asked)).toBe(true);
+        expect(waiting.state.dismissing).toBe(false);
+        await stack.cancelAll();
+      }
+
+      const stack = new LayerStack<number, string>("s", {
+        scope: { strategy: "serial", onLoadError: "advance" },
+      });
+      let fail!: (error: Error) => void;
+      const layer = stack.open({
+        key: ["a"],
+        payload: 0,
+        loadFn: () => new Promise((_, reject) => (fail = reject)),
+      });
+      layer.addBlocker(() => new Promise<boolean>(() => {}));
+      const all = stack.dismissAll("all");
+      fail(new Error("gone"));
+      await expect(layer.promise.promise).rejects.toThrow("gone");
+      expect(await outcome(all)).not.toBe("waits");
+    });
+  });
+
+  it("without blockers, a dismissal takes no longer than two microtasks", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s");
+    const layer = stack.open({ key: ["a"], payload: { n: 1 } });
+    void stack.dismiss(layer, true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(stack.getSnapshot()).toHaveLength(0);
   });
 
   it("cancelQueued ignores blockers", async () => {

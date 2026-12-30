@@ -65,6 +65,7 @@ function Progress({ call, payload }: LayerComponentProps<{ pct: number }>) {
 | ------- | --- |
 | Replace content on repeat open | `upsert: true` on `open` / `layerOptions` |
 | Patch while mounted | `call.update(patch)` or `stack.update(layer, patch)` |
+| Patch while mounted or waiting | `update(patch)` on a handle; `{ id }` for one exact layer |
 | Dismiss the singleton | `call.dismiss()` or `stack.dismiss(layer)` |
 
 :::note

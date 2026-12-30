@@ -660,21 +660,19 @@ export function createStackHook<HostProps extends object = object>(
         mine.layer = layer;
         // Closed while it opened, before `mine.layer` was set.
         if (openedRef.current !== mine) stack.dismiss(layer, undefined as R);
-        void layer.promise.promise.then(
-          (response) => {
-            // A newer open has taken over.
-            if (latestRef.current !== mine) return;
+        void layer.left.promise.then((answer) => {
+          // No answer, or a newer open has taken over.
+          if (!answer || latestRef.current !== mine) return;
+          openedRef.current = null;
+          onResolvedRef.current?.(answer.response);
+        });
+        layer.promise.promise.catch((error: unknown) => {
+          // A failed load stays mounted, and closing must still dismiss it.
+          if (openedRef.current === mine && !stack.getLayer(layer.id))
             openedRef.current = null;
-            onResolvedRef.current?.(response);
-          },
-          (error: unknown) => {
-            // A failed load stays mounted, and closing must still dismiss it.
-            if (openedRef.current === mine && !stack.getLayer(layer.id))
-              openedRef.current = null;
-            // Real errors stay unhandled rejections, as with `void open()`.
-            if (!isLayerCancelledError(error)) throw error;
-          },
-        );
+          // Real errors stay unhandled rejections, as with `void open()`.
+          if (!isLayerCancelledError(error)) throw error;
+        });
       } else if (!props.open && openedRef.current) {
         const { stack, layer } = openedRef.current;
         if (layer) {

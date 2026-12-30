@@ -68,7 +68,7 @@ serial scope: later opens wait as `queued` (not mounted) — see `getQueuedSnaps
 - `queued` — serial scope only: waiting behind the occupying layer; not in `getSnapshot()`; visible via `getQueuedSnapshot()`.
 - `active` — mounted; component receives `call` (`end`/`dismiss`/`update`/`setRunning`/`settle`/`ended`/`index`/`stackSize`/`root`/`stackId`/`layerId`/`addBlocker`), `payload`, `data`, `error`, `phase`, `transition`, `actionStatus`, `dismissing`.
 - `dismissed` — caller's `await` resolved (`ended=true`); `transition: "exiting"` keeps the layer mounted for `exitingDelay` (or until `settle`); on removal, cached for `gcTime` so re-opening the same key restores `data` without re-running `loadFn`.
-- `error` — `loadFn` threw; the caller's `await` rejects.
+- `error` — `loadFn` threw; the caller's `await` rejects. The next `upsert` loads again in the same layer: back to `pending`, with a new promise. The layer keeps its id, its place in the stack, its blockers and its child stacks. A new `open` would go behind the queue.
 
 Three independent axes: `phase` (resolution), `transition` (animation — see § Transitions), and `actionStatus` (`idle` | `running`) for in-layer mutations.
 
@@ -98,6 +98,7 @@ Completion = **whichever fires first** of `{ delay elapsed, call.settle() }`:
 - `enteringDelay` — ms before `entering → settled` (default `0` = instant).
 - `exitingDelay` — ms before removal after dismiss (default `0` = instant).
 - `call.settle()` — imperative early finish: `entering → settled` (clears enter timer; `phase` untouched); `exiting → remove` (clears exit timer); no-op if already `settled`.
+- A layer closed while `entering` goes straight to `exiting` and stays there until it is removed.
 
 Delay `0` (default) flips the axis synchronously — no transition frame observed, backward compatible. Fixed CSS transitions: set `enteringDelay`/`exitingDelay`, skip `settle()`. Springs/variable duration: generous cap delay + `onTransitionEnd`/`onRest → call.settle()`.
 
@@ -125,7 +126,7 @@ call.end(...args: EndArgs<R>): Promise<boolean>;
 call.dismiss(...args: EndArgs<R>): Promise<boolean>;
 ```
 
-Response optional when `undefined extends R` (same gate as `PayloadArg`). Return value = "did it dismiss?". `{ force: true }` bypasses blockers. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately. Predicate throw/reject = veto (fail-closed; dev warning).
+Response optional when `undefined extends R` (same gate as `PayloadArg`). Return value = "did it dismiss?". `{ force: true }` bypasses blockers. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately, and the attempt that still waited ends with `true`. Predicate throw/reject = veto (fail-closed; dev warning).
 
 **Paths** — honor blockers: `end`/`dismiss` (user intent), also on a waiting layer named by instance or id, which keeps its place and holds the queue at its turn until they decide. Skip: `cancelQueued` (serial, never mounted), `cancelAll` (system teardown). **Layer-group cascade** (`onLayerDismiss` → `#drainChildStacks` → `cancelAll`) rejects child `open()` with `LayerCancelledError` — guard the parent instead.
 
@@ -138,6 +139,8 @@ Response optional when `undefined extends R` (same gate as `PayloadArg`). Return
 | `"force"`                 | bypass all blockers                               |
 
 Default configurable via `StackOptions.dismissAllMode` / `LayerClientOptions.defaultStackOptions`. Precedence: per-call `mode` > stack default > `"skipBlocked"`.
+
+`dismissAll` waits while a blocker is asked. If the layer leaves another way in the meantime, by force or by `cancelAll`, the question is over: `dismissAll` goes on, and a late answer changes nothing.
 
 **`dismissing`** — `LayerState.dismissing` (`true` while blockers are evaluated for a user-intent dismiss); back to `false` on veto or removal. Generic UI can disable the close button during async confirm. Veto is transient (via `Promise<boolean>`), not a persisted flag.
 
