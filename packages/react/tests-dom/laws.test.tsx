@@ -133,9 +133,11 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
     return setup.strict ? <StrictMode>{app}</StrictMode> : app;
   };
 
-  const closing = (layers: string[], answer?: number, cancel?: boolean) => {
+  const closing = (
+    what: Omit<Extract<Fact, { is: "close" }>, "is" | "close">,
+  ) => {
     const close = ++numbers;
-    tell({ is: "close", close, layers, answer, cancel });
+    tell({ is: "close", close, ...what });
     return (result?: boolean) => tell({ is: "done", close, result });
   };
   const onScreen = () =>
@@ -144,7 +146,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
     [...stack.getSnapshot(), ...stack.getQueuedSnapshot()].map((s) => s.id);
   const dismiss = (id: string) => {
     const answer = ++numbers;
-    const done = closing([id], answer);
+    const done = closing({ layers: [id], answer });
     void stack.dismiss(stack.getLayer(id)!, answer).then(done);
   };
 
@@ -194,14 +196,19 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
         return picked && dismiss(picked.id);
       }
       case "cancelAll": {
-        const done = closing(everything(), undefined, true);
+        const done = closing({ layers: everything(), cancel: true });
         void stack.cancelAll();
         return done();
       }
       case "dismissAll": {
         const answer = ++numbers;
-        const done = closing(everything(), answer);
-        return void stack.dismissAll(answer).then(() => done());
+        // The queue is drained without asking.
+        const waiting = stack.getQueuedSnapshot().map((s) => s.id);
+        const drained = closing({ layers: waiting, answer, force: true });
+        const mounted = stack.getSnapshot().map((s) => s.id);
+        const done = closing({ layers: mounted, answer, sweeps: "modal" });
+        void stack.dismissAll(answer).then(() => done());
+        return drained();
       }
       case "block": {
         const { says } = action;
@@ -242,9 +249,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
         const id = layerOf.get(item.app);
         if (!id) continue;
         tell({ is: "lets go", app: item.app, isClosed: now?.open === false });
-        const close = ++numbers;
-        tell({ is: "close", close, layers: [id], byApp: true });
-        tell({ is: "done", close });
+        closing({ layers: [id], byApp: true })();
       }
       rerender(tree());
       await new Promise((resolve) => void setImmediate(resolve));
