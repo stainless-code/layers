@@ -1499,6 +1499,28 @@ describe("LayerStack — owner and release", () => {
       }
   });
 
+  it("shows the content of the one that opened it last and still shows it", async () => {
+    const { stack, open } = setup();
+    const [a, b, c] = [{}, {}, {}];
+    const layer = open(a, 1, true);
+    layer.setPartial({ payload: 11 });
+    open(b, 2, true);
+    open(c, 3, true);
+    layer.setPartial({ payload: 33 });
+    stack.release(layer, b);
+    expect(layer.state.payload).toBe(33);
+    stack.release(layer, c, { final: true });
+    // With what was patched while it was the only one.
+    expect(stack.getSnapshot()[0]?.payload).toBe(11);
+    open(b, 4, true);
+    open(a, 5, true);
+    stack.release(layer, a);
+    expect(stack.getSnapshot()[0]?.payload).toBe(4);
+    stack.release(layer, b);
+    await tick();
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
   it("refused, it can be opened and closed again by the same or another owner", async () => {
     for (const final of [true, false])
       for (const again of ["same", "other"]) {

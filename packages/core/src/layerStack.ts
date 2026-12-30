@@ -197,7 +197,7 @@ export class LayerStack<
             });
           }
           if (opts.owner) {
-            this.#takeOver(existing, opts.owner);
+            this.#takeOver(existing, opts.owner, payload);
           }
           existing.setPartial({ payload });
           this.#flush();
@@ -224,7 +224,7 @@ export class LayerStack<
         exitingDelay: opts.exitingDelay,
         data,
       });
-      if (opts.owner) layer.owners.add(opts.owner);
+      if (opts.owner) layer.owners.set(opts.owner, payload);
 
       const commit = () => this.#commit(layer, loadFn);
 
@@ -347,8 +347,8 @@ export class LayerStack<
 
   /**
    * For adapters: a component that opened `layer` with `owner` no longer shows it. The
-   * layer stays as long as another owner shows it. The last one to let go dismisses it
-   * without a response.
+   * layer stays as long as another owner shows it, with the payload of the one that opened
+   * it last. The last one to let go dismisses it without a response.
    *
    * An owner that opens the layer again before the blockers have decided keeps it.
    *
@@ -360,7 +360,15 @@ export class LayerStack<
     owner: object,
     opts?: { final?: boolean },
   ): void {
-    if (!layer.owners.delete(owner) || layer.owners.size > 0) {
+    const shown = [...layer.owners.keys()].at(-1);
+    if (!layer.owners.delete(owner)) {
+      return;
+    }
+    if (layer.owners.size > 0) {
+      if (shown === owner) {
+        const payload = [...layer.owners.values()].at(-1) as P;
+        this.#setPayload(layer, payload);
+      }
       return;
     }
     layer.lastOwner = owner;
@@ -379,8 +387,12 @@ export class LayerStack<
       : layer.lastOwner === owner;
   }
 
-  #takeOver(layer: Layer<P, R, E, D>, owner: object): void {
-    layer.owners.add(owner);
+  #takeOver(layer: Layer<P, R, E, D>, owner: object, payload: P): void {
+    // Keep what the one shown so far has patched, in case it is shown again.
+    const shown = [...layer.owners.keys()].at(-1);
+    if (shown) layer.owners.set(shown, layer.state.payload);
+    layer.owners.delete(owner);
+    layer.owners.set(owner, payload);
     if (layer.released && !(layer.final && layer.lastOwner === owner)) {
       layer.released.resolve();
       layer.released = undefined;
@@ -680,9 +692,13 @@ export class LayerStack<
   }
 
   update(layer: Layer<P, R, E, D>, patch: Partial<P>): void {
+    this.#setPayload(layer, { ...layer.state.payload, ...patch });
+  }
+
+  #setPayload(layer: Layer<P, R, E, D>, payload: P): void {
     notifyManager.batch(() => {
       this.#dispatch("update", () => {
-        layer.setPartial({ payload: { ...layer.state.payload, ...patch } });
+        layer.setPartial({ payload });
         this.#flush();
       });
     });
