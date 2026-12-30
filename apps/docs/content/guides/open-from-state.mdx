@@ -153,7 +153,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 - **Somebody closes the dialog.** `onResolved` runs. Set your value back there, or `open` stays `true` while the dialog is gone. It opens again when `open` was `false` in between.
 - **The value goes away.** The dialog closes and answers with `undefined`. `onResolved` runs too, so check whether the address still is the one that you mean.
 - **Another photo while one is open.** A new `payload` alone doesn’t reach an open dialog. The `key` on `AppLayer` makes a new one for each photo.
-- **Unsaved work.** [A blocker](/guides/ask-before-closing) is asked here as well. After a no, the dialog stays although `open` is `false`.
+- **Unsaved work.** [A blocker](/guides/ask-before-closing) is asked here as well, also when the component with the `AppLayer` goes away. After a no, the dialog stays although `open` is `false`.
 - **Two parts of your app show the same one.** With `upsert: true` in the options, they share it. It stays until the last one lets go.
 
 ## Without AppLayer

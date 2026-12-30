@@ -18,11 +18,13 @@
 
 <!-- page: concepts/life-of-a-layer#transition -->
 
-| `transition` | What it means                                            |
-| ------------ | -------------------------------------------------------- |
-| `"entering"` | The first `enteringDelay` milliseconds                   |
-| `"settled"`  | It stands still. Without `enteringDelay`, it starts here |
-| `"exiting"`  | The last `exitingDelay` milliseconds                     |
+| `transition` | What it means                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------- |
+| `"entering"` | The first `enteringDelay` milliseconds                                                                     |
+| `"settled"`  | It stands still. Without `enteringDelay`, it starts here                                                   |
+| `"exiting"`  | The last `exitingDelay` milliseconds. Without one, those who listen hear of it once, and the layer is gone |
+
+The two don’t wait for each other. A layer can still be `"entering"` while its load is `"pending"`, or has already failed.
 
 `call.settle()` ends the movement early, for example [when your animation says that it is done](https://stainless-code.com/layers/guides/animate.md).
 
@@ -47,6 +49,8 @@
 3. The answer goes to the code that waits. A load that still runs is stopped. [Layers inside](https://stainless-code.com/layers/guides/one-inside-another.md) are cancelled.
 4. `phase` is `"dismissed"`, `transition` is `"exiting"`.
 5. The layer leaves the stack, and the next one in line appears.
+
+A [cancelled](https://stainless-code.com/layers/guides/close-everything.md) layer skips all of this. It is gone at once, and the code that waits gets an error instead of an answer.
 
 <!-- end -->
 

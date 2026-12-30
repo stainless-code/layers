@@ -205,6 +205,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 
 - **Escape closes the one on top.** The outer dialog stays.
 - **The outer one closes, and the inner one goes along,** however deep they are. The code that waits for the inner answer gets a [`LayerCancelledError`](/guides/errors) with the reason `parentDismiss`.
+- **Open the inner one while the outer one is there.** Afterwards, `open` of the group never ends: a [known fault](https://github.com/stainless-code/layers/issues/126).
 - **Two dialogs of the same kind don’t mix.** Each open dialog has a group of its own.
 
 ## Do I need a group?
