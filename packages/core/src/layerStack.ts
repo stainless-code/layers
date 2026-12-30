@@ -76,6 +76,8 @@ export class LayerStack<
       layer.setPartial({ phase: "dismissed", transition: "settled" }),
   });
   #blockers = new Set<StackBlockerFn>();
+  /** While a blocker is being called: its layer, and who was asked on the way there. */
+  #asking?: { layer: object; blockers: ReadonlySet<unknown> };
   /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
   #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
@@ -419,6 +421,10 @@ export class LayerStack<
   }
 
   #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
+    if (this.#asking?.layer === layer) {
+      // A blocker closes the layer itself. If it joined, it would wait for its own answer.
+      return this.#guardedDismiss(layer, r, this.#asking.blockers);
+    }
     if (layer.dismissPending) {
       return layer.dismissPending;
     }
@@ -430,20 +436,23 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
-    const { released } = layer;
-    const pending = this.#guardedDismiss(layer, r).finally(() => {
-      if (layer.dismissPending === pending) {
-        layer.dismissPending = undefined;
-      }
-    });
-    // A subscriber may have taken the layer back while it was told of the dismissal.
-    if (!released?.settled) layer.dismissPending = pending;
-    return pending;
+    // Set before a subscriber is told, so that one who closes the layer too joins in.
+    const pending = new ControlledPromise<boolean>();
+    layer.dismissPending = pending.promise;
+    void this.#guardedDismiss(layer, r)
+      .finally(() => {
+        if (layer.dismissPending === pending.promise) {
+          layer.dismissPending = undefined;
+        }
+      })
+      .then(pending.resolve, pending.reject);
+    return pending.promise;
   }
 
   async #guardedDismiss(
     layer: Layer<P, R, E, D>,
     response: R,
+    asked?: ReadonlySet<unknown>,
   ): Promise<boolean> {
     // Fresh read — concurrent force may dismiss while we await blockers.
     const alreadyDismissed = () => layer.state.phase === "dismissed";
@@ -458,7 +467,7 @@ export class LayerStack<
         this.#flush();
       });
     });
-    const vetoed = await this.#vetoed(layer, released);
+    const vetoed = await this.#vetoed(layer, released, asked);
     if (alreadyDismissed()) {
       return true;
     }
@@ -484,23 +493,30 @@ export class LayerStack<
   async #vetoed(
     layer: Layer<P, R, E, D>,
     released?: ControlledPromise<void>,
+    asked: ReadonlySet<unknown> = new Set(),
   ): Promise<boolean> {
-    const checks: Array<() => boolean | Promise<boolean>> = [
-      ...[...layer.blockers].map((fn) => () => fn()),
-      ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
-    ];
+    const checks: Array<readonly [unknown, () => boolean | Promise<boolean>]> =
+      [
+        ...[...layer.blockers].map((fn) => [fn, () => fn()] as const),
+        ...[...this.#blockers].map(
+          (fn) => [fn, () => fn(layer.state as LayerState)] as const,
+        ),
+      ].filter(([blocker]) => !asked.has(blocker));
     if (released && checks.length > 0) {
       // A component that mounts again does so at once. Ask only if none does.
       await Promise.resolve();
     }
-    for (const check of checks) {
+    for (const [blocker, check] of checks) {
       if (released?.settled || layer.state.phase === "dismissed") {
         return true;
       }
       let allowed: unknown;
       try {
         // A layer that leaves another way takes its question along: nobody can answer it.
-        allowed = await Promise.race([check(), layer.left.promise]);
+        allowed = await Promise.race([
+          this.#ask(check, { layer, blockers: new Set([...asked, blocker]) }),
+          layer.left.promise,
+        ]);
       } catch (error) {
         // Fail-closed: an errored predicate vetoes (protect user data).
         console.warn("[layers] blocker threw; treating as veto", error);
@@ -511,6 +527,19 @@ export class LayerStack<
       }
     }
     return false;
+  }
+
+  #ask(
+    check: () => boolean | Promise<boolean>,
+    asking: { layer: object; blockers: ReadonlySet<unknown> },
+  ): boolean | Promise<boolean> {
+    const outer = this.#asking;
+    this.#asking = asking;
+    try {
+      return check();
+    } finally {
+      this.#asking = outer;
+    }
   }
 
   #commitDismiss(layer: Layer<P, R, E, D>, response: R): void {
