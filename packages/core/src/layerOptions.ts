@@ -49,6 +49,8 @@ type PayloadFrom<P, C> = unknown extends P ? PayloadOf<C> : P;
 /** A schema keeps its own type, because `open` takes its input and not its output. */
 type ValidateOf<V> = V extends StandardSchemaV1 ? { validate: V } : unknown;
 
+type NamedOrUnknown<R> = [R] extends [never] ? unknown : R;
+
 /** Without a tag, `createLayer` says `unknown` and `client.open` says `void`. */
 type TagIfNamed<Key extends LayerKey, R> = [R] extends [never]
   ? Key
@@ -84,7 +86,12 @@ export function layerOptions<const Key extends LayerKey, P, D, C, V>(
     }) => Promise<D> | D;
   },
 ): OmitKeyof<
-  LayerOptions<PayloadFrom<P, C>, unknown, DefaultLayerError, D>,
+  LayerOptions<
+    PayloadFrom<P, C>,
+    NamedOrUnknown<AnswerOf<C>>,
+    DefaultLayerError,
+    D
+  >,
   "key" | (keyof ValidateOf<V> & "validate")
 > & { key: TagIfNamed<Key, AnswerOf<C>> } & ValidateOf<V>;
 /** With the payload alone, the answer has no type: `unknown` for a handle. */

@@ -34,7 +34,9 @@ const confirm = layerOptions({ key: ["confirm"], component: Confirm });
 const ok = await useLayer(confirm).open({ title: "Remove?" }); // boolean
 ```
 
-This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. `loadFn` gets the payload of the component too. If nobody names the answer or the payload, it stays `unknown`.
+This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. `loadFn` gets the payload of the component too. If nobody names the answer or the payload, it stays `unknown`. A component with `LayerComponentProps<Props>` has no answer, so there it is `void`.
+
+Up to TypeScript 5.4, a component that opens itself with these options may get an implicit `any` (TS7022, TS7023). Give the component a return type, or name the types: `layerOptions<Payload, Answer>`. From 5.5 on it just works.
 
 A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you a line like the one above.
 
@@ -56,7 +58,7 @@ The second one was a bug: the click event became the answer.
 
 **2. A payload that does not fit the component**
 
-It was `unknown`, so nobody noticed a missing or misspelled field.
+It was `unknown`, so nobody noticed a missing, misspelled or extra field, a `string | undefined` where the component wants a `string`, an extra key in `update`, or `client.open` without a payload.
 
 ```ts
 // before

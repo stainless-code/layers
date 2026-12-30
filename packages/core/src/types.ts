@@ -91,6 +91,10 @@ export interface LayerCallContext<P, R, RootProps = unknown> {
   readonly layerId: string;
 }
 
+/**
+ * What a layer component is given. `R` is the type of its answer; without one, the
+ * component has no answer (`void`).
+ */
 export interface LayerComponentProps<
   P = unknown,
   R = void,
@@ -124,6 +128,12 @@ export interface LayerOptions<
   /** Stable identity; same key + `upsert` → update existing instance. */
   // A tagged key, as `layerOptions` makes one, carries the types of answer and error.
   key: LayerKey | DataTag<LayerKey, R, E>;
+  /**
+   * Given to the outlet. `layerOptions` takes the payload and the answer from its props.
+   *
+   * Up to TypeScript 5.4, a component that opens itself with these options needs a return
+   * type, or the options need type arguments: `layerOptions<Payload, Answer>`.
+   */
   component?: LayerComponent;
   /** Enter duration in milliseconds; `call.settle()` finishes it early. @default 0 */
   enteringDelay?: number;
@@ -164,8 +174,11 @@ export type ResponseArgTuple<R, Opts> = undefined extends R
  */
 export type EndArgs<R> = ResponseArgTuple<R, DismissOptions>;
 
-/** `LayerStack.dismissAll` rest-args (same gate as {@link EndArgs}). */
-export type DismissAllArgs<R> = ResponseArgTuple<R, DismissAllOptions>;
+/**
+ * `LayerStack.dismissAll` rest-args. The response is always optional: a stack holds layers
+ * with different answers, and all of them hear the same one.
+ */
+export type DismissAllArgs<R> = [response?: R, opts?: DismissAllOptions];
 
 /** `cancelQueued` rest-args (same gate as {@link EndArgs}). */
 export type CancelQueuedArgs<R> = ResponseArgTuple<R, { id?: string }>;

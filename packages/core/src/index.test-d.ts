@@ -380,7 +380,9 @@ function dismissAllVoidOmitted() {
 void dismissAllVoidOmitted;
 declare const boolStack: LayerStack<{ n: number }, boolean>;
 function dismissAllBoolOmitted() {
-  // @ts-expect-error boolean response is required on dismissAll
+  void boolStack.dismissAll(false);
+  // @ts-expect-error not an answer
+  void boolStack.dismissAll("no");
   return boolStack.dismissAll();
 }
 void dismissAllBoolOmitted;
