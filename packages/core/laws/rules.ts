@@ -22,6 +22,7 @@ export const LAWS = {
     "layer stays open; caller re-issues after confirming",
     ARCHITECTURE,
   ],
+  said: ["Return `true` if dismissed, `false` if vetoed", GLOSSARY],
   asked: ["dedupes to the in-flight promise", ARCHITECTURE],
   forced: ["`force` wins immediately", ARCHITECTURE],
   over: ["the question is over", ARCHITECTURE],
@@ -135,9 +136,22 @@ export type Fact =
       drains?: boolean;
       /** `dismissAll` also takes what comes into the stack before it is done. */
       sweeps?: string;
+      /** A blocker makes it, the one that is asked question `from`. */
+      from?: number;
+      /** That blocker's answer waits for it. */
+      waits?: boolean;
+      /** The blocker had awaited something first, or was asked after another one. */
+      isAfterAwait?: boolean;
     }
   | { is: "done"; close: number; result?: boolean }
-  | { is: "asked"; ask: number; layer: string; isGone: boolean }
+  /** `blocker` tells them apart, where one of them can close a layer. */
+  | {
+      is: "asked";
+      ask: number;
+      layer: string;
+      isGone: boolean;
+      blocker?: number;
+    }
   /** A listener has thrown, and then its error has shown up where an app can see it. */
   | { is: "threw" | "reported" }
   /** A call, `by`, has thrown the error of a listener. */
@@ -171,6 +185,10 @@ export interface Broken {
   isDrained?: boolean;
   /** For `children`: all that stay were opened after the parent had gone. */
   isLate?: boolean;
+  /** For `asked`: a blocker of that layer has closed it, and not waited for that. */
+  isUnwaited?: boolean;
+  /** At the end: a blocker still waits for a close that it made after an `await`. */
+  isStuckLate?: boolean;
 }
 
 interface Known {
@@ -220,13 +238,15 @@ interface App {
 /** What a history breaks, in the order in which it does. */
 export function judge(facts: readonly Fact[]): Broken[] {
   const broken: Broken[] = [];
+  let isStuckLate = false;
   const must = (
     law: Law,
     isKept: boolean,
     why: string,
     about?: Omit<Broken, "law" | "why">,
   ) => {
-    if (!isKept) broken.push({ law, why, ...about });
+    if (!isKept)
+      broken.push({ law, why, ...(isStuckLate && { isStuckLate }), ...about });
   };
 
   const stacks = new Map<
@@ -253,7 +273,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
   /** A question is old once an `AppLayer` has shown its layer again, which can drop it. */
   const asks = new Map<
     number,
-    { layer: string; isOpen: boolean; isOld?: boolean }
+    { layer: string; isOpen: boolean; isOld?: boolean; blocker?: number }
   >();
   const apps = new Map<number, App>();
   /** The views of the last time somebody looked, so from before the call that is judged. */
@@ -329,6 +349,18 @@ export function judge(facts: readonly Fact[]): Broken[] {
         `${s.id} was closed, and is ${s.phase} again`,
       );
       if (s.phase === "dismissed") {
+        // Who has not answered yet may say no. A child goes with its parent.
+        const isAsked = [...asks.values()].some(
+          (a) => a.isOpen && !a.isOld && a.layer === s.id,
+        );
+        must(
+          "refused",
+          it.leftAt !== undefined ||
+            !isAsked ||
+            stacks.get(stack)?.parent !== undefined ||
+            isTaken(s.id),
+          `${s.id} has left while a blocker was still deciding about it`,
+        );
         it.leftAt ??= at;
         // A failed load under `advance` is taken out, and nobody has closed it.
         must(
@@ -405,9 +437,30 @@ export function judge(facts: readonly Fact[]): Broken[] {
     return (
       layer(id).isDropped ||
       (parent !== undefined && !isOpen(parent)) ||
-      closesOf(id).some((c) => c.force || c.cancel)
+      closesOf(id).some((c) => c.force || c.cancel) ||
+      // Who closes its own layer asks the others once more. They may say no to that one,
+      // after they have said yes to the close that was asked first.
+      closedByItsOwn(id).length > 0
     );
   }
+
+  /** The closes of `id` that one of its own blockers has made. */
+  function closedByItsOwn(id: string) {
+    return closesOf(id).filter(
+      (c) => c.from !== undefined && asks.get(c.from)?.layer === id,
+    );
+  }
+
+  /** See `isStuckLate`. */
+  const waitsLate = () =>
+    [...closes.values()].some(
+      (c) =>
+        c.waits &&
+        !c.isDone &&
+        // `dismissAll` comes to all but its first layer only after an `await`.
+        (c.isAfterAwait ||
+          (c.sweeps !== undefined && c.layers.length + c.swept.length > 1)),
+    );
 
   /** An answer that somebody gave to `id`, and that no blocker has refused. */
   function judgeAnswer(law: Law, id: string, answer: unknown, who: string) {
@@ -465,6 +518,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
         `close ${close} (number ${id}) still waits, and no blocker is being asked about a layer that is open`,
       );
     }
+    for (const c of closes.values())
+      for (const id of c.result === true ? c.layers : [])
+        must(
+          "said",
+          !isOpen(id),
+          `dismiss() says true, and ${id} is still open`,
+        );
     for (const c of closes.values())
       for (const id of c.force ? c.layers : [])
         must(
@@ -686,15 +746,27 @@ export function judge(facts: readonly Fact[]): Broken[] {
           !fact.isGone,
           `a blocker was asked about ${fact.layer}, which has left`,
         );
+        // A blocker that closes its own layer has the others asked while it is asked, but
+        // is not asked a second time itself.
+        const isItsOwn = closedByItsOwn(fact.layer).some((c) => {
+          const closing = asks.get(c.from!)!;
+          return closing.isOpen && closing.blocker !== fact.blocker;
+        });
         must(
           "asked",
-          ![...asks.values()].some(
-            (a) =>
-              a.isOpen && !a.isOld && a.layer === fact.layer && isOpen(a.layer),
-          ),
+          isItsOwn ||
+            ![...asks.values()].some(
+              (a) =>
+                a.isOpen &&
+                !a.isOld &&
+                a.layer === fact.layer &&
+                isOpen(a.layer),
+            ),
           `a blocker is asked about ${fact.layer} while one is already being asked`,
+          { isUnwaited: closedByItsOwn(fact.layer).some((c) => !c.waits) },
         );
-        asks.set(fact.ask, { layer: fact.layer, isOpen: true });
+        const { layer: about, blocker } = fact;
+        asks.set(fact.ask, { layer: about, blocker, isOpen: true });
         // Whoever asks again may get another answer.
         layer(fact.layer).isRefused = false;
         break;
@@ -806,6 +878,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
         for (const [stack, view] of Object.entries(fact.views))
           see(stack, view, fact.at);
         looked = { ...views };
+        isStuckLate = fact.is === "end" && waitsLate();
         if (fact.is === "now") {
           check?.();
           check = undefined;

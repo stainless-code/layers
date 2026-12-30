@@ -66,6 +66,18 @@ const ACTION = fc.oneof(
     where: one("layer", "layer", "stack"),
     says: one("asks", "asks", "asks", "yes", "no", "throws"),
   }),
+  // A blocker that closes its own layer or another one, in this stack or the other.
+  act(4, {
+    do: one("block"),
+    of,
+    where: one("layer", "layer", "stack"),
+    says: one("asks", "yes", "yes", "yes", "no"),
+    closes: fc.record({
+      to: one("own", "own", 0, 0, 1, 1, 2),
+      how: one("dismiss", "dismiss", "dismiss", "force", "dismissAll"),
+      waits: one(true, true, false),
+    }),
+  }),
   act(1, { do: one("unblock"), of }),
   act(5, { do: one("answer"), of, says: one("yes", "yes", "no", "throws") }),
   act(3, { do: one("load"), of, ok: often }),
@@ -87,6 +99,7 @@ const COMMAND = "bun test packages/core/src/laws.test.ts";
 
 interface Ticket {
   law: Law;
+  setup?: Partial<Setup>;
   /** Short histories that show it. Once it is fixed, they hold. */
   shows: object[][];
   /**
@@ -122,6 +135,11 @@ const waiting = (...after: object[]) => [
   ...after,
 ];
 const dismissed = { do: "dismiss", by: "layer" };
+/** A blocker that closes `to` and waits for it. */
+const closing = (
+  to: "own" | number,
+  { how = "dismiss", says = "yes", of = 0, waits = true } = {},
+) => ({ do: "block", of, says, closes: { to, how, waits } });
 
 /** What the rules have found. */
 const TICKETS: Record<string, Ticket> = {
@@ -153,6 +171,49 @@ const TICKETS: Record<string, Ticket> = {
       !!isFromQueue &&
       (law === "turnedAway" || (law === "children" && !!(isDrained || isLate))),
   },
+  "#149 a blocker that waits for a close that it makes after an await": {
+    law: "refused",
+    setup: { one: "parallel" },
+    shows: [
+      // Its own layer, after an await.
+      [
+        { do: "open" },
+        closing("own", { says: "asks" }),
+        dismissed,
+        { do: "answer", says: "yes" },
+      ],
+      // Its own layer, by `dismissAll`, which comes to another one first.
+      [
+        { do: "open" },
+        { do: "open" },
+        closing("own", { of: 1, how: "dismissAll" }),
+        { ...dismissed, of: 1 },
+      ],
+      // Two layers, and the second blocker of one of them closes the other.
+      [
+        { do: "open" },
+        { do: "open" },
+        closing(1, { of: 0 }),
+        { do: "block", of: 1, says: "yes" },
+        closing(0, { of: 1 }),
+        dismissed,
+      ],
+    ],
+    mayBreak: ({ isStuckLate }) => !!isStuckLate,
+  },
+  "no ticket yet: a blocker that closes its own layer without waiting has the others asked twice":
+    {
+      law: "asked",
+      shows: [
+        [
+          { do: "open" },
+          closing("own", { waits: false }),
+          { do: "block", where: "stack", says: "asks" },
+          dismissed,
+        ],
+      ],
+      mayBreak: ({ law, isUnwaited }) => law === "asked" && !!isUnwaited,
+    },
   "#127 a subscriber that closes while it is told of `dismissing` asks twice": {
     law: "asked",
     shows: [
@@ -210,12 +271,13 @@ describe("the rules of Layers", () => {
     throw errorInstance;
   }, 3_600_000);
 
-  for (const [name, { law, shows, mayBreak }] of Object.entries(TICKETS))
+  for (const [name, ticket] of Object.entries(TICKETS)) {
+    const { law, setup, shows, mayBreak } = ticket;
     it(`${mayBreak ? `still breaks "${law}". If only some still do, the fix is half` : "holds"}: ${name}`, async () => {
       const broken = [];
       for (const actions of shows) {
         const facts = await play(
-          { one: "block", two: "block", gc: false },
+          { one: "block", two: "block", gc: false, ...setup },
           actions.map((action) => {
             const whole = {
               rest: true,
@@ -234,6 +296,7 @@ describe("the rules of Layers", () => {
       }
       expect(broken).toEqual(shows.map(() => (mayBreak ? true : "")));
     });
+  }
 
   it("are promised in the words that they quote", () => {
     for (const [words, place] of Object.values(LAWS)) {

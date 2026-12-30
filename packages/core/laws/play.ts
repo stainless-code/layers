@@ -60,11 +60,16 @@ export type Action = { rest: boolean } & (
   | { do: "cancelQueued"; of: number; byId: boolean }
   | { do: "dismissAll"; stack: number; mode: DismissAllMode }
   | { do: "cancelAll"; stack: number }
+  /**
+   * With `closes`, the blocker closes a layer before it says so, the first time it is
+   * asked. With "asks", it does that once it has its answer, so after an `await`.
+   */
   | {
       do: "block";
       of: number;
       where: "layer" | "stack";
       says: "asks" | "yes" | "no" | "throws";
+      closes?: Closes;
     }
   | { do: "unblock"; of: number }
   /** Answers one blocker that asks. */
@@ -77,6 +82,14 @@ export type Action = { rest: boolean } & (
   /** From now on a listener throws whenever it is called. */
   | { do: "throws"; from: Thrower }
 );
+
+/** What a blocker closes: the layer it is asked about, or one picked like `of`. */
+export interface Closes {
+  to: "own" | number;
+  how: "dismiss" | "force" | "dismissAll";
+  /** Whether the blocker's answer waits for that close. */
+  waits: boolean;
+}
 
 /** Of a stack, of `subscribeNotify`, or of `subscribeStacks`. */
 export type Thrower = "subscribe" | "notify" | "stacks";
@@ -159,6 +172,8 @@ export async function play(
     id: number;
     say: (says: "yes" | "no" | "throws") => void;
     layer: AnyLayer;
+    /** Its blocker closes a layer once it is answered. */
+    isToClose: boolean;
   }[] = [];
   const loads: {
     layer: () => AnyLayer | undefined;
@@ -176,6 +191,16 @@ export async function play(
   let isQuiet = true;
   /** A subscriber acts in the middle of a change, where snapshots are not all new yet. */
   let isNested = false;
+  /** How many calls that close a layer are running: a blocker they ask is asked at once. */
+  let closingNow = 0;
+  const calling = <T>(work: () => T): T => {
+    closingNow++;
+    try {
+      return work();
+    } finally {
+      closingNow--;
+    }
+  };
   let numbers = 0;
   const next = () => ++numbers;
 
@@ -408,12 +433,70 @@ export async function play(
       });
   };
 
+  /** Asks all of a stack to close, and writes down what that does to each of them. */
+  const dismissAll = (
+    stack: AnyStack,
+    mode: DismissAllMode,
+    by?: { from: number; waits: boolean; isAfterAwait: boolean },
+  ): Promise<void> => {
+    const { mounted, waiting } = openIn(stack);
+    const answer = next();
+    // The queue is drained without mounting and without asking.
+    const drained = closing({
+      layers: waiting,
+      answer,
+      force: true,
+      drains: true,
+    });
+    const done = closing({
+      layers: mounted,
+      answer,
+      force: mode === "force",
+      sweeps: stack.id,
+      ...by,
+    });
+    const closed = calling(() => stack.dismissAll(answer, { mode })).then(
+      () => done(),
+      escaped("dismissAll"),
+    );
+    drained();
+    return closed;
+  };
+
+  /** What a blocker that is asked about `of` closes. */
+  const closeFrom = (
+    of: AnyLayer,
+    { to, how }: Closes,
+    by: { from: number; waits: boolean; isAfterAwait: boolean },
+  ): Promise<unknown> | undefined => {
+    const here = layers.filter(({ layer }) => isHere(layer.id));
+    const pool = to !== "own" && to < 6 && here.length > 0 ? here : layers;
+    const picked =
+      to === "own"
+        ? layers.find((l) => l.layer === of)
+        : pool[to % (pool.length || 1)];
+    if (!picked) return;
+    const { layer, stack } = picked;
+    if (how === "dismissAll") return dismissAll(stack, "skipBlocked", by);
+    const answer = next();
+    const force = how === "force";
+    const done = closing({ layers: [layer.id], answer, force, ...by });
+    return calling(() => stack.dismiss(layer, answer, { force })).then(
+      done,
+      escaped("dismiss"),
+    );
+  };
+
   const addBlocker = (
     layer: AnyLayer,
     stack: AnyStack,
     where: "layer" | "stack",
     says: "asks" | "yes" | "no" | "throws",
+    closes?: Closes,
   ) => {
+    // Only once, or two of them could close each other's layers for ever.
+    let toClose = closes;
+    const blocker = next();
     const ask = (of: AnyLayer): boolean | Promise<boolean> => {
       const id = next();
       tell({
@@ -421,23 +504,35 @@ export async function play(
         ask: id,
         layer: of.id,
         isGone: of.state.phase === "dismissed",
+        blocker,
       });
-      const decide = (allow: boolean) =>
-        tell({ is: "decided", ask: id, allow });
-      if (isWinding || says === "yes") return (decide(true), true);
-      if (says === "no") return (decide(false), false);
-      if (says === "throws") {
-        decide(false);
-        throw new Error("blocker");
-      }
+      const isAfterAwait = says === "asks" || closingNow === 0;
+      const decide = (how: "yes" | "no" | "throws") => {
+        tell({ is: "decided", ask: id, allow: how === "yes" });
+        if (how === "throws") throw new Error("blocker");
+        return how === "yes";
+      };
+      const answer = (how: "yes" | "no" | "throws") => {
+        const does = toClose;
+        toClose = undefined;
+        if (!does) return decide(how);
+        const { waits } = does;
+        const closed = closeFrom(of, does, { from: id, waits, isAfterAwait });
+        return waits && closed ? closed.then(() => decide(how)) : decide(how);
+      };
+      if (isWinding) return decide("yes");
+      if (says !== "asks") return answer(says);
       return new Promise((resolve, reject) =>
         asks.push({
           id,
           layer: of,
+          isToClose: !!toClose,
           say: (how) => {
-            decide(how === "yes");
-            if (how === "throws") reject(new Error("blocker"));
-            else resolve(how === "yes");
+            try {
+              resolve(answer(how));
+            } catch (error) {
+              reject(error as Error);
+            }
           },
         }),
       );
@@ -474,8 +569,8 @@ export async function play(
     }
     if (action.do === "cancelAll" || action.do === "dismissAll") {
       const stack = [...stacks.values()][action.stack % stacks.size]!;
-      const { mounted, waiting } = openIn(stack);
       if (action.do === "cancelAll") {
+        const { mounted, waiting } = openIn(stack);
         const done = closing({
           layers: [...mounted, ...waiting],
           cancel: true,
@@ -484,29 +579,13 @@ export async function play(
         void stack.cancelAll().catch(escaped("cancelAll"));
         return done();
       }
-      const answer = next();
-      const isForced = action.mode === "force";
-      // The queue is drained without mounting and without asking.
-      const drained = closing({
-        layers: waiting,
-        answer,
-        force: true,
-        drains: true,
-      });
-      const done = closing({
-        layers: mounted,
-        answer,
-        force: isForced,
-        sweeps: stack.id,
-      });
-      void stack
-        .dismissAll(answer, { mode: action.mode })
-        .then(() => done(), escaped("dismissAll"));
-      return drained();
+      return void dismissAll(stack, action.mode);
     }
     if (action.do === "answer") {
       const [ask] = asks.splice(action.of % (asks.length || 1), 1);
       if (!ask) return;
+      // What its blocker closes now may change a stack.
+      if (ask.isToClose) return ask.say(action.says);
       return onLayer(
         ask.layer,
         "a late answer",
@@ -587,13 +666,14 @@ export async function play(
           answer,
           force,
         });
-        const closed =
+        const closed = calling(() =>
           by === "layer"
             ? stack.dismiss(layer, answer, { force })
             : handle.dismiss(answer, {
                 force,
                 ...(by === "id" && { id: layer.id }),
-              });
+              }),
+        );
         return void closed.then(done, escaped("dismiss"));
       }
       case "cancelQueued": {
@@ -626,7 +706,13 @@ export async function play(
         );
       }
       case "block": {
-        return addBlocker(layer, stack, action.where, action.says);
+        return addBlocker(
+          layer,
+          stack,
+          action.where,
+          action.says,
+          action.closes,
+        );
       }
     }
   }
@@ -652,7 +738,10 @@ export async function play(
       for (const { stack, layer } of open) {
         const answer = next();
         const done = closing({ layers: [layer.id], answer });
-        void stack.dismiss(layer, answer).then(done, escaped("dismiss"));
+        void calling(() => stack.dismiss(layer, answer)).then(
+          done,
+          escaped("dismiss"),
+        );
       }
       await rest();
     }
