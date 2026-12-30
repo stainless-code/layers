@@ -187,8 +187,13 @@ export interface Broken {
   isLate?: boolean;
   /** For `asked`: a blocker of that layer has closed it, and not waited for that. */
   isUnwaited?: boolean;
-  /** At the end: a blocker still waits for a close that it made after an `await`. */
+  /** At the end: a blocker still waits for a close that it made after an `await`, */
   isStuckLate?: boolean;
+  /**
+   * or for one of a layer that somebody else had begun to close, and whose own blockers
+   * had not been asked yet.
+   */
+  isStuckEarly?: boolean;
 }
 
 interface Known {
@@ -210,6 +215,8 @@ interface Known {
   needs?: "cached" | "retried";
 }
 type Close = Extract<Fact, { is: "close" }> & {
+  /** See `isStuckEarly`. */
+  isEarly: boolean;
   swept: string[];
   since: number;
   /** `undefined` while its promise is not settled. */
@@ -238,15 +245,14 @@ interface App {
 /** What a history breaks, in the order in which it does. */
 export function judge(facts: readonly Fact[]): Broken[] {
   const broken: Broken[] = [];
-  let isStuckLate = false;
+  let stuck: Pick<Broken, "isStuckLate" | "isStuckEarly"> = {};
   const must = (
     law: Law,
     isKept: boolean,
     why: string,
     about?: Omit<Broken, "law" | "why">,
   ) => {
-    if (!isKept)
-      broken.push({ law, why, ...(isStuckLate && { isStuckLate }), ...about });
+    if (!isKept) broken.push({ law, why, ...stuck, ...about });
   };
 
   const stacks = new Map<
@@ -451,16 +457,24 @@ export function judge(facts: readonly Fact[]): Broken[] {
     );
   }
 
-  /** See `isStuckLate`. */
-  const waitsLate = () =>
-    [...closes.values()].some(
-      (c) =>
-        c.waits &&
-        !c.isDone &&
-        // `dismissAll` comes to all but its first layer only after an `await`.
-        (c.isAfterAwait ||
-          (c.sweeps !== undefined && c.layers.length + c.swept.length > 1)),
-    );
+  /** Which blockers still wait for a close that they make, and why that is known. */
+  function whoIsStuck() {
+    const waiting = [...closes.values()].filter((c) => c.waits && !c.isDone);
+    return {
+      // `dismissAll` comes to all but its first layer only after an `await`.
+      isStuckLate: waiting.some(
+        (c) =>
+          c.isAfterAwait ||
+          (c.sweeps !== undefined && c.layers.length + c.swept.length > 1),
+      ),
+      isStuckEarly: waiting.some((c) => c.isEarly),
+    };
+  }
+
+  /** Whether somebody is closing `id`, and none of its blockers is being asked yet. */
+  const isAboutToAsk = (id: string) =>
+    closesOf(id).some((c) => !c.isDone && !c.force && !c.cancel) &&
+    ![...asks.values()].some((a) => a.isOpen && a.layer === id);
 
   /** An answer that somebody gave to `id`, and that no blocker has refused. */
   function judgeAnswer(law: Law, id: string, answer: unknown, who: string) {
@@ -725,7 +739,10 @@ export function judge(facts: readonly Fact[]): Broken[] {
         break;
       }
       case "close": {
-        closes.set(fact.close, { ...fact, since, swept: [], isDone: false });
+        const isEarly =
+          fact.from !== undefined && fact.layers.some(isAboutToAsk);
+        const close = { ...fact, since, swept: [], isDone: false, isEarly };
+        closes.set(fact.close, close);
         break;
       }
       case "done": {
@@ -878,7 +895,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
         for (const [stack, view] of Object.entries(fact.views))
           see(stack, view, fact.at);
         looked = { ...views };
-        isStuckLate = fact.is === "end" && waitsLate();
+        stuck = fact.is === "end" ? whoIsStuck() : {};
         if (fact.is === "now") {
           check?.();
           check = undefined;
@@ -902,6 +919,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
             close: -since,
             layers: [old.layer],
             byApp: true,
+            isEarly: false,
             since,
             swept: [],
             isDone: true,

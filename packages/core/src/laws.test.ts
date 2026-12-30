@@ -214,6 +214,21 @@ const TICKETS: Record<string, Ticket> = {
       ],
       mayBreak: ({ law, isUnwaited }) => law === "asked" && !!isUnwaited,
     },
+  "no ticket yet: two blockers that close each other's layer hang when a listener closes the second":
+    {
+      law: "refused",
+      shows: [
+        [
+          { do: "open" },
+          { do: "open", stack: 1 },
+          closing(1, { of: 0 }),
+          closing(0, { of: 1 }),
+          { do: "listen", does: { ...dismissed, of: 1 } },
+          dismissed,
+        ],
+      ],
+      mayBreak: ({ isStuckEarly }) => !!isStuckEarly,
+    },
   "#127 a subscriber that closes while it is told of `dismissing` asks twice": {
     law: "asked",
     shows: [
