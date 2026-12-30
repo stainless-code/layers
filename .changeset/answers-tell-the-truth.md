@@ -36,7 +36,11 @@ const ok = await useLayer(confirm).open({ title: "Remove?" }); // boolean
 
 This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. `loadFn` gets the payload of the component too. If nobody names the answer or the payload, it stays `unknown`. A component with `LayerComponentProps<Props>` has no answer, so there it is `void`.
 
-Up to TypeScript 5.4, a component that opens itself with these options may get an implicit `any` (TS7022, TS7023). Give the component a return type, or name the types: `layerOptions<Payload, Answer>`. From 5.5 on it just works.
+If a component uses its own handle and returns something that depends on it, TypeScript may report an implicit `any` (TS7022, TS7023). That happens with a function up to TypeScript 5.4, and with `memo`, `forwardRef` or Vue's `defineComponent` in every version. Give the function a return type:
+
+```tsx
+const Confirm = memo(function Confirm(props: Props): ReactNode { … });
+```
 
 A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you a line like the one above.
 
@@ -68,7 +72,7 @@ confirm.open({ titel: "Remove?" });
 confirm.open({ title: "Remove?" });
 ```
 
-If `layerOptions` has a schema for `validate` and no type arguments, `open` takes the input of the schema now. It took the output, which the schema then refused if the two differ. And a payload that may be `undefined` can be left out: `open()`.
+A payload that may be `undefined` can be left out now: `open()`.
 
 **3. `onResolved` of an `AppLayer` may get `undefined`** (React, Preact, Solid, Vue, Lit)
 

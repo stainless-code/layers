@@ -539,23 +539,26 @@ export function _loadFnKnowsThePayload() {
   void createLayer(own, client).open({ title: "a" });
 }
 
-/** With a schema, `open` takes its input, in the options and next to them. */
+/** With a schema next to the options, `open` takes its input. */
 export function _schemaTakesItsInput() {
   const component = (_props: LayerComponentProps<{ id: number }, boolean>) =>
     null;
-  const options = layerOptions({ key: ["a"], component, validate: idSchema });
-  const next = {
-    ...layerOptions({ key: ["a"], component }),
-    validate: idSchema,
-  };
-  for (const handle of [
-    createLayer(options, client),
-    createLayer(next, client),
-  ]) {
-    const answer = handle.open({ id: "1" });
-    const isAnswer: Equal<typeof answer, Promise<boolean>> = true;
-    void isAnswer;
-    // @ts-expect-error the output of the schema
-    void handle.open({ id: 1 });
-  }
+  const options = layerOptions({ key: ["a"], component });
+  const handle = createLayer({ ...options, validate: idSchema }, client);
+  const answer = handle.open({ id: "1" });
+  const isAnswer: Equal<typeof answer, Promise<boolean>> = true;
+  void isAnswer;
+  // @ts-expect-error the output of the schema
+  void handle.open({ id: 1 });
+}
+
+/** Props typed as `any` name no answer. */
+export function _anyPropsNameNothing() {
+  const component = (_props: any) => null;
+  const options = layerOptions({ key: ["a"], component });
+  const opened = client.open(options);
+  const isVoid: Equal<typeof opened, Promise<void>> = true;
+  const answer = createLayer(options, client).open();
+  const isUnknown: Equal<typeof answer, Promise<unknown>> = true;
+  return [isVoid, isUnknown];
 }

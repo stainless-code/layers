@@ -73,6 +73,10 @@ function RemoveButton() {
 }
 ```
 
+## Troubleshooting
+
+**TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `JSX.Element`. This is needed only up to TypeScript 5.4.
+
 ## Docs
 
 - [Solid adapter](https://stainless-code.com/layers/adapters/solid)

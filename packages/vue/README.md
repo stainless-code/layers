@@ -80,6 +80,10 @@ async function handleRemove() {
 </template>
 ```
 
+## Troubleshooting
+
+**TS7022, TS7023 or TS7024, "implicitly has type 'any'".** A component made with `defineComponent` uses its own handle, and what it renders depends on it. Give its `setup` a return type, like `() => VNode | null`. A `.vue` file does not need it.
+
 ## Docs
 
 - [Vue adapter](https://stainless-code.com/layers/adapters/vue)

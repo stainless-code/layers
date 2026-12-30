@@ -185,6 +185,9 @@ jobs:
       - name: Run the type tests against the built types
         run: bun run typecheck:published
 
+      - name: Schema libraries on the oldest and the newest TypeScript
+        run: bun run typecheck:versions
+
       - name: Compile the examples of the READMEs
         run: bun run check:readmes
 

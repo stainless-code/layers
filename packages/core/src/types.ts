@@ -131,8 +131,8 @@ export interface LayerOptions<
   /**
    * Given to the outlet. `layerOptions` takes the payload and the answer from its props.
    *
-   * Up to TypeScript 5.4, a component that opens itself with these options needs a return
-   * type, or the options need type arguments: `layerOptions<Payload, Answer>`.
+   * TS7022 or TS7023 ("implicitly has type 'any'")? The component uses its own handle and
+   * returns something that depends on it. Give the function a return type.
    */
   component?: LayerComponent;
   /** Enter duration in milliseconds; `call.settle()` finishes it early. @default 0 */

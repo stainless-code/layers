@@ -1,5 +1,4 @@
 import type { DataTag } from "./dataTag";
-import type { StandardSchemaV1 } from "./standardSchema";
 import type {
   DefaultLayerError,
   LayerCallContext,
@@ -28,10 +27,15 @@ type Fields<Instance> = {
     ("call" | "payload")]: Instance[K] extends () => infer V ? V : Instance[K];
 };
 
-/** The answer that a component types with its `call`; `never` if it names none. */
+/**
+ * The answer that a component types with its `call`; `never` if it names none. `unknown`
+ * or the `any` of a `ComponentType<any>` is no name.
+ */
 type AnswerOf<C> =
   PropsOf<C> extends { call: LayerCallContext<infer _P, infer R, infer _Root> }
-    ? R
+    ? unknown extends R
+      ? never
+      : R
     : never;
 
 /** The payload that a component types with `payload` or else with its `call`. */
@@ -45,9 +49,6 @@ type PayloadOf<C> = "payload" extends keyof PropsOf<C>
 
 /** What `validate` or `loadFn` says about the payload goes before the component. */
 type PayloadFrom<P, C> = unknown extends P ? PayloadOf<C> : P;
-
-/** A schema keeps its own type, because `open` takes its input and not its output. */
-type ValidateOf<V> = V extends StandardSchemaV1 ? { validate: V } : unknown;
 
 type NamedOrUnknown<R> = [R] extends [never] ? unknown : R;
 
@@ -75,15 +76,16 @@ type TagIfNamed<Key extends LayerKey, R> = [R] extends [never]
  * //    ^? boolean
  * ```
  */
-export function layerOptions<const Key extends LayerKey, P, D, C, V>(
+export function layerOptions<const Key extends LayerKey, P, D, C>(
   options: OmitKeyof<LayerOptions<P, void, DefaultLayerError, D>, "loadFn"> & {
     key: Key;
     component?: C;
-    validate?: V;
-    loadFn?: (ctx: {
-      payload: PayloadFrom<P, C>;
-      signal: AbortSignal;
-    }) => Promise<D> | D;
+    // Two objects, so that `P` is inferred from a `loadFn` that names its payload.
+    loadFn?: (
+      ctx: { payload: P; signal: AbortSignal } & {
+        payload: unknown extends P ? PayloadOf<C> : unknown;
+      },
+    ) => Promise<D> | D;
   },
 ): OmitKeyof<
   LayerOptions<
@@ -92,8 +94,8 @@ export function layerOptions<const Key extends LayerKey, P, D, C, V>(
     DefaultLayerError,
     D
   >,
-  "key" | (keyof ValidateOf<V> & "validate")
-> & { key: TagIfNamed<Key, AnswerOf<C>> } & ValidateOf<V>;
+  "key"
+> & { key: TagIfNamed<Key, AnswerOf<C>> };
 /** With the payload alone, the answer has no type: `unknown` for a handle. */
 export function layerOptions<P>(
   options: LayerOptions<P> & { key: LayerKey },
