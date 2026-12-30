@@ -33,6 +33,8 @@ Use serial scope for one-at-a-time flows — onboarding steps, queued confirms, 
 
 **`upsert`** — with `upsert: true` on `layerOptions` (or via handle `.upsert(payload)`), reusing the key of a mounted or waiting layer replaces its payload instead of stacking. A layer that is already leaving is not reused; a new one opens. While blockers still decide about a dismissal, `upsert` updates that layer; if they allow it, both callers get the same answer. Ideal for singleton toasts, snackbars, or progress indicators.
 
+If the layer's `loadFn` has failed, `upsert` tries again: the same layer goes back to `pending`, loads with the `loadFn` and payload of this call, and the promise you get back belongs to the new attempt. An `AppLayer` that opened the layer hears the answer in `onResolved`, whoever tried again. While a load still runs, `upsert` starts no second one.
+
 **`update`** — patch the payload of a mounted or waiting layer (`stack.update(layer, patch)` or `call.update(patch)`). The stack API takes a **layer instance**. A handle's `.update(patch)` reaches the topmost live layer with the key. It reaches a waiting layer only if no layer with the key is mounted, not even a leaving one; then it is the newest. `.update(patch, { id })` reaches exactly that layer, mounted or waiting.
 
 ## gcTime — dismissed-layer cache

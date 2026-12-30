@@ -111,7 +111,7 @@ While its blockers decide, a waiting layer keeps its place and does not mount. W
 
 ## Handle failed loads
 
-By default (`onLoadError: "block"`), a rejecting `loadFn` leaves `phase: "error"` mounted. That layer still occupies the lane — queued work waits, and further opens queue — until you dismiss it from error UI or `catch`.
+By default (`onLoadError: "block"`), a rejecting `loadFn` leaves `phase: "error"` mounted. That layer still occupies the lane — queued work waits, and further opens queue — until you dismiss it from error UI or `catch`. An `upsert` with its key loads it again without losing its place.
 
 For a silent skip (remove the failed layer and drain the next queued open):
 

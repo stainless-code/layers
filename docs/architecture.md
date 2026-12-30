@@ -68,7 +68,7 @@ serial scope: later opens wait as `queued` (not mounted) — see `getQueuedSnaps
 - `queued` — serial scope only: waiting behind the occupying layer; not in `getSnapshot()`; visible via `getQueuedSnapshot()`.
 - `active` — mounted; component receives `call` (`end`/`dismiss`/`update`/`setRunning`/`settle`/`ended`/`index`/`stackSize`/`root`/`stackId`/`layerId`/`addBlocker`), `payload`, `data`, `error`, `phase`, `transition`, `actionStatus`, `dismissing`.
 - `dismissed` — caller's `await` resolved (`ended=true`); `transition: "exiting"` keeps the layer mounted for `exitingDelay` (or until `settle`); on removal, cached for `gcTime` so re-opening the same key restores `data` without re-running `loadFn`.
-- `error` — `loadFn` threw; the caller's `await` rejects.
+- `error` — `loadFn` threw; the caller's `await` rejects. The next `upsert` loads again in the same layer: back to `pending`, with a new promise. The layer keeps its id, its place in the stack, its blockers and its child stacks. A new `open` would go behind the queue.
 
 Three independent axes: `phase` (resolution), `transition` (animation — see § Transitions), and `actionStatus` (`idle` | `running`) for in-layer mutations.
 

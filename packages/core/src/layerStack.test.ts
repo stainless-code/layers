@@ -12,6 +12,7 @@ import { LayerClient } from "./layerClient";
 import { layerOptions } from "./layerOptions";
 import { LayerStack } from "./layerStack";
 import { notifyManager } from "./notifyManager";
+import type { StackOptions } from "./types";
 import {
   assertLayerKey,
   hashKey,
@@ -1105,6 +1106,206 @@ describe("LayerStack — upsert while blockers decide", () => {
       expect(progress(90)).not.toBe(first);
       expect(shown()).toEqual([90]);
     }
+  });
+});
+
+describe("LayerStack — upsert after a failed load", () => {
+  const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  /** Each load waits for the test to answer it, in order. */
+  function setup(scope?: StackOptions["scope"]) {
+    const stack = new LayerStack<{ n: number }, string, Error, string>("s", {
+      scope,
+    });
+    const loads: Array<{
+      payload: { n: number };
+      signal: AbortSignal;
+      resolve: (data: string) => void;
+      reject: (error: Error) => void;
+    }> = [];
+    const upsert = (n: number, load = true) => {
+      const layer = stack.open({
+        key: ["k"],
+        payload: { n },
+        upsert: true,
+        loadFn: load
+          ? (ctx) =>
+              new Promise<string>((resolve, reject) => {
+                loads.push({ ...ctx, resolve, reject });
+              })
+          : undefined,
+      });
+      const answer = layer.promise.promise.then(
+        (value) => ({ value }),
+        (error: Error) => ({ error: error.message }),
+      );
+      return { layer, answer };
+    };
+    const fail = async (message: string) => {
+      loads.at(-1)!.reject(new Error(message));
+      await tick();
+    };
+    const shown = () =>
+      stack
+        .getSnapshot()
+        .map((l) => [l.phase, l.payload.n, l.data, l.error?.message]);
+    return { stack, loads, upsert, fail, shown };
+  }
+
+  it("loads again in the same layer; the new promise gets the new answer", async () => {
+    for (const scope of [
+      undefined,
+      { strategy: "serial", onLoadError: "block" },
+    ] as const) {
+      const { stack, loads, upsert, fail, shown } = setup(scope);
+      const first = upsert(1);
+      const waiting = scope && stack.open({ key: ["b"], payload: { n: 0 } });
+      await fail("gone");
+      expect(await first.answer).toEqual({ error: "gone" });
+      expect(shown()[0]).toEqual(["error", 1, undefined, "gone"]);
+
+      const second = upsert(2);
+      expect(second.layer).toBe(first.layer);
+      expect(shown()).toEqual([["pending", 2, undefined, undefined]]);
+      expect(loads.map((l) => l.payload.n)).toEqual([1, 2]);
+      expect(loads[1]?.signal.aborted).toBe(false);
+
+      loads[1]!.resolve("data");
+      await tick();
+      expect(shown()).toEqual([["active", 2, "data", undefined]]);
+      await stack.dismiss(second.layer, "ok");
+      expect(await second.answer).toEqual({ value: "ok" });
+      if (waiting) expect(waiting.state.phase).toBe("active");
+    }
+  });
+
+  it("a second failure rejects that caller and can be tried once more", async () => {
+    const { stack, loads, upsert, fail, shown } = setup();
+    upsert(1);
+    await fail("one");
+    const second = upsert(2);
+    await fail("two");
+    expect(await second.answer).toEqual({ error: "two" });
+    expect(shown()).toEqual([["error", 2, undefined, "two"]]);
+
+    const third = upsert(3);
+    loads[2]!.resolve("data");
+    await tick();
+    expect(shown()).toEqual([["active", 3, "data", undefined]]);
+    await stack.dismiss(third.layer, "ok");
+    expect(await third.answer).toEqual({ value: "ok" });
+  });
+
+  it("while a load runs, the first or a later one, upsert starts no other", async () => {
+    const { loads, upsert, fail, shown } = setup();
+    const first = upsert(1);
+    const second = upsert(2);
+    expect(loads).toHaveLength(1);
+    expect(second.layer.promise).toBe(first.layer.promise);
+    await fail("gone");
+    expect(await second.answer).toEqual({ error: "gone" });
+
+    const third = upsert(3);
+    const { promise } = third.layer;
+    expect(upsert(4).layer.promise).toBe(promise);
+    expect(loads).toHaveLength(2);
+    expect(shown()).toEqual([["pending", 4, undefined, undefined]]);
+  });
+
+  it("onLoadError advance: the failed layer is gone, so a new one loads at its turn", async () => {
+    const { stack, loads, upsert, fail, shown } = setup({
+      strategy: "serial",
+      onLoadError: "advance",
+    });
+    const first = upsert(1);
+    const b = stack.open({ key: ["b"], payload: { n: 0 } });
+    await fail("gone");
+    expect(await first.answer).toEqual({ error: "gone" });
+    const second = upsert(2);
+    expect(second.layer).not.toBe(first.layer);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload.n)).toEqual([2]);
+    await stack.dismiss(b, "b");
+    expect(shown()).toEqual([["pending", 2, undefined, undefined]]);
+    loads[1]!.resolve("data");
+    await tick();
+    expect(shown()).toEqual([["active", 2, "data", undefined]]);
+  });
+
+  it("dismissed while it loads again: the new caller gets that answer, the load is aborted", async () => {
+    const { stack, loads, upsert, fail } = setup();
+    const { layer } = upsert(1);
+    await fail("gone");
+    const gate = deferred<boolean>();
+    layer.addBlocker(() => gate.promise);
+    const dismissed = stack.dismiss(layer, "closed");
+    const second = upsert(2);
+    expect(second.layer).toBe(layer);
+    gate.resolve(true);
+    expect(await dismissed).toBe(true);
+    expect(await second.answer).toEqual({ value: "closed" });
+    expect(loads[1]?.signal.aborted).toBe(true);
+    loads[1]!.resolve("late");
+    await tick();
+    expect(layer.state.phase).toBe("dismissed");
+  });
+
+  it("a load that throws at once, retried by a subscriber: each caller keeps its own answer", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("s");
+    const loadFn = (): string => {
+      if (++loads === 1) throw new Error("gone");
+      return "data";
+    };
+    let loads = 0;
+    const upsert = () =>
+      client.open<number, string>({
+        stack: "s",
+        key: ["k"],
+        payload: 0,
+        upsert: true,
+        loadFn,
+      });
+    let second: Promise<string> | undefined;
+    stack.subscribe(() => {
+      if (stack.getSnapshot()[0]?.phase === "error") second ??= upsert();
+    });
+    await expect(upsert()).rejects.toThrow("gone");
+    await tick();
+    expect(stack.getSnapshot()[0]?.phase).toBe("active");
+    await stack.dismiss(stack.find(["k"])!, "ok" as never);
+    expect(await second).toBe("ok");
+  });
+
+  it("an upsert from an abort listener of the leaving layer opens a new one", async () => {
+    const stack = new LayerStack<number, string>("s");
+    const upsert = () =>
+      stack.open({
+        key: ["k"],
+        payload: 0,
+        upsert: true,
+        loadFn: ({ signal }) => {
+          signal.addEventListener("abort", () => (next ??= upsert()));
+          return Promise.reject(new Error("gone"));
+        },
+      });
+    let next: ReturnType<typeof upsert> | undefined;
+    const first = upsert();
+    await expect(first.promise.promise).rejects.toThrow("gone");
+    await stack.dismiss(first, "x", { force: true });
+    expect(next).toBeDefined();
+    expect(next).not.toBe(first);
+    await expect(next!.promise.promise).rejects.toThrow("gone");
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([next!.id]);
+  });
+
+  it("an upsert without a loadFn shows the layer, as open does", async () => {
+    const { stack, upsert, fail, shown } = setup();
+    upsert(1);
+    await fail("gone");
+    const second = upsert(2, false);
+    expect(shown()).toEqual([["active", 2, undefined, undefined]]);
+    await stack.dismiss(second.layer, "ok");
+    expect(await second.answer).toEqual({ value: "ok" });
   });
 });
 

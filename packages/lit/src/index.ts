@@ -1554,23 +1554,21 @@ export class AppLayerController<
         // Closed while it opened, before `mine.layer` was set.
         stack.dismiss(layer, undefined as R);
       }
-      void pending.then(
-        (response) => {
-          if (this.#pendingOpen !== pending) return;
-          this.#opened = false;
-          this.#pendingOpen = null;
-          this.onResolved?.(response);
-        },
-        (error: unknown) => {
-          // A failed load stays mounted, and closing must still dismiss it.
-          if (!stack.getLayer(layer.id)) mine.layer = undefined;
-          // Real errors stay unhandled rejections, as with `void open()`.
-          if (!isLayerCancelledError(error)) throw error;
-          // `#opened` stays set: hosts assign `.open` on every render, and a
-          // cancelled layer must not come back until `.open` was `false`.
-          if (this.#pendingOpen === pending) this.#pendingOpen = null;
-        },
-      );
+      void layer.left.promise.then((answer) => {
+        if (!answer || this.#pendingOpen !== pending) return;
+        this.#opened = false;
+        this.#pendingOpen = null;
+        this.onResolved?.(answer.response);
+      });
+      pending.catch((error: unknown) => {
+        // A failed load stays mounted, and closing must still dismiss it.
+        if (!stack.getLayer(layer.id)) mine.layer = undefined;
+        // Real errors stay unhandled rejections, as with `void open()`.
+        if (!isLayerCancelledError(error)) throw error;
+        // `#opened` stays set: hosts assign `.open` on every render, and a
+        // cancelled layer must not come back until `.open` was `false`.
+        if (this.#pendingOpen === pending) this.#pendingOpen = null;
+      });
     } else if (!this.#open && this.#opened) {
       const layer = this.#mine?.layer;
       if (layer) this.#mine?.stack.dismiss(layer, undefined as R);

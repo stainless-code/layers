@@ -14,7 +14,8 @@ let instanceCounter = 0;
 export class Layer<P = unknown, R = void, E = DefaultLayerError, D = unknown> {
   readonly id: string;
   readonly key: LayerKey;
-  readonly promise: ControlledPromise<R>;
+  /** Answer of the current attempt. An upsert after a failed load starts a new one. */
+  promise: ControlledPromise<R>;
   readonly abortController: AbortController;
   readonly component?: unknown;
   readonly enteringDelay: number;
@@ -25,8 +26,11 @@ export class Layer<P = unknown, R = void, E = DefaultLayerError, D = unknown> {
 
   aborted = false;
   dismissPending?: Promise<boolean>;
-  /** @internal Resolves when the layer is answered or cancelled, whoever did it. */
-  readonly left = new ControlledPromise<void>();
+  /**
+   * Resolves once, when the layer leaves: with the response if it was answered, also
+   * after a failed load was tried again; with `undefined` if it was cancelled or had failed.
+   */
+  readonly left = new ControlledPromise<{ response: R } | undefined>();
   #blockers = new Set<BlockerFn>();
   #state: LayerState<P, R, E, D>;
 

@@ -227,6 +227,8 @@ await toast.dismiss(layer);
 await completion;
 ```
 
+If the `loadFn` of the layer has failed, the next `upsert` loads again in the same layer: `phase` goes back to `pending`, and the returned promise belongs to the new attempt. `layer.left` resolves once when a layer leaves, with `{ response }` if it was answered, so an adapter hears the answer of a retry too. While a load runs, `upsert` starts no second one.
+
 ## Serial scope + gcTime
 
 ```ts

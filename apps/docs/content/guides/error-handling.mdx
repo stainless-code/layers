@@ -111,6 +111,8 @@ try {
 
 The loaded `data` is available on the layer state when `loadFn` succeeds; on error the layer enters `phase: "error"`.
 
+To try again, call `upsert` with the same key: the failed layer goes back to `pending` and loads once more, and `await` gets the answer of the new attempt. `open` would add a second layer.
+
 Serial stacks keep that error in the lane until dismiss (`onLoadError: "block"`). Use `onLoadError: "advance"` to skip it — [Serial queues](/guides/serial-queues).
 
 :::note

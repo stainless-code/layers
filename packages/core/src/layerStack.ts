@@ -1,3 +1,4 @@
+import { ControlledPromise } from "./controlledPromise";
 import { LayerCancelledError } from "./errors";
 import type { LayerCancelReason } from "./errors";
 import { Layer } from "./layer";
@@ -103,8 +104,8 @@ export class LayerStack<
 
   /**
    * @internal The layer `id` names, mounted or waiting. Without `id`, the one
-   * `upsert` and a handle's `update` reach: the topmost mounted, else the newest
-   * waiting. A layer that blockers still decide about counts, because a veto keeps it.
+   * `upsert` reuses: the topmost mounted, else the newest waiting. A layer that
+   * blockers still decide about counts, because a veto keeps it.
    */
   findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
@@ -161,10 +162,22 @@ export class LayerStack<
       if (opts.upsert) {
         const existing = this.findUnanswered(opts.key);
         if (existing) {
+          const failed = existing.state.phase === "error";
           this.#dispatch("update", () => {
+            if (failed) {
+              // The failed attempt is answered; this one gets its own promise.
+              existing.promise = new ControlledPromise();
+              existing.setPartial({
+                error: undefined,
+                phase: opts.loadFn ? "pending" : "active",
+              });
+            }
             existing.setPartial({ payload });
             this.#flush();
           });
+          if (failed && opts.loadFn) {
+            void this.#runLoad(existing, opts.loadFn);
+          }
           return existing;
         }
       }
@@ -241,11 +254,18 @@ export class LayerStack<
     layer: Layer<P, R, E, D>,
     loadFn: NonNullable<OpenOpts<P, D>["loadFn"]>,
   ): Promise<void> {
+    let loading: Promise<D> | D;
     try {
-      const data = await loadFn({
+      loading = loadFn({
         payload: layer.state.payload,
         signal: layer.abortController.signal,
       });
+    } catch (error) {
+      // Fails like a rejection, so `open` returns this attempt's promise first.
+      loading = Promise.reject(error);
+    }
+    try {
+      const data = await loading;
       if (layer.aborted) {
         return;
       }
@@ -350,7 +370,7 @@ export class LayerStack<
       ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
     ];
     for (const check of checks) {
-      let allowed: boolean | void;
+      let allowed: unknown;
       try {
         // A layer that leaves another way takes its question along: nobody can answer it.
         allowed = await Promise.race([check(), layer.left.promise]);
@@ -376,7 +396,6 @@ export class LayerStack<
         this.#scopeQueue = this.#scopeQueue.filter(
           (entry) => entry.layer !== layer,
         );
-        layer.resolve(response);
         this.#leave(layer, {
           transition: waiting ? "settled" : "exiting",
           response,
@@ -396,13 +415,18 @@ export class LayerStack<
   }
 
   /**
-   * The one way out for a layer: stops its timers and its load, marks it dismissed,
-   * and ends a dismissal that still waits for blockers.
+   * The one way out for a layer: answers it if `patch` has a response, stops its timers
+   * and its load, marks it dismissed, and ends a dismissal that still waits for blockers.
    */
   #leave(
     layer: Layer<P, R, E, D>,
     patch: Partial<LayerState<P, R, E, D>>,
   ): void {
+    const answer =
+      "response" in patch && !layer.promise.settled
+        ? { response: patch.response as R }
+        : undefined;
+    if (answer) layer.resolve(answer.response);
     clearTimeout(layer.enterTimer);
     layer.enterTimer = undefined;
     clearTimeout(layer.exitTimer);
@@ -416,7 +440,7 @@ export class LayerStack<
     });
     // Only now: an abort listener that upserts must not find this layer.
     layer.abort();
-    layer.left.resolve();
+    layer.left.resolve(answer);
   }
 
   settle(layer: Layer<P, R, E, D>): void {
@@ -461,7 +485,6 @@ export class LayerStack<
         // not activate a queued one. Queued callers get their response
         // without ever mounting.
         for (const entry of this.#scopeQueue) {
-          entry.layer.resolve(r);
           this.#leave(entry.layer, { response: r });
         }
         this.#scopeQueue = [];
@@ -549,7 +572,6 @@ export class LayerStack<
           return false;
         }
         const entry = this.#scopeQueue[idx]!;
-        entry.layer.resolve(r);
         this.#leave(entry.layer, { response: r });
         this.#scopeQueue.splice(idx, 1);
         this.#flush();

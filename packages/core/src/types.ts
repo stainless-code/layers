@@ -126,7 +126,10 @@ export interface LayerOptions<
   enteringDelay?: number;
   /** Exit duration in milliseconds; `call.settle()` finishes it early. @default 0 */
   exitingDelay?: number;
-  /** When true, reusing the key of a live or waiting layer replaces its payload instead of stacking. */
+  /**
+   * When true, reusing the key of a live or waiting layer replaces its payload instead
+   * of stacking. If its load has failed, it loads again.
+   */
   upsert?: boolean;
   /** Loads data before activation; dismissal aborts the signal. */
   loadFn?: (ctx: { payload: P; signal: AbortSignal }) => Promise<D> | D;
