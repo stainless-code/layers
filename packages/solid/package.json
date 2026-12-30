@@ -67,7 +67,7 @@
     "vitest": "4.1.12"
   },
   "peerDependencies": {
-    "solid-js": ">=1.6.0"
+    "solid-js": "^1.6.0"
   },
   "engines": {
     "bun": ">=1.0.0",
