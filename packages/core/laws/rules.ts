@@ -44,6 +44,10 @@ export const LAWS = {
     ARCHITECTURE,
   ],
   watched: ["subscribes to a stack's snapshot", ARCHITECTURE],
+  reported: [
+    "An error does not reach the core",
+    "packages/core/src/notifyManager.ts",
+  ],
 } as const;
 
 export type Law = keyof typeof LAWS;
@@ -122,14 +126,14 @@ export type Fact =
     }
   | { is: "done"; close: number; result?: boolean }
   | { is: "asked"; ask: number; layer: string; isGone: boolean }
-  /** A subscriber closes `layer` while it is being told that the layer is `dismissing`. */
-  | { is: "reentered"; layer: string }
-  /** A listener of `stack.subscribe` has thrown. */
-  | { is: "threw" }
+  /** A listener has thrown, and then its error has shown up where an app can see it. */
+  | { is: "threw" | "reported" }
   /** A call, `by`, has thrown the error of a listener. */
   | { is: "escaped"; by: string }
   | { is: "decided"; ask: number; allow: boolean }
   | { is: "settle"; layer: string }
+  /** A blocker has been taken away. */
+  | { is: "unblocked" }
   | { is: "update"; stack: string; key: string; id?: string; v: number }
   | { is: "upsert"; stack: string; key: string; layer: string; v: number }
   /** Something that concerns only a layer that has left has changed a stack. */
@@ -147,12 +151,8 @@ export type Fact =
 export interface Broken {
   law: Law;
   why: string;
-  /** The fact at which it shows. */
-  at: number;
-  /** The layer it is about, for `asked` and `refused`. */
-  of?: string;
-  /** For `children`: the child was opened after its parent had gone. */
-  isLate?: boolean;
+  /** For `children`: the group was made after its parent had left the stack. */
+  isOrphan?: boolean;
 }
 
 interface Known {
@@ -198,17 +198,21 @@ interface App {
 /** What a history breaks, in the order in which it does. */
 export function judge(facts: readonly Fact[]): Broken[] {
   const broken: Broken[] = [];
-  let at = 0;
   const must = (
     law: Law,
     isKept: boolean,
     why: string,
-    about?: Pick<Broken, "of" | "isLate">,
+    about?: Pick<Broken, "isOrphan">,
   ) => {
-    if (!isKept) broken.push({ law, why, at, ...about });
+    if (!isKept) broken.push({ law, why, ...about });
   };
 
-  const stacks = new Map<string, Extract<Fact, { is: "stack" }>>();
+  const stacks = new Map<
+    string,
+    Extract<Fact, { is: "stack" }> & { isOrphan: boolean }
+  >();
+  let thrown = 0;
+  let isUnblocked = false;
   const layers = new Map<string, Known>();
   const views: Views = {};
   const watched: Views = {};
@@ -385,6 +389,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
   }
 
   function atRest() {
+    must("reported", thrown <= 0, "a listener has thrown, and nobody is told");
     const none = { mounted: [], waiting: [] };
     for (const stack of stacks.keys()) {
       const now = JSON.stringify(views[stack] ?? none);
@@ -429,17 +434,16 @@ export function judge(facts: readonly Fact[]): Broken[] {
         "refused",
         !it.isRefused || isTaken(id) || isOpen(id),
         `a blocker has refused for ${id}, and it is gone`,
-        { of: id },
       );
       it.isRefused = false;
     }
-    for (const [stack, { parent }] of stacks) {
+    for (const [stack, { parent, isOrphan }] of stacks) {
       const left = all(views[stack]).filter((s) => s.phase !== "dismissed");
       must(
         "children",
         parent === undefined || isOpen(parent) || left.length === 0,
         `${parent} has gone, and its child ${left[0]?.id} is still there`,
-        { isLate: left.every((s) => layer(s.id).isLate) },
+        { isOrphan },
       );
     }
     for (const [app, { layer: id, isShowing, gaveUp }] of apps) {
@@ -523,10 +527,23 @@ export function judge(facts: readonly Fact[]): Broken[] {
   }
 
   for (const [since, fact] of facts.entries()) {
-    at = since;
     switch (fact.is) {
       case "stack": {
-        stacks.set(fact.stack, fact);
+        const { parent } = fact;
+        const isOrphan = parent !== undefined && !find(parent);
+        stacks.set(fact.stack, { ...fact, isOrphan });
+        break;
+      }
+      case "unblocked": {
+        isUnblocked = true;
+        break;
+      }
+      case "threw": {
+        thrown++;
+        break;
+      }
+      case "reported": {
+        thrown--;
         break;
       }
       case "call": {
@@ -593,7 +610,6 @@ export function judge(facts: readonly Fact[]): Broken[] {
           "refused",
           !close.refused || fact.result !== true || isTaken(close.refused),
           `a blocker has refused for ${close.refused}, and dismiss() says true`,
-          { of: close.refused },
         );
         break;
       }
@@ -610,7 +626,6 @@ export function judge(facts: readonly Fact[]): Broken[] {
               a.isOpen && !a.isOld && a.layer === fact.layer && isOpen(a.layer),
           ),
           `a blocker is asked about ${fact.layer} while one is already being asked`,
-          { of: fact.layer },
         );
         asks.set(fact.ask, { layer: fact.layer, isOpen: true });
         // Whoever asks again may get another answer.
@@ -621,7 +636,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
         const ask = asks.get(fact.ask)!;
         ask.isOpen = false;
         if (!fact.allow && isOpen(ask.layer)) {
-          layer(ask.layer).isRefused = !ask.isOld;
+          // A `dismissAll` that hasn't got there yet may find nobody left to ask.
+          const isComing =
+            isUnblocked &&
+            closesOf(ask.layer).some((c) => c.sweeps && !c.isDone);
+          layer(ask.layer).isRefused = !ask.isOld && !isComing;
           layer(ask.layer).isRefusedSinceAlone = true;
           // Every `dismiss` that waits for this question has to say `false`.
           if (!ask.isOld)
@@ -661,14 +680,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
       case "upsert": {
         const { stack, key, layer: id, v } = fact;
         const view = looked[stack];
-        const parent = stacks.get(stack)?.parent;
         check = () => {
-          // A layer of a parent that has gone may be turned away.
-          if (parent !== undefined && !isOpen(parent)) return;
           const s = all(views[stack]).find((n) => n.id === id);
+          // A layer of a parent that has gone may be turned away.
           must(
             "reached",
-            s !== undefined && s.phase !== "dismissed" && s.v === v,
+            !!layer(id).isLate ||
+              (s !== undefined && s.phase !== "dismissed" && s.v === v),
             `upsert of ${v} returned ${id}, which ${s ? `is ${s.phase} with ${s.v}` : "is gone"}`,
           );
           const isLeaving =

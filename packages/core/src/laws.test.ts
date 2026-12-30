@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { play } from "../laws/play";
 import type { Action, Setup } from "../laws/play";
 import { judge, LAWS, report } from "../laws/rules";
-import type { Broken, Fact, Law } from "../laws/rules";
+import type { Broken, Law } from "../laws/rules";
 
 // The rules of Layers, checked with thousands of histories that nobody wrote down.
 // docs/architecture.md § The rules that always hold says what to do when one breaks.
@@ -72,8 +72,7 @@ const ACTION = fc.oneof(
   act(2, { do: one("settle"), of }),
   act(3, { do: one("pass") }),
   act(2, { do: one("listen"), does: fc.oneof(...SIMPLE) }),
-  // Few, since what follows a throw is not judged while #130 is open.
-  act(1, { do: one("throws"), from: one("subscribe", "notify") }),
+  act(1, { do: one("throws"), from: one("subscribe", "notify", "stacks") }),
 );
 const HISTORIES: fc.Arbitrary<History> = fc.record({
   setup: fc.record({
@@ -84,7 +83,6 @@ const HISTORIES: fc.Arbitrary<History> = fc.record({
   actions: fc.array(ACTION, { maxLength: 30, size: "max" }),
 });
 
-const { LAWS_RUNS, LAWS_HISTORY, LAWS_SEED } = process.env;
 const COMMAND = "bun test packages/core/src/laws.test.ts";
 
 interface Ticket {
@@ -95,13 +93,21 @@ interface Ticket {
    * While it is open: whether it may be why `broken` shows up. A fix takes this out, and
    * then `shows` must hold. If only some of them do, the fix is half.
    */
-  mayBreak?: (broken: Broken, all: Broken[], facts: Fact[]) => boolean;
+  mayBreak?: (broken: Broken) => boolean;
 }
 
-const child = (more: object) => [
+const gone = [{ do: "open" }, { do: "dismiss", by: "layer" }];
+/** A child opened after its parent has gone, plain, with `upsert` and with a load. */
+const late = (...before: object[]) =>
+  [{}, { upsert: true }, { load: "asks" }].map((more) => [
+    ...before,
+    { do: "child", ...more },
+  ]);
+const twice = (does: object) => [
   { do: "open" },
+  { do: "block", says: "asks" },
+  { do: "listen", does },
   { do: "dismiss", by: "layer" },
-  { do: "child", ...more },
 ];
 const thrown = (...actions: object[]) => [
   { do: "throws", from: "subscribe" },
@@ -112,31 +118,19 @@ const thrown = (...actions: object[]) => [
 const TICKETS: Record<string, Ticket> = {
   "#126 a child opened after its parent has gone stays": {
     law: "children",
-    shows: [child({}), child({ upsert: true }), child({ load: "asks" })],
-    mayBreak: ({ law, isLate }) => law === "children" && !!isLate,
+    shows: late({ do: "open" }, { do: "child" }, gone[1]!),
+  },
+  "#126 the same, in a group that is made after its parent has gone": {
+    law: "children",
+    shows: late(...gone),
+    mayBreak: ({ law, isOrphan }) => law === "children" && !!isOrphan,
   },
   "#127 a subscriber that closes while it is told of `dismissing` asks twice": {
     law: "asked",
     shows: [
-      [
-        { do: "open" },
-        { do: "block", says: "asks" },
-        { do: "listen", does: { do: "dismiss", of: 0, by: "layer" } },
-        { do: "dismiss", by: "layer" },
-      ],
-      [
-        { do: "open" },
-        { do: "block", says: "asks" },
-        { do: "listen", does: { do: "dismissAll", stack: 0 } },
-        { do: "dismiss", by: "layer" },
-      ],
+      twice({ do: "dismiss", of: 0, by: "layer" }),
+      twice({ do: "dismissAll", stack: 0 }),
     ],
-    // Only the layer that was closed from there, and what follows from asking twice.
-    mayBreak: ({ law, of: id }, all, facts) =>
-      facts.some((f) => f.is === "reentered" && f.layer === id) &&
-      (law === "asked" ||
-        (law === "refused" &&
-          all.some((b) => b.law === "asked" && b.of === id))),
   },
   "#130 a listener that throws keeps a layer from ever answering": {
     law: "answered",
@@ -150,21 +144,15 @@ const TICKETS: Record<string, Ticket> = {
         ...thrown({ do: "cancelQueued", of: 1, byId: true }),
       ],
     ],
-    // Nothing that a history shows before a listener has really thrown.
-    mayBreak: ({ at }, _, facts) => {
-      const first = facts.findIndex((f) => f.is === "threw");
-      return first !== -1 && at > first;
-    },
   },
 };
 
+const { LAWS_RUNS, LAWS_HISTORY, LAWS_SEED } = process.env;
+
 async function check(history: History) {
   const facts = await play(history.setup, history.actions);
-  const all = judge(facts);
-  const broken = all.find(
-    (b) =>
-      LAWS_HISTORY ||
-      !Object.values(TICKETS).some((t) => t.mayBreak?.(b, all, facts)),
+  const broken = judge(facts).find(
+    (b) => LAWS_HISTORY || !Object.values(TICKETS).some((t) => t.mayBreak?.(b)),
   );
   if (broken)
     throw report(broken, history, COMMAND, LAWS_HISTORY ? facts : undefined);
@@ -213,9 +201,10 @@ describe("the rules of Layers", () => {
             return { ...whole, ...action } as unknown as Action;
           }),
         );
-        broken.push(judge(facts).some((b) => b.law === law));
+        const laws = judge(facts).map((b) => b.law);
+        broken.push(mayBreak ? laws.includes(law) : laws.join());
       }
-      expect(broken).toEqual(shows.map(() => !!mayBreak));
+      expect(broken).toEqual(shows.map(() => (mayBreak ? true : "")));
     });
 
   it("are promised in the words that they quote", () => {

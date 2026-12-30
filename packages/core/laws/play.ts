@@ -74,9 +74,12 @@ export type Action = { rest: boolean } & (
   | { do: "pass" }
   /** A subscriber does this when it next hears of a change. */
   | { do: "listen"; does: Action }
-  /** A listener throws when it next hears of a change. */
-  | { do: "throws"; from: "subscribe" | "notify" }
+  /** From now on a listener throws whenever it is called. */
+  | { do: "throws"; from: Thrower }
 );
+
+/** Of a stack, of `subscribeNotify`, or of `subscribeStacks`. */
+export type Thrower = "subscribe" | "notify" | "stacks";
 
 /** `asks` waits for the history, and `throws` fails at once. */
 export type Load = "no" | "asks" | "throws";
@@ -92,18 +95,22 @@ const STRATEGY: Record<Setup["one"], StackOptions> = {
 
 const BOOM = "listener boom";
 
-/** An error of a listener that comes up by itself is where it belongs. */
-function reported(work: () => void) {
-  try {
-    work();
-  } catch (error) {
-    if ((error as Error).message !== BOOM) throw error;
-  }
-}
-
-/** `setTimeout` goes on only with `pass`. */
-function takeClock() {
-  const real = { setTimeout, clearTimeout, queueMicrotask };
+/**
+ * `setTimeout` goes on only with `pass`. An error of a listener that comes up by itself,
+ * in a timer or a microtask, by `reportError` or by `console.error`, goes to `report`.
+ */
+function takeGlobals(report: () => void) {
+  const real = { setTimeout, clearTimeout, queueMicrotask, reportError };
+  const { error: print, warn } = console;
+  const isOurs = (error: unknown) => (error as Error)?.message === BOOM;
+  const run = (work: () => void) => {
+    try {
+      work();
+    } catch (error) {
+      if (!isOurs(error)) throw error;
+      report();
+    }
+  };
   const timers = new Map<number, { at: number; ring: () => void }>();
   let last = 0;
   const clock = {
@@ -111,17 +118,24 @@ function takeClock() {
     pass(ms: number) {
       clock.now += ms;
       for (const [id, { at, ring }] of timers)
-        if (at <= clock.now && timers.delete(id)) reported(ring);
+        if (at <= clock.now && timers.delete(id)) run(ring);
     },
-    giveBack: () => void Object.assign(globalThis, real),
+    giveBack() {
+      Object.assign(globalThis, real);
+      Object.assign(console, { error: print, warn });
+    },
   };
   globalThis.setTimeout = ((ring: () => void, ms = 0) => {
     timers.set(++last, { at: clock.now + ms, ring });
     return last;
   }) as never;
   globalThis.clearTimeout = ((id: number) => void timers.delete(id)) as never;
-  globalThis.queueMicrotask = (work) =>
-    real.queueMicrotask(() => reported(work));
+  globalThis.queueMicrotask = (work) => real.queueMicrotask(() => run(work));
+  globalThis.reportError = (error) =>
+    isOurs(error) ? report() : real.reportError(error);
+  console.error = (...args) =>
+    args.some(isOurs) ? report() : print.apply(console, args);
+  console.warn = () => {};
   return clock;
 }
 
@@ -131,18 +145,13 @@ export async function play(
 ): Promise<Fact[]> {
   const facts: Fact[] = [];
   const tell = (fact: Fact) => void facts.push(fact);
-  const clock = takeClock();
-  const warn = console.warn;
-  console.warn = () => {};
+  const clock = takeGlobals(() => tell({ is: "reported" }));
 
   const gcTime = setup.gc ? 15 : 0;
-  // Only while a call of the history is on the stack. An error that leaves one of the
-  // async paths of Layers itself would fail the whole run, past any handler.
-  let isInCall = false;
-  const boom = (from: "subscribe" | "notify") => {
-    if (isThrowing !== from || !isInCall) return;
-    isThrowing = undefined;
-    if (from === "subscribe") tell({ is: "threw" });
+  const boom = (from: Thrower) => {
+    if (isThrowing !== from) return;
+    // `subscribeNotify` swallows on purpose.
+    if (from !== "notify") tell({ is: "threw" });
     throw new Error(BOOM);
   };
   const client = new LayerClient({
@@ -152,6 +161,7 @@ export async function play(
     },
   });
   client.subscribeNotify(() => boom("notify"));
+  client.subscribeStacks(() => boom("stacks"));
   const stacks = new Map<string, AnyStack>();
   const layers: { layer: AnyLayer; stack: AnyStack; key: unknown[] }[] = [];
   const asks: {
@@ -164,9 +174,7 @@ export async function play(
     end: (ok: boolean) => void;
   }[] = [];
   const unblocks: (() => void)[] = [];
-  let isThrowing: "subscribe" | "notify" | undefined;
-  /** The layers of a stack that are told to be `dismissing` for the first time right now. */
-  let announced = new Set<string>();
+  let isThrowing: Thrower | undefined;
   const parents = new Map<string, AnyStack>();
   const shown = new Set<string>();
   let listener: Action | undefined;
@@ -197,26 +205,18 @@ export async function play(
     const mine = stack;
     // One that may throw, then the one that looks and acts, then one beside it.
     mine.subscribe(() => boom("subscribe"));
-    let last = viewOf(mine);
     mine.subscribe(() => {
       for (const s of mine.getSnapshot()) shown.add(s.id);
-      const view = viewOf(mine);
-      const before = [...last.mounted, ...last.waiting];
-      const fresh = [...view.mounted, ...view.waiting].filter(
-        (s) => s.dismissing && !before.find((b) => b.id === s.id)?.dismissing,
-      );
-      last = view;
-      tell({ is: "see", at: clock.now, stack: id, view });
+      tell({ is: "see", at: clock.now, stack: id, view: viewOf(mine) });
       const does = listener;
       listener = undefined;
       if (!does) return;
-      const [wasNested, was] = [isNested, announced];
+      const wasNested = isNested;
       isNested = true;
-      announced = new Set(fresh.map((s) => s.id));
       try {
         act(does);
       } finally {
-        [isNested, announced] = [wasNested, was];
+        isNested = wasNested;
       }
     });
     mine.subscribe(() =>
@@ -354,11 +354,6 @@ export async function play(
     if (error.message !== BOOM) throw error;
     tell({ is: "escaped", by });
   };
-  /** Whether this close comes from a subscriber that is told of `dismissing`. */
-  const reenters = (id: string | undefined) => {
-    if (id && announced.has(id)) tell({ is: "reentered", layer: id });
-  };
-
   /** A key means what is on screen: the topmost mounted layer that isn't leaving. */
   const onScreen = (stack: AnyStack, key: unknown[]) =>
     viewOf(stack).mounted.findLast(
@@ -468,8 +463,10 @@ export async function play(
       isThrowing = action.from;
       return;
     }
-    if (action.do === "unblock")
+    if (action.do === "unblock") {
+      tell({ is: "unblocked" });
       return void unblocks.splice(action.of % (unblocks.length || 1), 1)[0]?.();
+    }
     if (action.do === "cancelAll" || action.do === "dismissAll") {
       const stack = [...stacks.values()][action.stack % stacks.size]!;
       const { mounted, waiting } = openIn(stack);
@@ -491,7 +488,6 @@ export async function play(
         force: isForced,
         sweeps: stack.id,
       });
-      if (!isForced) reenters(mounted[0]);
       void stack
         .dismissAll(answer, { mode: action.mode })
         .then(() => done(), escaped("dismissAll"));
@@ -570,7 +566,6 @@ export async function play(
         const { by, force } = action;
         const answer = action.silent ? undefined : next();
         const aimed = by === "key" ? onScreen(stack, key) : layer.id;
-        if (!force) reenters(aimed);
         const done = closing({
           layers: aimed ? [aimed] : [],
           answer,
@@ -651,12 +646,9 @@ export async function play(
     for (const action of actions) {
       // Without a `rest`, the next action is in the same tick.
       try {
-        isInCall = true;
         const wait = act(action);
-        isInCall = false;
         if (wait) await wait;
       } catch (error) {
-        isInCall = false;
         escaped(action.do)(error as Error);
       }
       look("now");
@@ -670,6 +662,5 @@ export async function play(
     isThrowing = undefined;
     notifyManager.batch(() => {});
     clock.giveBack();
-    console.warn = warn;
   }
 }
