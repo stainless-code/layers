@@ -96,21 +96,13 @@ const STRATEGY: Record<Setup["one"], StackOptions> = {
 const BOOM = "listener boom";
 
 /**
- * `setTimeout` goes on only with `pass`. An error of a listener that comes up by itself,
- * in a timer or a microtask, by `reportError` or by `console.error`, goes to `report`.
+ * `setTimeout` goes on only with `pass`. The error of a listener, which the core hands to
+ * `reportError` or to `console.error`, goes to `report`.
  */
 function takeGlobals(report: () => void) {
-  const real = { setTimeout, clearTimeout, queueMicrotask, reportError };
+  const real = { setTimeout, clearTimeout, reportError };
   const { error: print, warn } = console;
   const isOurs = (error: unknown) => (error as Error)?.message === BOOM;
-  const run = (work: () => void) => {
-    try {
-      work();
-    } catch (error) {
-      if (!isOurs(error)) throw error;
-      report();
-    }
-  };
   const timers = new Map<number, { at: number; ring: () => void }>();
   let last = 0;
   const clock = {
@@ -118,7 +110,7 @@ function takeGlobals(report: () => void) {
     pass(ms: number) {
       clock.now += ms;
       for (const [id, { at, ring }] of timers)
-        if (at <= clock.now && timers.delete(id)) run(ring);
+        if (at <= clock.now && timers.delete(id)) ring();
     },
     giveBack() {
       Object.assign(globalThis, real);
@@ -130,7 +122,6 @@ function takeGlobals(report: () => void) {
     return last;
   }) as never;
   globalThis.clearTimeout = ((id: number) => void timers.delete(id)) as never;
-  globalThis.queueMicrotask = (work) => real.queueMicrotask(() => run(work));
   globalThis.reportError = (error) =>
     isOurs(error) ? report() : real.reportError(error);
   console.error = (...args) =>

@@ -165,6 +165,7 @@ interface Known {
   leftAt?: number;
   isSettledNow: boolean;
   isRefused: boolean;
+  refusedAt: number;
   isRefusedSinceAlone: boolean;
   isDropped: boolean;
   isLate?: boolean;
@@ -174,6 +175,9 @@ interface Known {
 }
 type Close = Extract<Fact, { is: "close" }> & {
   swept: string[];
+  since: number;
+  /** `undefined` while its promise is not settled. */
+  doneAt?: number;
   isDone: boolean;
   result?: boolean;
   /** A blocker has refused it. */
@@ -246,6 +250,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
         isLeft: false,
         isSettledNow: false,
         isRefused: false,
+        refusedAt: 0,
         isRefusedSinceAlone: false,
         isDropped: false,
       };
@@ -430,9 +435,18 @@ export function judge(facts: readonly Fact[]): Broken[] {
           `${id} was closed past its blockers, and is still open`,
         );
     for (const [id, it] of layers) {
+      // Once a blocker is taken away, a later close may find nobody to ask, and so may a
+      // `dismissAll` that was still on its way.
+      const isAskedAgain =
+        isUnblocked &&
+        closesOf(id).some(
+          (c) =>
+            c.since > it.refusedAt ||
+            (c.sweeps && (c.doneAt ?? Infinity) > it.refusedAt),
+        );
       must(
         "refused",
-        !it.isRefused || isTaken(id) || isOpen(id),
+        !it.isRefused || isTaken(id) || isAskedAgain || isOpen(id),
         `a blocker has refused for ${id}, and it is gone`,
       );
       it.isRefused = false;
@@ -599,12 +613,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
         break;
       }
       case "close": {
-        closes.set(fact.close, { ...fact, swept: [], isDone: false });
+        closes.set(fact.close, { ...fact, since, swept: [], isDone: false });
         break;
       }
       case "done": {
         const close = closes.get(fact.close)!;
         close.isDone = true;
+        close.doneAt = since;
         close.result = fact.result;
         must(
           "refused",
@@ -636,11 +651,8 @@ export function judge(facts: readonly Fact[]): Broken[] {
         const ask = asks.get(fact.ask)!;
         ask.isOpen = false;
         if (!fact.allow && isOpen(ask.layer)) {
-          // A `dismissAll` that hasn't got there yet may find nobody left to ask.
-          const isComing =
-            isUnblocked &&
-            closesOf(ask.layer).some((c) => c.sweeps && !c.isDone);
-          layer(ask.layer).isRefused = !ask.isOld && !isComing;
+          layer(ask.layer).isRefused = !ask.isOld;
+          layer(ask.layer).refusedAt = since;
           layer(ask.layer).isRefusedSinceAlone = true;
           // Every `dismiss` that waits for this question has to say `false`.
           if (!ask.isOld)
@@ -765,6 +777,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
             close: -since,
             layers: [old.layer],
             byApp: true,
+            since,
             swept: [],
             isDone: true,
           });
