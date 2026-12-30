@@ -41,6 +41,14 @@ interface QueuedEntry<P, R, E, D> {
   commit: () => void;
 }
 
+interface Asking {
+  layer: object;
+  blockers: ReadonlySet<unknown>;
+  /** How many listeners were running. */
+  depth: number;
+  outer?: Asking;
+}
+
 /**
  * Manages the ordered layers for one surface.
  * Snapshots retain their references across batched notifications until their contents change.
@@ -78,11 +86,7 @@ export class LayerStack<
   });
   #blockers = new Set<StackBlockerFn>();
   /** While a blocker is being called: its layer, and who was asked on the way there. */
-  #asking?: {
-    layer: object;
-    blockers: ReadonlySet<unknown>;
-    depth?: number;
-  };
+  #asking?: Asking;
   /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
   #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
@@ -432,10 +436,14 @@ export class LayerStack<
   }
 
   #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
-    // A listener that runs while a blocker is called is not the blocker.
-    if (this.#asking?.layer === layer && this.#asking.depth === listening) {
+    // A listener that runs while a blocker is called is not the blocker. And a blocker may
+    // close another layer, whose blocker closes this one.
+    let asking = this.#asking;
+    while (asking && (asking.layer !== layer || asking.depth !== listening))
+      asking = asking.outer;
+    if (asking) {
       // A blocker closes the layer itself. If it joined, it would wait for its own answer.
-      return this.#guardedDismiss(layer, r, this.#asking.blockers);
+      return this.#guardedDismiss(layer, r, asking.blockers);
     }
     if (layer.dismissPending) {
       return layer.dismissPending;
@@ -543,10 +551,10 @@ export class LayerStack<
 
   #ask(
     check: () => boolean | Promise<boolean>,
-    asking: { layer: object; blockers: ReadonlySet<unknown> },
+    asking: Pick<Asking, "layer" | "blockers">,
   ): boolean | Promise<boolean> {
     const outer = this.#asking;
-    this.#asking = { ...asking, depth: listening };
+    this.#asking = { ...asking, depth: listening, outer };
     try {
       return check();
     } finally {

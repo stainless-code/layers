@@ -9,6 +9,7 @@ import {
   LayerKeyError,
   PayloadValidationError,
 } from "./errors";
+import type { Layer } from "./layer";
 import { LayerClient } from "./layerClient";
 import { layerOptions } from "./layerOptions";
 import { LayerStack } from "./layerStack";
@@ -2321,6 +2322,30 @@ describe("one question at a time", () => {
         expect(await closing).toBe(false);
         expect(stack.getLayer(layer.id)).toBe(layer);
       }
+  });
+
+  it("two blockers that close each other's layer don't wait for each other", async () => {
+    const stack = new LayerStack<number, string>("s");
+    const [a, b] = ["a", "b"].map((key) =>
+      stack.open({ key: [key], payload: 1 }),
+    ) as [Layer<number, string>, Layer<number, string>];
+    let asked = 0;
+    for (const [own, other] of [
+      [a, b],
+      [b, a],
+    ] as const)
+      own.addBlocker(async () => {
+        asked++;
+        await stack.dismiss(other, "other");
+        return true;
+      });
+    const closed = await Promise.race([
+      stack.dismiss(a, "first"),
+      new Promise((r) => setTimeout(r, 50, "hangs")),
+    ]);
+    expect(closed).toBe(true);
+    expect(asked).toBe(2);
+    expect(stack.getSnapshot()).toEqual([]);
   });
 
   it("a blocker that closes its own layer doesn't wait for itself; the others are asked", async () => {

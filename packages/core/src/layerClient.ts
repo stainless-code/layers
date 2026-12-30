@@ -59,7 +59,7 @@ export class LayerClient {
           // Counted as a listener, so that its close is not taken for a blocker's.
           callListener(() => {
             try {
-              listener(event);
+              return listener(event);
             } catch {
               // Isolate listeners so one throw cannot abort open / ensureStack.
             }
