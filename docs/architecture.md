@@ -50,6 +50,8 @@ Every adapter exposes the same primitives (client context, `useLayerClient`, wir
 
 ¹ Angular ships `renderStack(vcr)` — a compiler-free imperative outlet (`ViewContainerRef.createComponent` + `setInput`, id-keyed so state changes update inputs without recreating components). ² Angular has no `StackSubscribe`; its `useStack({ select })` signal is the idiomatic equivalent. ³ Angular's `useLayerGroup`/`createStackHook` expose `renderInto(vcr)` instead of an `Outlet` component; `createStackHook` returns `{ provideClient, useAppStack, renderInto }` (no `AppHost`/`AppLayer`). ⁴ Svelte ships no `.svelte` components: render with `{#each useStack().current as s}` + `callFor(s)` (runes) / `{#each $stack}` + `callFor(client, stackId, s)` (store) in your own markup. ⁵ Svelte's `useStack()` already returns the headless pair — `.current` (states) + `callFor`. ⁶ Svelte's `useLayerGroup` exposes the child `stack` (`SvelteStack` / `Readable`) instead of an `Outlet`. ⁷ Lit's `useLayerGroup` exposes `outlet(): TemplateResult` (router `Routes.outlet()`-shaped) instead of an `Outlet` component; `StackProvider` uses default shadow + `<slot>`; `StackOutlet`/`StackSubscribe`/`app-host` are light-DOM CEs. Register via explicit `defineStackElements()` (not on import; `"sideEffects": false`). Layer `component` is a `LitElement` constructor or `(props) => TemplateResult` — no tag strings. No `./signals` until Lit first-party signals (Svelte dual-API bar); `@lit/context` `ContextRoot` stays optional for late-upgraded providers (not auto-installed). ⁸ Alpine: `x-layer-outlet` + `$layer` (outlet expression evaluates to a stack id string — quote in markup); Rank-2 `Alpine.data('layerStack')` + `x-for` + `callFor`; no `component` on `layerOptions`; `createStackHook` → `{ setClient, useAppStack }` (no `AppHost`/`AppLayer`); client via `getLayerClient` / `setLayerClient` (not `Alpine.store`); CDN `./cdn` before Alpine core (`alpine:init`).
 
+**Who closes a shared layer.** A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it. Letting go means `open={false}` or an unmount. If an `AppLayer` opens the layer again before blockers have decided, the layer stays and the question is dropped. That covers StrictMode, a keyed reorder, `Activity`, a Lit host that moves, and a swap of two components with the same key and `upsert`. One exception: an `AppLayer` that got `open={false}` does not take that back by opening again itself.
+
 Per-adapter API detail lives on the [Blume adapters pages](https://stainless-code.com/layers/adapters); this matrix is the cross-adapter comparison for choosing and porting between adapters.
 
 ## Layer lifecycle
@@ -68,7 +70,7 @@ serial scope: later opens wait as `queued` (not mounted) — see `getQueuedSnaps
 - `queued` — serial scope only: waiting behind the occupying layer; not in `getSnapshot()`; visible via `getQueuedSnapshot()`.
 - `active` — mounted; component receives `call` (`end`/`dismiss`/`update`/`setRunning`/`settle`/`ended`/`index`/`stackSize`/`root`/`stackId`/`layerId`/`addBlocker`), `payload`, `data`, `error`, `phase`, `transition`, `actionStatus`, `dismissing`.
 - `dismissed` — caller's `await` resolved (`ended=true`); `transition: "exiting"` keeps the layer mounted for `exitingDelay` (or until `settle`); on removal, cached for `gcTime` so re-opening the same key restores `data` without re-running `loadFn`.
-- `error` — `loadFn` threw; the caller's `await` rejects.
+- `error` — `loadFn` threw; the caller's `await` rejects. The next `upsert` loads again in the same layer: back to `pending`, with a new promise. The layer keeps its id, its place in the stack, its blockers and its child stacks. A new `open` would go behind the queue.
 
 Three independent axes: `phase` (resolution), `transition` (animation — see § Transitions), and `actionStatus` (`idle` | `running`) for in-layer mutations.
 
@@ -98,6 +100,7 @@ Completion = **whichever fires first** of `{ delay elapsed, call.settle() }`:
 - `enteringDelay` — ms before `entering → settled` (default `0` = instant).
 - `exitingDelay` — ms before removal after dismiss (default `0` = instant).
 - `call.settle()` — imperative early finish: `entering → settled` (clears enter timer; `phase` untouched); `exiting → remove` (clears exit timer); no-op if already `settled`.
+- A layer closed while `entering` goes straight to `exiting` and stays there until it is removed.
 
 Delay `0` (default) flips the axis synchronously — no transition frame observed, backward compatible. Fixed CSS transitions: set `enteringDelay`/`exitingDelay`, skip `settle()`. Springs/variable duration: generous cap delay + `onTransitionEnd`/`onRest → call.settle()`.
 
@@ -125,7 +128,7 @@ call.end(...args: EndArgs<R>): Promise<boolean>;
 call.dismiss(...args: EndArgs<R>): Promise<boolean>;
 ```
 
-Response optional when `undefined extends R` (same gate as `PayloadArg`). Return value = "did it dismiss?". `{ force: true }` bypasses blockers. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately. Predicate throw/reject = veto (fail-closed; dev warning).
+Response optional when `undefined extends R` (same gate as `PayloadArg`). Return value = "did it dismiss?". `{ force: true }` bypasses blockers. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately, and the attempt that still waited ends with `true`. Predicate throw/reject = veto (fail-closed; dev warning).
 
 **Paths** — honor blockers: `end`/`dismiss` (user intent), also on a waiting layer named by instance or id, which keeps its place and holds the queue at its turn until they decide. Skip: `cancelQueued` (serial, never mounted), `cancelAll` (system teardown). **Layer-group cascade** (`onLayerDismiss` → `#drainChildStacks` → `cancelAll`) rejects child `open()` with `LayerCancelledError` — guard the parent instead.
 
@@ -138,6 +141,8 @@ Response optional when `undefined extends R` (same gate as `PayloadArg`). Return
 | `"force"`                 | bypass all blockers                               |
 
 Default configurable via `StackOptions.dismissAllMode` / `LayerClientOptions.defaultStackOptions`. Precedence: per-call `mode` > stack default > `"skipBlocked"`.
+
+`dismissAll` waits while a blocker is asked. If the layer leaves another way in the meantime, by force or by `cancelAll`, the question is over: `dismissAll` goes on, and a late answer changes nothing.
 
 **`dismissing`** — `LayerState.dismissing` (`true` while blockers are evaluated for a user-intent dismiss); back to `false` on veto or removal. Generic UI can disable the close button during async confirm. Veto is transient (via `Promise<boolean>`), not a persisted flag.
 

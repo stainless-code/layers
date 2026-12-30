@@ -10,7 +10,7 @@ import type {
   LayerOptions,
   PayloadArg,
 } from "./types";
-import { keySignature } from "./utils";
+import { assertLayerKey } from "./utils";
 import type {
   InferValidatorOutput,
   OpenValidatePayload,
@@ -50,7 +50,9 @@ export interface LayerHandle<P, R, E, D, RP> {
    */
   dismiss: (...args: HandleDismissArgs<R>) => Promise<boolean>;
   /**
-   * Patch the topmost live layer with this key, or exactly the mounted layer with `{ id }`.
+   * Patch the topmost live layer with this key. A waiting one is patched only if no
+   * layer with the key is mounted, not even a leaving one; then it is the newest.
+   * With `{ id }`, exactly that layer, mounted or waiting.
    * `{ id: undefined }` names no layer and updates nothing.
    */
   update: (patch: Partial<P>, opts?: { id?: string }) => void;
@@ -137,7 +139,7 @@ export function createLayer<
   const opts = options as LayerOptions<P, R, E, D, RP> & {
     key: DataTag<LayerKey, R, E>;
   };
-  const sig = keySignature(opts.key);
+  assertLayerKey(opts.key);
   let mine: Layer<P, R, E, D> | undefined;
 
   const toOpenOpts = (payload: P): OpenOpts<P, D> => ({
@@ -154,12 +156,11 @@ export function createLayer<
   // `{ id: undefined }` names a layer that is not there; only no `id` at all means the key.
   const byKey = (o?: { id?: string }): boolean => !o || !("id" in o);
 
-  const target = (o?: { id?: string }): Layer<P, R, E, D> | undefined => {
-    const l = byKey(o) ? stack.find(opts.key) : stack.getLayer(o?.id ?? "");
-    return l && keySignature(l.key) === sig && l.state.phase !== "dismissed"
-      ? l
-      : undefined;
-  };
+  const target = (o?: { id?: string }): Layer<P, R, E, D> | undefined =>
+    stack.findUnanswered(opts.key, byKey(o) ? undefined : (o?.id ?? ""));
+
+  const live = (l?: Layer<P, R, E, D>): l is Layer<P, R, E, D> =>
+    l !== undefined && l.state.phase !== "dismissed";
 
   return {
     open: (payload) => {
@@ -172,16 +173,14 @@ export function createLayer<
     },
     dismiss: (...args) => {
       const [response, o] = args;
-      const l = byKey(o)
-        ? target()
-        : stack.findUnanswered(opts.key, o?.id ?? "");
-      return l
+      const l = byKey(o) ? stack.find(opts.key) : target(o);
+      return live(l)
         ? stack.dismiss(l, response as R, { force: o?.force })
         : Promise.resolve(false);
     },
     update: (patch, o) => {
-      const l = target(o);
-      if (l) stack.update(l, patch);
+      const l = (byKey(o) && stack.find(opts.key)) || target(o);
+      if (live(l)) stack.update(l, patch);
     },
     cancelQueued: (...args) => {
       const [response, o] = args;

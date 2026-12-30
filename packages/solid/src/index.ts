@@ -664,6 +664,7 @@ export function createStackHook<HostProps extends object = object>(
     const client = useLayerClient();
     let opened: Opened<P, R> | null = null;
     let latest: Opened<P, R> | null = null;
+    const owner = {};
 
     createEffect(() => {
       const isOpen = props.open;
@@ -673,30 +674,28 @@ export function createStackHook<HostProps extends object = object>(
         opened = mine;
         latest = mine;
         const layer = stack.open(
-          untrack(() => ({ ...props.options, payload: props.payload })),
+          untrack(() => ({ ...props.options, payload: props.payload, owner })),
         );
         mine.layer = layer;
         // Closed while it opened, before `mine.layer` was set.
-        if (opened !== mine) stack.dismiss(layer, undefined as R);
-        void layer.promise.promise.then(
-          (response) => {
-            // A newer open has taken over.
-            if (latest !== mine) return;
-            opened = null;
-            untrack(() => props.onResolved)?.(response);
-          },
-          (error: unknown) => {
-            // A failed load stays mounted, and closing must still dismiss it.
-            if (opened === mine && !stack.getLayer(layer.id)) opened = null;
-            // Real errors stay unhandled rejections, as with `void open()`.
-            if (!isLayerCancelledError(error)) throw error;
-          },
-        );
+        if (opened !== mine) stack.release(layer, owner, { final: true });
+        void layer.left.promise.then((answer) => {
+          // No answer, or a newer open has taken over.
+          if (!answer || latest !== mine) return;
+          // Closed or unmounted here, while another one shows the layer.
+          if (!stack.owns(layer, owner)) return;
+          opened = null;
+          untrack(() => props.onResolved)?.(answer.response);
+        });
+        layer.promise.promise.catch((error: unknown) => {
+          // A failed load stays mounted, and closing must still dismiss it.
+          if (opened === mine && !stack.getLayer(layer.id)) opened = null;
+          // Real errors stay unhandled rejections, as with `void open()`.
+          if (!isLayerCancelledError(error)) throw error;
+        });
       } else if (!isOpen && opened) {
         const { stack, layer } = opened;
-        if (layer) {
-          stack.dismiss(layer, undefined as R);
-        }
+        if (layer) stack.release(layer, owner, { final: true });
         opened = null;
       }
     });
@@ -704,9 +703,7 @@ export function createStackHook<HostProps extends object = object>(
     onCleanup(() => {
       if (opened) {
         const { stack, layer } = opened;
-        if (layer) {
-          stack.dismiss(layer, undefined as R);
-        }
+        if (layer) stack.release(layer, owner);
         opened = null;
       }
     });

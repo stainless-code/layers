@@ -13,7 +13,13 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { StrictMode, useState } from "react";
+import {
+  Activity,
+  Fragment,
+  StrictMode,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /** Collects unhandled rejections; the runner's own listeners are parked meanwhile. */
@@ -473,6 +479,363 @@ describe("AppLayer — open() rejects", () => {
     }
   });
 
+  it("a blocker that allows closing: mounted open while another is open, it waits and appears", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const blockers = {
+      none: undefined,
+      allows: () => true,
+      vetoes: () => false,
+      later: () => new Promise<boolean>((r) => setTimeout(() => r(true), 5)),
+    };
+    for (const strict of [true, false])
+      for (const upsert of [true, false])
+        for (const [name, answer] of Object.entries(blockers)) {
+          const row = `${strict ? "StrictMode" : "plain"}, upsert ${upsert}, blocker ${name}`;
+          const client = new LayerClient();
+          const stack = client.ensureStack("modal", {
+            scope: { strategy: "serial" },
+          });
+          const first = stack.open({ key: ["first"], payload: 0 });
+          const blocker = vi.fn(answer);
+          if (answer) stack.addBlocker(blocker);
+          const onResolved = vi.fn();
+          const { StackProvider, AppLayer } = createStackHook({
+            stack: "modal",
+          });
+          const Mode = strict ? StrictMode : Fragment;
+          const view = render(
+            <Mode>
+              <StackProvider client={client}>
+                <AppLayer
+                  options={{ key: ["t"], upsert }}
+                  open
+                  payload={1}
+                  onResolved={onResolved}
+                />
+              </StackProvider>
+            </Mode>,
+          );
+          await new Promise((r) => setTimeout(r, 10));
+          expect(stack.getQueuedSnapshot(), row).toHaveLength(1);
+          expect(blocker, row).not.toHaveBeenCalled();
+
+          await stack.dismiss(first, undefined, { force: true });
+          const shown = stack.getSnapshot();
+          expect(
+            shown.map((l) => [l.key, l.phase]),
+            row,
+          ).toEqual([[["t"], "active"]]);
+          expect(onResolved, row).not.toHaveBeenCalled();
+
+          const layer = stack.getLayer(shown[0]!.id)!;
+          await stack.dismiss(layer, "yes" as never, { force: true });
+          await tick();
+          expect(onResolved.mock.calls, row).toEqual([["yes"]]);
+          view.unmount();
+        }
+  });
+
+  it("StrictMode: unmounting for real asks the blocker and closes", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("modal");
+    const blocker = vi.fn(() => true);
+    stack.addBlocker(blocker);
+    const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+    const view = render(
+      <StrictMode>
+        <StackProvider client={client}>
+          <AppLayer options={{ key: ["t"], upsert: true }} open payload={1} />
+        </StackProvider>
+      </StrictMode>,
+    );
+    await new Promise((r) => setTimeout(r, 0));
+    view.unmount();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(blocker).toHaveBeenCalledTimes(1);
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("mounted and unmounted in one go, it leaves no layer behind", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("modal");
+    const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+    const view = render(
+      <StackProvider client={client}>
+        <AppLayer options={{ key: ["t"] }} open payload={1} />
+      </StackProvider>,
+    );
+    view.unmount();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("with upsert, a new AppLayer that replaces the old one opens its own layer", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("modal");
+    const onResolved = vi.fn();
+    const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+    const ui = (id: number) => (
+      <StackProvider client={client}>
+        <AppLayer
+          key={id}
+          options={{ key: ["t"], upsert: true }}
+          open
+          payload={id}
+          onResolved={(r) => onResolved(id, r)}
+        />
+      </StackProvider>
+    );
+    const view = render(ui(1));
+    await new Promise((r) => setTimeout(r, 0));
+    view.rerender(ui(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([2]);
+    expect(onResolved.mock.calls).toEqual([[1, undefined]]);
+  });
+
+  describe("who owns the layer", () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const blockers = {
+      none: undefined,
+      allows: () => true,
+      vetoes: () => false,
+      later: () => wait(5).then(() => true),
+      never: () => new Promise<boolean>(() => {}),
+    };
+    function owned(answer?: () => boolean | Promise<boolean>) {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      const blocker = vi.fn(answer);
+      if (answer) stack.addBlocker(blocker);
+      const onResolved = vi.fn();
+      const hook = createStackHook({ stack: "modal" });
+      const layer = (id: string, options: object = {}, open = true) => (
+        <hook.AppLayer
+          key={id}
+          options={{ key: ["k"], upsert: true, ...options }}
+          open={open}
+          payload={id}
+          onResolved={(r) => onResolved(id, r)}
+        />
+      );
+      const shown = () =>
+        stack
+          .getSnapshot()
+          .filter((l) => l.phase !== "dismissed")
+          .map((l) => l.payload);
+      const answerIt = async () => {
+        const { id } = stack.getSnapshot()[0]!;
+        await stack.dismiss(stack.getLayer(id)!, "yes" as never, {
+          force: true,
+        });
+        await wait(0);
+      };
+      const { StackProvider } = hook;
+      return {
+        client,
+        stack,
+        blocker,
+        onResolved,
+        layer,
+        shown,
+        answerIt,
+        StackProvider,
+      };
+    }
+
+    it("a layout effect swaps it right after the mount: the new one stays and answers", async () => {
+      for (const [name, answer] of Object.entries(blockers))
+        for (const strict of [true, false]) {
+          const row = `blocker ${name}, strict ${strict}`;
+          const t = owned(answer);
+          function Swap() {
+            const [phone, setPhone] = useState(false);
+            useLayoutEffect(() => setPhone(true), []);
+            return t.layer(phone ? "drawer" : "dialog");
+          }
+          const Mode = strict ? StrictMode : Fragment;
+          const view = render(
+            <Mode>
+              <t.StackProvider client={t.client}>
+                <Swap />
+              </t.StackProvider>
+            </Mode>,
+          );
+          await wait(10);
+          expect(t.shown(), row).toEqual(["drawer"]);
+          expect(t.blocker, row).not.toHaveBeenCalled();
+          t.onResolved.mockClear();
+          await t.answerIt();
+          expect(t.onResolved.mock.calls, row).toEqual([["drawer", "yes"]]);
+          view.unmount();
+        }
+    });
+
+    it("a later swap keeps the new one, whatever the blocker says", async () => {
+      for (const [name, answer] of Object.entries(blockers)) {
+        const t = owned(answer);
+        const ui = (id: string) => (
+          <t.StackProvider client={t.client}>{t.layer(id)}</t.StackProvider>
+        );
+        const view = render(ui("dialog"));
+        await wait(0);
+        view.rerender(ui("drawer"));
+        await wait(10);
+        expect(t.shown(), name).toEqual(["drawer"]);
+        expect(t.blocker, name).not.toHaveBeenCalled();
+        t.onResolved.mockClear();
+        await t.answerIt();
+        expect(t.onResolved.mock.calls, name).toEqual([["drawer", "yes"]]);
+        view.unmount();
+      }
+    });
+
+    it("a keyed reorder in StrictMode keeps each layer and asks nobody", async () => {
+      for (const upsert of [true, false]) {
+        const t = owned(blockers.later);
+        const ui = (ids: string[]) => (
+          <StrictMode>
+            <t.StackProvider client={t.client}>
+              {ids.map((id) => t.layer(id, { key: [id], upsert }))}
+            </t.StackProvider>
+          </StrictMode>
+        );
+        const view = render(ui(["a", "b", "c"]));
+        await wait(10);
+        view.rerender(ui(["c", "a", "b"]));
+        await wait(20);
+        expect(t.shown().toSorted()).toEqual(["a", "b", "c"]);
+        expect(t.blocker).not.toHaveBeenCalled();
+        expect(t.onResolved).not.toHaveBeenCalled();
+        view.unmount();
+      }
+    });
+
+    it("Activity hides and shows it before a slow blocker answers: it stays", async () => {
+      for (const upsert of [true, false]) {
+        const t = owned(() => wait(15).then(() => true));
+        const ui = (mode: "visible" | "hidden", id: string) => (
+          <t.StackProvider client={t.client}>
+            <Activity mode={mode}>
+              <Fragment key="same">{t.layer("t", { upsert })}</Fragment>
+            </Activity>
+            {id}
+          </t.StackProvider>
+        );
+        const view = render(ui("visible", "1"));
+        await wait(0);
+        view.rerender(ui("hidden", "2"));
+        await wait(5);
+        expect(t.stack.getSnapshot()[0]?.dismissing).toBe(true);
+        view.rerender(ui("visible", "3"));
+        await wait(0);
+        expect(t.stack.getSnapshot()[0]?.dismissing).toBe(false);
+        await wait(20);
+        expect(t.shown()).toEqual(["t"]);
+        expect(t.onResolved).not.toHaveBeenCalled();
+        view.unmount();
+      }
+    });
+
+    it("the old one unmounts later than the new one opens: it closes nothing", async () => {
+      const t = owned();
+      const ui = (ids: string[]) => (
+        <t.StackProvider client={t.client}>
+          {ids.map((id) => t.layer(id))}
+        </t.StackProvider>
+      );
+      const view = render(ui(["old"]));
+      await wait(0);
+      view.rerender(ui(["old", "new"]));
+      await wait(0);
+      view.rerender(ui(["new"]));
+      await wait(0);
+      expect(t.shown()).toEqual(["new"]);
+      expect(t.onResolved).not.toHaveBeenCalled();
+      await t.answerIt();
+      expect(t.onResolved.mock.calls).toEqual([["new", "yes"]]);
+      view.unmount();
+    });
+
+    it("two show the same layer: it stays until the last one lets go, whatever was refused before", async () => {
+      const gone = { unmounts: undefined, closes: false } as const;
+      for (const first of ["a", "b"])
+        for (const [how, firstOpen] of Object.entries(gone))
+          for (const [then, lastOpen] of Object.entries(gone)) {
+            const row = `${first} ${how}, then the other ${then}`;
+            const last = first === "a" ? "b" : "a";
+            let dirty = false;
+            const t = owned(() => !dirty);
+            const ui = (open: Record<string, boolean | undefined>) => (
+              <t.StackProvider client={t.client}>
+                {["a", "b"].map((id) =>
+                  open[id] === undefined ? null : t.layer(id, {}, open[id]),
+                )}
+              </t.StackProvider>
+            );
+            const view = render(ui({ a: true, b: true }));
+            await wait(0);
+            dirty = true;
+            view.rerender(ui({ [first]: firstOpen, [last]: true }));
+            await wait(0);
+            expect(t.shown(), row).toEqual(["b"]);
+            expect(t.blocker, row).not.toHaveBeenCalled();
+            dirty = false;
+            view.rerender(ui({ [first]: firstOpen, [last]: lastOpen }));
+            await wait(0);
+            expect(t.shown(), row).toEqual([]);
+            expect(t.onResolved.mock.calls, row).toEqual([[last, undefined]]);
+            view.unmount();
+          }
+    });
+
+    it("two that swap through `open` in one commit keep the layer, in both directions", async () => {
+      for (const [name, answer] of Object.entries(blockers))
+        for (const strict of [true, false]) {
+          const row = `blocker ${name}, strict ${strict}`;
+          const t = owned(answer);
+          const Mode = strict ? StrictMode : Fragment;
+          const ui = (phone: boolean) => (
+            <Mode>
+              <t.StackProvider client={t.client}>
+                {t.layer("dialog", {}, !phone)}
+                {t.layer("drawer", {}, phone)}
+              </t.StackProvider>
+            </Mode>
+          );
+          const view = render(ui(false));
+          await wait(0);
+          for (const phone of [true, false]) {
+            view.rerender(ui(phone));
+            await wait(10);
+            expect(t.shown(), row).toEqual([phone ? "drawer" : "dialog"]);
+          }
+          expect(t.blocker, row).not.toHaveBeenCalled();
+          t.onResolved.mockClear();
+          await t.answerIt();
+          expect(t.onResolved.mock.calls, row).toEqual([["dialog", "yes"]]);
+          view.unmount();
+        }
+    });
+
+    it("two show the same layer: both hear the answer", async () => {
+      const t = owned();
+      const view = render(
+        <t.StackProvider client={t.client}>
+          {t.layer("a")}
+          {t.layer("b")}
+        </t.StackProvider>,
+      );
+      await wait(0);
+      await t.answerIt();
+      expect(t.onResolved.mock.calls.toSorted()).toEqual([
+        ["a", "yes"],
+        ["b", "yes"],
+      ]);
+      view.unmount();
+    });
+  });
+
   it("unmounting while it opens leaves no layer behind", async () => {
     const { stack, click } = setup({});
     const stop = stack.subscribe(() => {
@@ -579,6 +942,55 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(0);
     await click("Show");
     expect(stack.getSnapshot()[0]?.phase).toBe("active");
+  });
+
+  it("a failed layer that upsert loads again: onResolved hears its answer once", async () => {
+    const loadFn = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("one"))
+      .mockRejectedValueOnce(new Error("two"))
+      .mockResolvedValue(1);
+    const { client, stack, onResolved, click } = setup({ loadFn });
+    const retry = async () => {
+      const answer = client.open({
+        stack: "modal",
+        key: ["modal", "rejects"],
+        payload: { title: "Again" },
+        upsert: true,
+        loadFn,
+      });
+      answer.catch(() => {});
+      await new Promise((r) => setTimeout(r, 0));
+      return { answer };
+    };
+    await collectUnhandled(() => click("Show"));
+    await retry();
+    expect(stack.getSnapshot()[0]?.phase).toBe("error");
+    const { answer } = await retry();
+    expect(stack.getSnapshot().map((l) => l.phase)).toEqual(["active"]);
+    expect(onResolved).not.toHaveBeenCalled();
+
+    const layer = stack.getLayer(stack.getSnapshot()[0]!.id)!;
+    await stack.dismiss(layer, true as never);
+    expect(await answer).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onResolved.mock.calls).toEqual([[true]]);
+
+    await click("Hide");
+    await click("Show");
+    expect(stack.getSnapshot().map((l) => l.phase)).toEqual(["active"]);
+    await click("Hide");
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed layer that nobody loads again is closed without an answer", async () => {
+    const loadFn = vi.fn().mockRejectedValue(new Error("gone"));
+    const { stack, onResolved, click } = setup({ loadFn });
+    await collectUnhandled(() => click("Show"));
+    await click("Hide");
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(onResolved).not.toHaveBeenCalled();
   });
 
   it("a failed validation is reported once; it opens again", async () => {
