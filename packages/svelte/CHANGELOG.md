@@ -1,5 +1,13 @@
 # @stainless-code/svelte-layers
 
+## 0.2.7
+
+### Patch Changes
+
+- [#110](https://github.com/stainless-code/layers/pull/110) [`83e4537`](https://github.com/stainless-code/layers/commit/83e45377d6caad6dd57a7e624757369549bbec8e) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - Both entries export every name of the core, like the other adapters. `isLayerCancelledError`, `LayerCancelledError`, `isLayerKeyError`, `LayerKeyError` and `assertLayerKey` were missing.
+- Updated dependencies [[`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851), [`cd05e10`](https://github.com/stainless-code/layers/commit/cd05e10ab339421d97dde842390693d977b42b24), [`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851), [`22926af`](https://github.com/stainless-code/layers/commit/22926afa024306a25d99cec528f499bc922432d9), [`3e3b48c`](https://github.com/stainless-code/layers/commit/3e3b48ca62c5e3d97a29205bba758cd0de071836), [`8488efd`](https://github.com/stainless-code/layers/commit/8488efdfdc5eedd0772d161715001bcd2e25694c), [`0ff1a26`](https://github.com/stainless-code/layers/commit/0ff1a267a2803c5c43bf3ace333d3ade11aabb46)]:
+  - @stainless-code/layers@0.2.6
+
 ## 0.2.6
 
 ### Patch Changes

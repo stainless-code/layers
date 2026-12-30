@@ -1,5 +1,28 @@
 # @stainless-code/layers
 
+## 0.2.6
+
+### Patch Changes
+
+- [#99](https://github.com/stainless-code/layers/pull/99) [`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it. Letting go means `open={false}` or an unmount.
+
+  - When two `AppLayer`s show the same layer, closing one of them leaves it to the other. The layer then shows the payload of the one that remains, unless an `update` or an `upsert` has changed it since. And the one that let go no longer gets `onResolved`.
+  - When a blocker is asked and an `AppLayer` opens the layer again before it has decided, the layer stays and the question is dropped. So a waiting `upsert` layer appears under React StrictMode, and a reorder or a swap of two `AppLayer`s with the same key no longer loses it. An `AppLayer` that got `open={false}` does not take that back by opening again itself.
+
+  If your app also installs `@stainless-code/layers` itself, update it together with the adapter to get this. With an older core, the adapter works as it did before. If you write an adapter of your own, use `ownerStack` with its `release` and `owns`, and the `owner` option of `LayerStack.open`.
+
+- [#98](https://github.com/stainless-code/layers/pull/98) [`cd05e10`](https://github.com/stainless-code/layers/commit/cd05e10ab339421d97dde842390693d977b42b24) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A layer that is closed while it enters stays `exiting` until it is removed. The timer of the opening no longer runs on and cuts the closing animation off.
+
+- [#99](https://github.com/stainless-code/layers/pull/99) [`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A layer that a listener closes with `{ force: true }` while it opens no longer starts its `loadFn`.
+
+- [#98](https://github.com/stainless-code/layers/pull/98) [`22926af`](https://github.com/stainless-code/layers/commit/22926afa024306a25d99cec528f499bc922432d9) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `dismissAll()` no longer waits forever for a blocker of a layer that has already left, for example because it was closed by force. The dismissal that had asked the blocker ends too, no further blocker is asked, and a late answer changes nothing.
+
+- [#121](https://github.com/stainless-code/layers/pull/121) [`3e3b48c`](https://github.com/stainless-code/layers/commit/3e3b48ca62c5e3d97a29205bba758cd0de071836) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `isLayerCancelledError`, `isLayerKeyError` and `isPayloadValidationError` know an error that comes from another copy of the core, for example when an app and its adapter have different versions.
+
+- [#98](https://github.com/stainless-code/layers/pull/98) [`8488efd`](https://github.com/stainless-code/layers/commit/8488efdfdc5eedd0772d161715001bcd2e25694c) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A handle's `update` reaches a layer that waits in a serial stack, by key and by id. Without an id it does so only if no layer with the key is mounted, not even a leaving one.
+
+- [#98](https://github.com/stainless-code/layers/pull/98) [`0ff1a26`](https://github.com/stainless-code/layers/commit/0ff1a267a2803c5c43bf3ace333d3ade11aabb46) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `upsert` on a layer whose `loadFn` failed loads again, with the new payload. The layer keeps its id and its place, goes back to `pending`, and the returned promise belongs to the new attempt. An `AppLayer` that opened the layer hears the answer in `onResolved`, once, whoever tried again. `layer.left` resolves when a layer leaves, with its response if it was answered.
+
 ## 0.2.5
 
 ### Patch Changes
