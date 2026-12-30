@@ -269,7 +269,8 @@ export async function play(
     work: () => void,
     isLater: boolean,
   ) => {
-    const isGone = !isHere(layer.id) && (!isLater || isQuiet) && !listener;
+    const isGone =
+      !isHere(layer.id) && (!isLater || isQuiet) && !listener && !isNested;
     const before = all();
     work();
     if (!isGone) return;
@@ -321,7 +322,11 @@ export async function play(
     if (where === "layer") layer.addBlocker(() => ask(layer));
     else
       stack.addBlocker((state) =>
-        ask(layers.find((l) => l.layer.id === state.id)!.layer),
+        // `getLayer` misses a waiting layer, `layers` one that is just being opened.
+        ask(
+          stack.getLayer(state.id) ??
+            layers.find((l) => l.layer.id === state.id)!.layer,
+        ),
       );
   };
 
@@ -503,7 +508,9 @@ export async function play(
 
   try {
     for (const action of actions) {
-      await act(action);
+      // Without a `rest`, the next action is in the same tick.
+      const wait = act(action);
+      if (wait) await wait;
       look("now");
       if (action.rest) await rest();
       isQuiet = action.rest;
