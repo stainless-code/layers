@@ -5,7 +5,6 @@
  * docs/architecture.md § The rules that always hold. Test-only; not published.
  */
 import { keySignature } from "../src/index";
-import type { LayerStack } from "../src/index";
 
 const ARCHITECTURE = "docs/architecture.md";
 const GLOSSARY = "docs/glossary.md";
@@ -75,7 +74,10 @@ export interface View {
 }
 export type Views = Record<string, View>;
 
-export function viewOf(stack: LayerStack<any, any, any, any>): View {
+export function viewOf(
+  // Not `LayerStack`: the React player's is the published one, which is another type.
+  stack: Record<"getSnapshot" | "getQueuedSnapshot", () => readonly unknown[]>,
+): View {
   const seen = (s: any): Seen => ({
     id: s.id,
     key: keySignature(s.key),
