@@ -90,7 +90,7 @@ module.exports = {
 };
 ```
 
-With React Native, it is this. With pnpm, install `babel-jest` too.
+With React Native, it is this. With pnpm or Bun's isolated folders, install `babel-jest` too.
 
 ```js
 // jest.config.js
