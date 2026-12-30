@@ -212,6 +212,10 @@ export class LayerStack<
       transition: entering ? "entering" : "settled",
     });
     this.#flush();
+    if (layer.aborted) {
+      // A listener has closed it already.
+      return;
+    }
     if (entering) {
       layer.enterTimer = setTimeout(
         () => this.#settleEnter(layer),
@@ -260,12 +264,7 @@ export class LayerStack<
         // Drop the failed occupant and drain — no lasting error UI.
         // Mirror #commitDismiss: mark dismissed, then onLayerDismiss, then remove.
         layer.reject(error as E);
-        layer.setPartial({
-          error: error as E,
-          phase: "dismissed",
-          transition: "settled",
-          ended: true,
-        });
+        this.#leave(layer, { error: error as E });
         this.onLayerDismiss?.(layer);
         this.#remove(layer);
         return;
@@ -376,14 +375,10 @@ export class LayerStack<
         this.#scopeQueue = this.#scopeQueue.filter(
           (entry) => entry.layer !== layer,
         );
-        layer.abort();
         layer.resolve(response);
-        layer.setPartial({
-          phase: "dismissed",
+        this.#leave(layer, {
           transition: waiting ? "settled" : "exiting",
-          ended: true,
           response,
-          dismissing: false,
         });
         this.#flush();
         this.onLayerDismiss?.(layer);
@@ -397,6 +392,26 @@ export class LayerStack<
     } else {
       this.#remove(layer);
     }
+  }
+
+  /** The one way out for a layer: stops its timers and its load, and marks it dismissed. */
+  #leave(
+    layer: Layer<P, R, E, D>,
+    patch: Partial<LayerState<P, R, E, D>>,
+  ): void {
+    clearTimeout(layer.enterTimer);
+    layer.enterTimer = undefined;
+    clearTimeout(layer.exitTimer);
+    layer.exitTimer = undefined;
+    layer.setPartial({
+      phase: "dismissed",
+      transition: "settled",
+      ended: true,
+      dismissing: false,
+      ...patch,
+    });
+    // Only now: an abort listener that upserts must not find this layer.
+    layer.abort();
   }
 
   settle(layer: Layer<P, R, E, D>): void {
@@ -440,14 +455,8 @@ export class LayerStack<
         // not activate a queued one. Queued callers get their response
         // without ever mounting.
         for (const entry of this.#scopeQueue) {
-          entry.layer.abort();
           entry.layer.resolve(r);
-          entry.layer.setPartial({
-            phase: "dismissed",
-            transition: "settled",
-            ended: true,
-            response: r,
-          });
+          this.#leave(entry.layer, { response: r });
         }
         this.#scopeQueue = [];
         this.#flush();
@@ -508,23 +517,10 @@ export class LayerStack<
 
   /** Abort, reject open(), mark dismissed — no completion response. */
   #rejectCancel(layer: Layer<P, R, E, D>, error: LayerCancelledError): void {
-    if (layer.enterTimer) {
-      clearTimeout(layer.enterTimer);
-      layer.enterTimer = undefined;
-    }
-    if (layer.exitTimer) {
-      clearTimeout(layer.exitTimer);
-      layer.exitTimer = undefined;
-    }
-    layer.abort();
     layer.reject(error as E);
     // Prevent unhandledrejection when callers used void open().
     void layer.promise.promise.catch(() => {});
-    layer.setPartial({
-      phase: "dismissed",
-      transition: "settled",
-      ended: true,
-    });
+    this.#leave(layer, {});
   }
 
   /**
@@ -547,14 +543,8 @@ export class LayerStack<
           return false;
         }
         const entry = this.#scopeQueue[idx]!;
-        entry.layer.abort();
         entry.layer.resolve(r);
-        entry.layer.setPartial({
-          phase: "dismissed",
-          transition: "settled",
-          ended: true,
-          response: r,
-        });
+        this.#leave(entry.layer, { response: r });
         this.#scopeQueue.splice(idx, 1);
         this.#flush();
         this.#mountNext();

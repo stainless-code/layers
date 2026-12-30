@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 
 import {
   isLayerCancelledError,
@@ -1305,6 +1305,102 @@ describe("LayerStack — transitions", () => {
     expect(stack.getQueuedSnapshot().map((l) => l.id)).toEqual([c.id]);
     stack.settle(b);
     expect(stack.getSnapshot().map((l) => l.id)).toEqual([c.id]);
+  });
+
+  it("closed while it enters, it stays exiting until it is removed", async () => {
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    type Stack = LayerStack<{ n: number }, boolean>;
+    type Opened = ReturnType<Stack["open"]>;
+    const ways: Array<(stack: Stack, layer: Opened) => Promise<unknown>> = [
+      (stack, layer) => stack.dismiss(layer, true),
+      (stack, layer) => stack.dismiss(layer, true, { force: true }),
+      (stack) => stack.dismissAll(true),
+      (stack) => stack.dismissAll(true, { mode: "stopAtBlocked" }),
+      (stack) => stack.dismissAll(true, { mode: "force" }),
+    ];
+    await Promise.all(
+      ways.flatMap((close) =>
+        ["exitingDelay", "settle"].map(async (end) => {
+          const stack: Stack = new LayerStack("s");
+          const layer = stack.open({
+            key: ["a"],
+            payload: { n: 1 },
+            enteringDelay: 15,
+            exitingDelay: 60,
+          });
+          const seen: string[] = [];
+          stack.subscribe(() => {
+            seen.push(...stack.getSnapshot().map((l) => l.transition));
+          });
+          await close(stack, layer);
+          expect(layer.enterTimer).toBeUndefined();
+          await wait(30);
+          expect(stack.getSnapshot()[0]?.transition).toBe("exiting");
+          if (end === "settle") stack.settle(layer);
+          else await wait(50);
+          expect(stack.getSnapshot()).toHaveLength(0);
+          expect(seen.filter((t) => t === "settled")).toEqual([]);
+        }),
+      ),
+    );
+  });
+
+  it("a layer that leaves while it enters takes its timer with it", async () => {
+    const stack = new LayerStack<{ n: number }, boolean>("s", {
+      scope: { strategy: "serial", onLoadError: "advance" },
+    });
+    const instant = stack.open({
+      key: ["a"],
+      payload: { n: 1 },
+      enteringDelay: 10_000,
+    });
+    await stack.dismiss(instant, true);
+    expect(instant.enterTimer).toBeUndefined();
+
+    const failed = stack.open({
+      key: ["b"],
+      payload: { n: 1 },
+      enteringDelay: 10_000,
+      loadFn: () => Promise.reject(new Error("gone")),
+    });
+    await expect(failed.promise.promise).rejects.toThrow("gone");
+    expect(failed.enterTimer).toBeUndefined();
+    expect(stack.getSnapshot()).toHaveLength(0);
+
+    const leaving = stack.open({
+      key: ["c"],
+      payload: { n: 1 },
+      exitingDelay: 10_000,
+    });
+    await stack.dismiss(leaving, true);
+    expect(leaving.exitTimer).toBeDefined();
+    await stack.cancelAll();
+    expect(leaving.exitTimer).toBeUndefined();
+  });
+
+  it("closed by a listener while it opens, it gets no timer and starts no load", async () => {
+    const client = new LayerClient();
+    const stack = client.getStack("s");
+    const loadFn = mock(() => 1);
+    const stop = client.subscribeNotify(({ action, active }) => {
+      if (action !== "open") return;
+      void stack.dismiss(stack.getLayer(active[0]!.id)!, undefined, {
+        force: true,
+      });
+    });
+    const layer = stack.open({
+      key: ["a"],
+      payload: 0,
+      enteringDelay: 5,
+      exitingDelay: 10_000,
+      loadFn,
+    });
+    stop();
+    expect(layer.enterTimer).toBeUndefined();
+    expect(loadFn).not.toHaveBeenCalled();
+    await new Promise<void>((r) => setTimeout(r, 15));
+    expect(stack.getSnapshot()[0]?.transition).toBe("exiting");
+    stack.settle(layer);
   });
 
   it("settle during entering leaves phase untouched (pending load)", async () => {

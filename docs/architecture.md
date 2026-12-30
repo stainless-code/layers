@@ -98,6 +98,7 @@ Completion = **whichever fires first** of `{ delay elapsed, call.settle() }`:
 - `enteringDelay` — ms before `entering → settled` (default `0` = instant).
 - `exitingDelay` — ms before removal after dismiss (default `0` = instant).
 - `call.settle()` — imperative early finish: `entering → settled` (clears enter timer; `phase` untouched); `exiting → remove` (clears exit timer); no-op if already `settled`.
+- A layer closed while `entering` goes straight to `exiting` and stays there until it is removed.
 
 Delay `0` (default) flips the axis synchronously — no transition frame observed, backward compatible. Fixed CSS transitions: set `enteringDelay`/`exitingDelay`, skip `settle()`. Springs/variable duration: generous cap delay + `onTransitionEnd`/`onRest → call.settle()`.
 

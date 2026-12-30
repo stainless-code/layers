@@ -59,6 +59,30 @@ describe("createLayerGroup — cascade", () => {
   });
 });
 
+describe("createLayerGroup — closed while entering", () => {
+  it("the parent stays exiting; the child goes at once with its timer", async () => {
+    const client = new LayerClient();
+    const drawer = client.getStack("drawer");
+    const delays = { enteringDelay: 15, exitingDelay: 200 };
+    const parent = drawer.open({ key: ["parent"], payload: 0, ...delays });
+    const group = createLayerGroup(client, {
+      stackId: drawer.id,
+      layerId: parent.id,
+    });
+    const stack = client.getStack(group.stackId);
+    const child = stack.open({ key: ["child"], payload: 0, ...delays });
+
+    await drawer.dismiss(parent, undefined);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    expect(child.enterTimer).toBeUndefined();
+    await expect(child.promise.promise).rejects.toThrow(LayerCancelledError);
+    await new Promise<void>((r) => setTimeout(r, 30));
+    expect(drawer.getSnapshot()[0]?.transition).toBe("exiting");
+    drawer.settle(parent);
+    expect(drawer.getSnapshot()).toHaveLength(0);
+  });
+});
+
 describe("createLayerGroup — nesting", () => {
   it("drains grandchild stacks when the top parent is dismissed", async () => {
     const client = new LayerClient();
