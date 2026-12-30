@@ -13,6 +13,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/preact";
+import { StrictMode } from "preact/compat";
 import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -324,6 +325,120 @@ describe("AppLayer — open() rejects", () => {
     });
     await click("Hide");
     expect(stack.getSnapshot()).toHaveLength(1);
+  });
+
+  it("StrictMode mounts once: with upsert and a blocker, it waits and appears", async () => {
+    const client = new LayerClient();
+    const stack = client.ensureStack("modal", {
+      scope: { strategy: "serial" },
+    });
+    const first = stack.open({ key: ["first"], payload: 0 });
+    const blocker = vi.fn(() => true);
+    stack.addBlocker(blocker);
+    const onResolved = vi.fn();
+    const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+    render(
+      <StrictMode>
+        <StackProvider client={client}>
+          <AppLayer
+            options={{ key: ["t"], upsert: true }}
+            open
+            payload={1}
+            onResolved={onResolved}
+          />
+        </StackProvider>
+      </StrictMode>,
+    );
+    await new Promise((r) => setTimeout(r, 10));
+    expect(stack.getQueuedSnapshot()).toHaveLength(1);
+    expect(blocker).not.toHaveBeenCalled();
+    await stack.dismiss(first, undefined, { force: true });
+    expect(stack.getSnapshot().map((l) => l.key)).toEqual([["t"]]);
+    expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  it("two show the same layer: it stays until the last one lets go", async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const first of ["a", "b"] as const) {
+      const last = first === "a" ? "b" : "a";
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      let dirty = false;
+      const blocker = vi.fn(() => !dirty);
+      stack.addBlocker(blocker);
+      const onResolved = vi.fn();
+      const options = { key: ["k"], upsert: true };
+      const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+      const ui = (shows: string[]) => (
+        <StackProvider client={client}>
+          {["a", "b"].map((id) => (
+            <AppLayer
+              key={id}
+              options={options}
+              open={shows.includes(id)}
+              payload={id}
+              onResolved={(r) => onResolved(id, r)}
+            />
+          ))}
+        </StackProvider>
+      );
+      const view = render(ui(["a", "b"]));
+      await wait(30);
+      dirty = true;
+      view.rerender(ui([last]));
+      await wait(30);
+      expect(stack.getSnapshot(), first).toHaveLength(1);
+      expect(blocker, first).not.toHaveBeenCalled();
+      dirty = false;
+      view.rerender(ui([]));
+      await wait(30);
+      expect(stack.getSnapshot(), first).toHaveLength(0);
+      expect(onResolved.mock.calls, first).toEqual([[last, undefined]]);
+      view.unmount();
+    }
+  });
+
+  it("a swap with the same key keeps the new one, whatever the blocker says", async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const [name, answer] of Object.entries<
+      (() => boolean | Promise<boolean>) | undefined
+    >({
+      none: undefined,
+      allows: () => true,
+      vetoes: () => false,
+      later: () => wait(90).then(() => true),
+    })) {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      if (answer) stack.addBlocker(answer);
+      const onResolved = vi.fn();
+      const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+      const ui = (id: string) => (
+        <StackProvider client={client}>
+          <AppLayer
+            key={id}
+            options={{ key: ["k"], upsert: true }}
+            open
+            payload={id}
+            onResolved={(r) => onResolved(id, r)}
+          />
+        </StackProvider>
+      );
+      const view = render(ui("dialog"));
+      await wait(50);
+      view.rerender(ui("drawer"));
+      await wait(120);
+      expect(
+        stack.getSnapshot().map((l) => l.payload),
+        name,
+      ).toEqual(["drawer"]);
+      onResolved.mockClear();
+      const layer = stack.getLayer(stack.getSnapshot()[0]!.id)!;
+      await stack.dismiss(layer, "yes" as never, { force: true });
+      await wait(0);
+      expect(onResolved.mock.calls, name).toEqual([["drawer", "yes"]]);
+      view.unmount();
+    }
   });
 
   it("unmounting while it opens leaves no layer behind", async () => {

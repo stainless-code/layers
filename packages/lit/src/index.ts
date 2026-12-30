@@ -1524,16 +1524,7 @@ export class AppLayerController<
     const pending = this.#pendingOpen;
     this.#opened = false;
     this.#pendingOpen = null;
-    if (!pending || !mine) return;
-
-    const dismissIfMounted = (): void => {
-      const { stack, layer } = mine;
-      if (layer) stack.dismiss(layer, undefined as R);
-    };
-
-    dismissIfMounted();
-    // Open may still be mounting — dismiss once it lands so the layer cannot leak.
-    void pending.then(dismissIfMounted, dismissIfMounted);
+    if (pending && mine?.layer) mine.stack.release(mine.layer, this);
   }
 
   #sync(): void {
@@ -1545,14 +1536,18 @@ export class AppLayerController<
       ) as unknown as LayerStack<P, R>;
       const mine: Opened<P, R> = { stack };
       this.#mine = mine;
-      const layer = stack.open({ ...this.options, payload: this.payload });
+      const layer = stack.open({
+        ...this.options,
+        payload: this.payload,
+        owner: this,
+      });
       mine.layer = layer;
       const pending = layer.promise.promise;
       if (this.#opened && this.#mine === mine) {
         this.#pendingOpen = pending;
       } else {
         // Closed while it opened, before `mine.layer` was set.
-        stack.dismiss(layer, undefined as R);
+        stack.release(layer, this, { final: true });
       }
       void layer.left.promise.then((answer) => {
         if (!answer || this.#pendingOpen !== pending) return;
@@ -1571,7 +1566,7 @@ export class AppLayerController<
       });
     } else if (!this.#open && this.#opened) {
       const layer = this.#mine?.layer;
-      if (layer) this.#mine?.stack.dismiss(layer, undefined as R);
+      if (layer) this.#mine?.stack.release(layer, this, { final: true });
       this.#opened = false;
       this.#pendingOpen = null;
     }

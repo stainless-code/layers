@@ -31,6 +31,8 @@ interface OpenOpts<P, D> {
   upsert?: boolean;
   loadFn?: (ctx: { payload: P; signal: AbortSignal }) => Promise<D> | D;
   validate?: Validator<P>;
+  /** For adapters: the component that shows the layer, see {@link LayerStack#release}. */
+  owner?: object;
 }
 
 interface QueuedEntry<P, R, E, D> {
@@ -119,6 +121,29 @@ export class LayerStack<
     );
   }
 
+  /** The layer this open reuses: by key for `upsert`, else the one its owner has released. */
+  #reusable(opts: OpenOpts<P, D>): Layer<P, R, E, D> | undefined {
+    if (opts.upsert) {
+      return this.findUnanswered(opts.key);
+    }
+    if (!opts.owner) {
+      return undefined;
+    }
+    const sig = keySignature(opts.key);
+    return [
+      ...this.#layers,
+      ...this.#scopeQueue.map((entry) => entry.layer),
+    ].find(
+      (l) =>
+        l.released &&
+        !l.final &&
+        l.lastOwner === opts.owner &&
+        l.state.phase !== "dismissed" &&
+        !this.#certainToLeave.has(l) &&
+        keySignature(l.key) === sig,
+    );
+  }
+
   addBlocker(fn: StackBlockerFn): () => void {
     this.#blockers.add(fn);
     return () => this.#blockers.delete(fn);
@@ -159,27 +184,29 @@ export class LayerStack<
         }
       }
 
-      if (opts.upsert) {
-        const existing = this.findUnanswered(opts.key);
-        if (existing) {
-          const failed = existing.state.phase === "error";
-          this.#dispatch("update", () => {
-            if (failed) {
-              // The failed attempt is answered; this one gets its own promise.
-              existing.promise = new ControlledPromise();
-              existing.setPartial({
-                error: undefined,
-                phase: opts.loadFn ? "pending" : "active",
-              });
-            }
-            existing.setPartial({ payload });
-            this.#flush();
-          });
-          if (failed && opts.loadFn) {
-            void this.#runLoad(existing, opts.loadFn);
+      const existing = this.#reusable(opts);
+      if (existing) {
+        const failed = existing.state.phase === "error";
+        this.#dispatch("update", () => {
+          if (failed) {
+            // The failed attempt is answered; this one gets its own promise.
+            existing.promise = new ControlledPromise();
+            existing.setPartial({
+              error: undefined,
+              phase: opts.loadFn ? "pending" : "active",
+            });
           }
-          return existing;
+          if (opts.owner) {
+            this.#takeOver(existing, opts.owner);
+          }
+          existing.setPartial({ payload });
+          this.#flush();
+        });
+        if (failed && opts.loadFn) {
+          void this.#runLoad(existing, opts.loadFn);
         }
+        this.#mountNext();
+        return existing;
       }
 
       // Cached data suppresses a second load when the same key reopens.
@@ -197,6 +224,7 @@ export class LayerStack<
         exitingDelay: opts.exitingDelay,
         data,
       });
+      if (opts.owner) layer.owners.add(opts.owner);
 
       const commit = () => this.#commit(layer, loadFn);
 
@@ -312,6 +340,56 @@ export class LayerStack<
       this.#commitDismiss(layer, r);
       return Promise.resolve(true);
     }
+    // Somebody wants it closed, so an owner no longer takes that back.
+    layer.released = undefined;
+    return this.#softDismiss(layer, r);
+  }
+
+  /**
+   * For adapters: a component that opened `layer` with `owner` no longer shows it. The
+   * layer stays as long as another owner shows it. The last one to let go dismisses it
+   * without a response.
+   *
+   * An owner that opens the layer again before the blockers have decided keeps it.
+   *
+   * @param opts.final - The component was told to close and has not just unmounted. Then
+   * only another owner keeps the layer.
+   */
+  release(
+    layer: Layer<P, R, E, D>,
+    owner: object,
+    opts?: { final?: boolean },
+  ): void {
+    if (!layer.owners.delete(owner) || layer.owners.size > 0) {
+      return;
+    }
+    layer.lastOwner = owner;
+    if (layer.dismissPending) {
+      return;
+    }
+    layer.released = new ControlledPromise();
+    layer.final = opts?.final;
+    void this.#softDismiss(layer, undefined as R);
+  }
+
+  /** For adapters: whether `owner` shows `layer`, or was the last one to let it go. */
+  owns(layer: Layer<P, R, E, D>, owner: object): boolean {
+    return layer.owners.size > 0
+      ? layer.owners.has(owner)
+      : layer.lastOwner === owner;
+  }
+
+  #takeOver(layer: Layer<P, R, E, D>, owner: object): void {
+    layer.owners.add(owner);
+    if (layer.released && !(layer.final && layer.lastOwner === owner)) {
+      layer.released.resolve();
+      layer.released = undefined;
+      layer.dismissPending = undefined;
+      layer.setPartial({ dismissing: false });
+    }
+  }
+
+  #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
     if (layer.dismissPending) {
       return layer.dismissPending;
     }
@@ -323,10 +401,13 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
-    layer.dismissPending = this.#guardedDismiss(layer, r).finally(() => {
-      layer.dismissPending = undefined;
+    const pending = this.#guardedDismiss(layer, r).finally(() => {
+      if (layer.dismissPending === pending) {
+        layer.dismissPending = undefined;
+      }
     });
-    return layer.dismissPending;
+    layer.dismissPending = pending;
+    return pending;
   }
 
   async #guardedDismiss(
@@ -339,15 +420,20 @@ export class LayerStack<
     if (alreadyDismissed()) {
       return true;
     }
+    const { released } = layer;
     notifyManager.batch(() => {
       this.#dispatch("phase", () => {
         layer.setPartial({ dismissing: true });
         this.#flush();
       });
     });
-    const vetoed = await this.#vetoed(layer);
+    const vetoed = await this.#vetoed(layer, released);
     if (alreadyDismissed()) {
       return true;
+    }
+    if (released?.settled) {
+      // An owner has taken the layer back.
+      return false;
     }
     if (vetoed) {
       notifyManager.batch(() => {
@@ -364,12 +450,22 @@ export class LayerStack<
     return true;
   }
 
-  async #vetoed(layer: Layer<P, R, E, D>): Promise<boolean> {
+  async #vetoed(
+    layer: Layer<P, R, E, D>,
+    released?: ControlledPromise<void>,
+  ): Promise<boolean> {
     const checks: Array<() => boolean | Promise<boolean>> = [
       ...[...layer.blockers].map((fn) => () => fn()),
       ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
     ];
+    if (released && checks.length > 0) {
+      // A component that mounts again does so at once. Ask only if none does.
+      await Promise.resolve();
+    }
     for (const check of checks) {
+      if (released?.settled || layer.state.phase === "dismissed") {
+        return true;
+      }
       let allowed: unknown;
       try {
         // A layer that leaves another way takes its question along: nobody can answer it.
@@ -379,7 +475,7 @@ export class LayerStack<
         console.warn("[layers] blocker threw; treating as veto", error);
         allowed = false;
       }
-      if (!allowed || layer.state.phase === "dismissed") {
+      if (!allowed) {
         return true;
       }
     }
