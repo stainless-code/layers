@@ -131,6 +131,8 @@ export type Fact =
       force?: boolean;
       cancel?: boolean;
       byApp?: boolean;
+      /** It takes what waits out of the queue, without mounting it. */
+      drains?: boolean;
       /** `dismissAll` also takes what comes into the stack before it is done. */
       sweeps?: string;
     }
@@ -161,8 +163,14 @@ export type Fact =
 export interface Broken {
   law: Law;
   why: string;
-  /** For `children` and `turnedAway`: the group was made after its parent had left. */
+  /** About the group, for `children` and `turnedAway`: made after its parent had left, */
   isOrphan?: boolean;
+  /** made while its parent waited, */
+  isFromQueue?: boolean;
+  /** and that parent has been taken out of the queue without ever being shown. */
+  isDrained?: boolean;
+  /** For `children`: all that stay were opened after the parent had gone. */
+  isLate?: boolean;
 }
 
 interface Known {
@@ -216,14 +224,17 @@ export function judge(facts: readonly Fact[]): Broken[] {
     law: Law,
     isKept: boolean,
     why: string,
-    about?: Pick<Broken, "isOrphan">,
+    about?: Omit<Broken, "law" | "why">,
   ) => {
     if (!isKept) broken.push({ law, why, ...about });
   };
 
   const stacks = new Map<
     string,
-    Extract<Fact, { is: "stack" }> & { isOrphan: boolean }
+    Extract<Fact, { is: "stack" }> & {
+      isOrphan: boolean;
+      isFromQueue: boolean;
+    }
   >();
   let thrown = 0;
   let isUnblocked = false;
@@ -378,6 +389,16 @@ export function judge(facts: readonly Fact[]): Broken[] {
     }
   }
 
+  /** What a broken rule of a child stack says about its group. */
+  function group(stack: string) {
+    const { parent, isOrphan, isFromQueue } = stacks.get(stack) ?? {};
+    const isDrained =
+      parent !== undefined &&
+      !layer(parent).isMounted &&
+      closesOf(parent).some((c) => c.drains);
+    return { isOrphan, isFromQueue, isDrained };
+  }
+
   /** `id` can have left although a blocker had refused. */
   function isTaken(id: string) {
     const parent = stacks.get(layer(id).stack)?.parent;
@@ -417,12 +438,12 @@ export function judge(facts: readonly Fact[]): Broken[] {
     }
     // Once a layer has left, or its load has failed, its callers have heard of it.
     for (const [call, { layer: id, settled }] of calls) {
-      const { parent, isOrphan } = stacks.get(layer(id).stack) ?? {};
+      const { parent } = stacks.get(layer(id).stack) ?? {};
       must(
         "turnedAway",
         !layer(id).isLate || !!settled,
         `call ${call} came after ${parent} had gone, and never ends`,
-        { isOrphan },
+        group(layer(id).stack),
       );
       const phase = find(id)?.phase ?? "gone";
       must(
@@ -468,13 +489,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
       );
       it.isRefused = false;
     }
-    for (const [stack, { parent, isOrphan }] of stacks) {
+    for (const [stack, { parent }] of stacks) {
       const left = all(views[stack]).filter((s) => s.phase !== "dismissed");
       must(
         "children",
         parent === undefined || isOpen(parent) || left.length === 0,
         `${parent} has gone, and its child ${left[0]?.id} is still there`,
-        { isOrphan },
+        { ...group(stack), isLate: left.every((s) => layer(s.id).isLate) },
       );
     }
     for (const [app, { layer: id, isShowing, gaveUp }] of apps) {
@@ -562,7 +583,9 @@ export function judge(facts: readonly Fact[]): Broken[] {
       case "stack": {
         const { parent } = fact;
         const isOrphan = parent !== undefined && !find(parent);
-        stacks.set(fact.stack, { ...fact, isOrphan });
+        const isFromQueue =
+          parent !== undefined && find(parent)?.phase === "queued";
+        stacks.set(fact.stack, { ...fact, isOrphan, isFromQueue });
         break;
       }
       case "unblocked": {
@@ -582,13 +605,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
         const it = layer(fact.layer);
         // Also for a layer that is turned away and never shows.
         it.stack ||= fact.stack;
-        const { parent, isOrphan } = stacks.get(it.stack) ?? {};
+        const { parent } = stacks.get(it.stack) ?? {};
         it.isLate ??= !!fact.isLate;
         must(
           "turnedAway",
           !it.isLate || !it.isSeen,
           `${fact.layer} is shown, although ${parent} had gone before it was opened`,
-          { isOrphan },
+          group(it.stack),
         );
         it.exit ||= fact.exit;
         if (fact.loads) it.needs = it.hasFailed ? "retried" : "cached";
@@ -599,12 +622,12 @@ export function judge(facts: readonly Fact[]): Broken[] {
         must("answered", !call.settled, `call ${fact.call} was answered twice`);
         call.settled = "error" in fact ? {} : { answer: fact.answer };
         const id = call.layer;
-        const { parent, isOrphan } = stacks.get(layer(id).stack) ?? {};
+        const { parent } = stacks.get(layer(id).stack) ?? {};
         must(
           "turnedAway",
           !layer(id).isLate || fact.error === "cancelled: parentDismiss",
           `call ${fact.call} came after ${parent} had gone, and got ${fact.error ?? String(fact.answer)}`,
-          { isOrphan },
+          group(layer(id).stack),
         );
         if (fact.error?.startsWith("cancelled"))
           must(

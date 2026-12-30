@@ -239,10 +239,11 @@ export async function play(
     parent?: { stack: AnyStack; id: string },
   ) => {
     // Asked before the call: a listener may close the parent while `open` runs.
+    const there = parent && viewOf(parent.stack);
     const isLate =
-      parent !== undefined &&
-      !viewOf(parent.stack).mounted.some(
-        (s) => s.id === parent.id && s.phase !== "dismissed",
+      there !== undefined &&
+      ![...there.mounted, ...there.waiting].some(
+        (s) => s.id === parent!.id && s.phase !== "dismissed",
       );
     const key = ["k", a.key];
     const v = next();
@@ -478,6 +479,7 @@ export async function play(
         const done = closing({
           layers: [...mounted, ...waiting],
           cancel: true,
+          drains: true,
         });
         void stack.cancelAll().catch(escaped("cancelAll"));
         return done();
@@ -485,7 +487,12 @@ export async function play(
       const answer = next();
       const isForced = action.mode === "force";
       // The queue is drained without mounting and without asking.
-      const drained = closing({ layers: waiting, answer, force: true });
+      const drained = closing({
+        layers: waiting,
+        answer,
+        force: true,
+        drains: true,
+      });
       const done = closing({
         layers: mounted,
         answer,
@@ -530,8 +537,10 @@ export async function play(
     );
     switch (action.do) {
       case "child": {
-        // Only a layer that has been on screen has a call context to make a group with.
-        if (layer.state.phase === "queued" || !shown.has(layer.id)) return;
+        // A call context exists for a layer that has been on screen. By hand, a group
+        // can also be made with the id of one that waits.
+        if (!shown.has(layer.id) && !openIn(stack).waiting.includes(layer.id))
+          return;
         let group = parents.get(layer.id);
         if (!group) {
           const parent = { stackId: stack.id, layerId: layer.id };
@@ -597,6 +606,7 @@ export async function play(
           layers: aimed ? [aimed.id] : [],
           answer,
           force: true,
+          drains: true,
         });
         return done(
           stack.cancelQueued(

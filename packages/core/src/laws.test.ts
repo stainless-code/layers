@@ -114,17 +114,44 @@ const thrown = (...actions: object[]) => [
   ...actions,
 ];
 
+/** A group for the second layer, which waits behind the first. */
+const waiting = (...after: object[]) => [
+  { do: "open" },
+  { do: "open" },
+  { do: "child", of: 1 },
+  ...after,
+];
+const dismissed = { do: "dismiss", by: "layer" };
+
 /** What the rules have found. */
 const TICKETS: Record<string, Ticket> = {
   "#126 a child opened after its parent has gone stays": {
     law: "children",
     shows: late({ do: "open" }, { do: "child" }, gone[1]!),
   },
-  "#126 the same, in a group that is made after its parent has gone": {
+  "#145 a group that is made after its parent has gone never ends": {
     law: "children",
     shows: late(...gone),
     mayBreak: ({ law, isOrphan }) =>
       (law === "children" || law === "turnedAway") && !!isOrphan,
+  },
+  "#148 a waiting parent that is dismissed takes its child": {
+    law: "children",
+    shows: [waiting({ ...dismissed, of: 1 })],
+  },
+  "#148 a child of a waiting parent stays when the parent leaves the queue": {
+    law: "children",
+    shows: [
+      waiting({ do: "cancelQueued", of: 0, byId: false }),
+      waiting({ do: "dismissAll", stack: 0 }),
+      waiting({ do: "cancelAll", stack: 0 }),
+      // The group has not learned of its parent, also when that one is shown later.
+      waiting(dismissed, dismissed, { do: "child", of: 7 }),
+    ],
+    // A `dismiss` cancels the children that are there, and stays judged.
+    mayBreak: ({ law, isFromQueue, isDrained, isLate }) =>
+      !!isFromQueue &&
+      (law === "turnedAway" || (law === "children" && !!(isDrained || isLate))),
   },
   "#127 a subscriber that closes while it is told of `dismissing` asks twice": {
     law: "asked",
