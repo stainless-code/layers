@@ -16,7 +16,7 @@ On a server, each request needs its own `LayerClient`. All visitors share a clie
 | Adapter | SSR mechanism | Server snapshot |
 | ------- | ------------- | --------------- |
 | React | `useSyncExternalStore` + `getServerSnapshot` | `[]` — never subscribes on server |
-| Preact | `useSyncExternalStore` of `preact/compat` | the open layers — never subscribes on server |
+| Preact | `useSyncExternalStore` of `preact/compat` | the open layers in Preact 10 — never subscribes on server |
 | Solid | `from` owner cleanup on scope dispose | eager subscribe, cleaned up |
 | Angular | `effect` `onCleanup` on destroy | eager subscribe, cleaned up |
 | Vue | `onScopeDispose` tears down on SSR scope end | eager subscribe, cleaned up |
@@ -25,7 +25,7 @@ On a server, each request needs its own `LayerClient`. All visitors share a clie
 
 ## React / Preact
 
-`useStack` wires `getServerSnapshot` to return an empty snapshot. React uses it; Preact ignores it and reads the open layers. `useSyncExternalStore` **never invokes `subscribe` on the server** — the store is read once with no listener registered. This is the whole SSR-safety story for these adapters.
+`useStack` wires `getServerSnapshot` to return an empty snapshot. React uses it; Preact 10 ignores it and reads the open layers. `useSyncExternalStore` **never invokes `subscribe` on the server** — the store is read once with no listener registered. This is the whole SSR-safety story for these adapters.
 
 ## Solid / Angular / Vue
 
@@ -37,7 +37,7 @@ The runes entry's `createSubscriber` only starts the stack subscription when `.c
 
 ## Client-only caveats
 
-- A layer that opens while the server renders a page is part of its HTML, except in React. The browser doesn't know that layer, so open layers after mount.
+- A layer that opens while the server renders a page is part of its HTML, except in React and Preact 11. The browser doesn't know that layer, so open layers after mount.
 - Initial `transition` on hydration should be `"settled"` when SSR layer rendering lands.
 - On React, `getServerSnapshot` is `[]` passed through your selector (identity → `[]`, `useLayerState` default → `[]`, `s => s.length` → `0`).
 

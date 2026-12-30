@@ -96,7 +96,7 @@ function App() {
 }
 ```
 
-**A client in a module, as here, is only for apps that run in a browser.** On a server, all visitors would share it, and one could see the dialog of another. Give each page its own there: put `const client = new LayerClient();` inside `App`. The same goes for a client that you pass to `createStackHook`. Without one, every `StackProvider` makes its own.
+**A client in a module, as here, is only for apps that run in a browser.** On a server, all visitors would share it, and one could see the dialog of another. Give each page its own there: put `const client = new LayerClient();` inside `App`. The same goes for a client that you pass to `createStackHook`. Without one, every `StackProvider` on a server makes its own.
 
 ```tsx
 // 3. Call & await
