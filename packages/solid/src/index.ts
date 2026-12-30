@@ -615,15 +615,16 @@ export function createStackHook<HostProps extends object = object>(
   } = {},
 ): StackHook<HostProps> {
   const stackId = config.stack ?? "default";
-  const fallback = config.client ?? new LayerClient();
 
   function StackProvider(props: {
     client?: LayerClient;
     children: JSX.Element;
   }): JSX.Element {
+    // One for each provider. On a server, all requests share what the hook makes.
+    let own: LayerClient | undefined;
     return createComponent(LayerClientContext.Provider, {
       get value() {
-        return props.client ?? fallback;
+        return props.client ?? config.client ?? (own ??= new LayerClient());
       },
       get children() {
         return props.children;
