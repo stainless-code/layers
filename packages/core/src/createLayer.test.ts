@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { createLayer } from "./createLayer";
+import { LayerKeyError } from "./errors";
 import { LayerClient } from "./layerClient";
 import { layerOptions } from "./layerOptions";
 import { LayerStack } from "./layerStack";
@@ -8,6 +9,12 @@ import type { StandardSchemaV1 } from "./standardSchema";
 import { validatePayload } from "./validators";
 
 describe("createLayer — control surface", () => {
+  it("throws for a key that is not JSON-safe before anything opens", () => {
+    expect(() =>
+      createLayer(layerOptions({ key: [undefined] }), new LayerClient()),
+    ).toThrow(LayerKeyError);
+  });
+
   it("open binds current; current is null after dismiss", async () => {
     const client = new LayerClient();
     const confirm = layerOptions<{ title: string }, boolean>({
@@ -271,6 +278,129 @@ describe("createLayer — dismiss while waiting", () => {
       expect(second.state.phase).toBe("active");
       expect(second.promise.settled).toBe(false);
     }
+  });
+});
+
+describe("createLayer — update while waiting", () => {
+  function setup() {
+    const client = new LayerClient();
+    client.ensureStack("s", { scope: { strategy: "serial" } });
+    const handle = createLayer(
+      layerOptions<{ n: number; text?: string }, string>({
+        stack: "s",
+        key: ["w"],
+      }),
+      client,
+    );
+    const other = createLayer(
+      layerOptions<{ n: number }, void>({ stack: "s", key: ["other"] }),
+      client,
+    );
+    const mounted = () => handle.stack.getSnapshot().map((l) => l.payload);
+    const waiting = () =>
+      handle.stack.getQueuedSnapshot().map((l) => l.payload);
+    return { client, handle, other, mounted, waiting };
+  }
+
+  it("patches the waiting layer by key and by id, and it mounts with that", async () => {
+    const { handle, other, mounted, waiting } = setup();
+    void other.open({ n: 0 });
+    void handle.open({ n: 1, text: "kept" });
+    const { id } = handle.stack.getQueuedSnapshot()[0]!;
+    handle.update({ n: 2 });
+    expect(waiting()).toEqual([{ n: 2, text: "kept" }]);
+    handle.update({ n: 3 }, { id });
+    expect(waiting()).toEqual([{ n: 3, text: "kept" }]);
+    expect(mounted()).toEqual([{ n: 0 }]);
+
+    await other.dismiss();
+    expect(mounted()).toEqual([{ n: 3, text: "kept" }]);
+  });
+
+  it("several waiting: the key means the newest, as for upsert; an id means that one", () => {
+    const { handle, other, waiting } = setup();
+    void other.open({ n: 0 });
+    for (const n of [1, 2, 3]) void handle.open({ n });
+    const ids = handle.stack.getQueuedSnapshot().map((l) => l.id);
+    handle.update({ n: 30 });
+    expect(waiting()).toEqual([{ n: 1 }, { n: 2 }, { n: 30 }]);
+    handle.update({ n: 20 }, { id: ids[1] });
+    expect(waiting()).toEqual([{ n: 1 }, { n: 20 }, { n: 30 }]);
+    void handle.upsert({ n: 31 });
+    expect(waiting()).toEqual([{ n: 1 }, { n: 20 }, { n: 31 }]);
+  });
+
+  it("one open and one waiting: the key means the open one", () => {
+    const { handle, mounted, waiting } = setup();
+    void handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    handle.update({ n: 10 });
+    expect(mounted()).toEqual([{ n: 10 }]);
+    expect(waiting()).toEqual([{ n: 2 }]);
+    const { id } = handle.stack.getQueuedSnapshot()[0]!;
+    handle.update({ n: 20 }, { id });
+    expect(mounted()).toEqual([{ n: 10 }]);
+    expect(waiting()).toEqual([{ n: 20 }]);
+  });
+
+  it("the key never means a waiting layer while a mounted one has it, also a leaving one", async () => {
+    const { client, handle, mounted, waiting } = setup();
+    const leaving = createLayer(
+      layerOptions<{ n: number }, string>({
+        stack: "s",
+        key: ["w"],
+        exitingDelay: 10_000,
+      }),
+      client,
+    );
+    void leaving.open({ n: 1 });
+    void handle.open({ n: 2 });
+    const dismissed = handle.dismiss("x");
+    handle.update({ n: 9 });
+    expect(mounted()).toEqual([{ n: 9 }]);
+    expect(waiting()).toEqual([{ n: 2 }]);
+
+    await dismissed;
+    expect(handle.stack.getSnapshot()[0]?.phase).toBe("dismissed");
+    handle.update({ n: 10 });
+    expect(mounted()).toEqual([{ n: 9 }]);
+    expect(waiting()).toEqual([{ n: 2 }]);
+
+    handle.stack.settle(handle.stack.find(["w"])!);
+    handle.update({ n: 11 });
+    expect(mounted()).toEqual([{ n: 11 }]);
+  });
+
+  it("an id of a layer that is gone, or of another key, changes nothing", () => {
+    const { handle, other, mounted, waiting } = setup();
+    void other.open({ n: 0 });
+    void handle.open({ n: 1 });
+    void handle.open({ n: 2 });
+    const [gone, left] = handle.stack.getQueuedSnapshot().map((l) => l.id);
+    handle.cancelQueued("x", { id: gone });
+    handle.update({ n: 9 }, { id: gone });
+    other.update({ n: 9 }, { id: left });
+    expect(mounted()).toEqual([{ n: 0 }]);
+    expect(waiting()).toEqual([{ n: 2 }]);
+  });
+
+  it("tells whoever watches the waiting layers", () => {
+    const { client, handle, other } = setup();
+    void other.open({ n: 0 });
+    void handle.open({ n: 1 });
+    const before = handle.stack.getQueuedSnapshot();
+    const seen: unknown[] = [];
+    const events: unknown[] = [];
+    handle.stack.subscribe(() => {
+      seen.push(handle.stack.getQueuedSnapshot().map((l) => l.payload));
+    });
+    client.subscribeNotify((e) => {
+      events.push([e.action, e.queued.map((l) => l.payload)]);
+    });
+    handle.update({ n: 2 });
+    expect(seen).toEqual([[{ n: 2 }]]);
+    expect(events).toEqual([["update", [{ n: 2 }]]]);
+    expect(handle.stack.getQueuedSnapshot()).not.toBe(before);
   });
 });
 

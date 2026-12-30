@@ -130,7 +130,7 @@ c.dismiss(false, { id: c.current?.id }); // exactly the layer opened here, once 
 const ok = await answer;
 ```
 
-For `dismiss`, a key means what is on screen, and an id means exactly that layer, mounted or waiting. `c.dismiss(false)` takes the topmost mounted layer with the key. `c.update(patch, { id })` reaches only a mounted layer. `c.current` is `null` while the layer waits in a serial queue, and `{ id: undefined }` names nobody in `dismiss`, `update` and `cancelQueued`. For a waiting layer, take the id from `c.stack.getQueuedSnapshot()`.
+For `dismiss`, a key means what is on screen, and an id means exactly that layer, mounted or waiting. `c.dismiss(false)` takes the topmost mounted layer with the key. `c.update(patch)` patches the topmost live layer with the key, and a waiting one (the newest) only if no layer with the key is mounted, not even a leaving one. `c.update(patch, { id })` patches exactly that layer, mounted or waiting. `c.current` is `null` while the layer waits in a serial queue, and `{ id: undefined }` names nobody in `dismiss`, `update` and `cancelQueued`. For a waiting layer, take the id from `c.stack.getQueuedSnapshot()`.
 
 Stack-level ops via `c.stack.*`. `current` is live-checked. Validated I/O: [glossary](../../../../docs/glossary.md).
 

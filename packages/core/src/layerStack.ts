@@ -103,8 +103,8 @@ export class LayerStack<
 
   /**
    * @internal The layer `id` names, mounted or waiting. Without `id`, the one
-   * `upsert` reuses: the topmost mounted, else the newest waiting. A layer that
-   * blockers still decide about counts, because a veto keeps it.
+   * `upsert` and a handle's `update` reach: the topmost mounted, else the newest
+   * waiting. A layer that blockers still decide about counts, because a veto keeps it.
    */
   findUnanswered(key: LayerKey, id?: string): Layer<P, R, E, D> | undefined {
     const sig = keySignature(key);
