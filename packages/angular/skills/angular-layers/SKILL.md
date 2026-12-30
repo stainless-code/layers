@@ -1,6 +1,6 @@
 ---
 name: angular-layers
-description: Angular adapter for @stainless-code/angular-layers (signals + DI + imperative renderStack); use when wiring provideLayerClient, renderStack/useStackHandles, useLayerGroup, useMutationFlow, or createStackHook
+description: Open dialogs, drawers, toasts and other layers in Angular with @stainless-code/angular-layers and await the answer. Use when code has to ask the user something and go on with the answer. Use when a modal, confirm, drawer, sheet, popover or toast is added or changed, or when several pile up, wait in line, load, save, animate or must not close yet.
 license: MIT
 keywords:
   - tanstack-intent
@@ -14,427 +14,397 @@ metadata:
   library_version: "0.2.5"
   framework: "angular"
 sources:
-  - https://stainless-code.com/layers/adapters/angular
-  - https://github.com/stainless-code/layers/blob/main/docs/architecture.md
+  - https://stainless-code.com/layers/frameworks/angular
+  - https://stainless-code.com/layers/reference/options
+  - https://stainless-code.com/layers/reference/call
 ---
 
-# Angular layer/stack UI with @stainless-code/angular-layers
+# Layers in Angular
 
-Open any layer from anywhere in Angular and manage modal, dialog, drawer, popover, and toast UI as ordered, named stacks. Awaiting a typed result and fire-and-forget invocation (`void client.open(...)`) are equally first-class; named stacks, singletons via `upsert` with live `update`, serial queues, nested child stacks, transitions, dismissal blockers, and validation also provide standalone value.
+`@stainless-code/angular-layers` opens dialogs, drawers and toasts from any line of code, and brings the answer back to that line. It keeps track of what is open, what waits, and who gets which answer. The components of the app draw it. The package exports everything from the core `@stainless-code/layers` too, so it is the only import.
 
-The package re-exports `@stainless-code/layers`, so adapter and core APIs share one import path. It builds compiler-free with tsdown — ergonomic wrappers (`renderStack`, `useStackHandles`, `useLayerGroup`, `useMutationFlow`, `createStackHook`) use an **imperative** rendering model instead of adapter-shipped outlet components. See the [`layers` core skill](https://github.com/stainless-code/layers/blob/main/packages/core/skills/layers/SKILL.md), [architecture](https://github.com/stainless-code/layers/blob/main/docs/architecture.md), and [repository README](https://github.com/stainless-code/layers#readme).
+<!-- page: frameworks/angular -->
 
-## When to use this skill
+For Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component` and `@Directive`.
 
-Reach for `@stainless-code/angular-layers` to open overlay UI imperatively from anywhere and manage ordered, named stacks instead of prop-drilling, lifting state, or threading callbacks.
-
-It fits when you need any of:
-
-- Open or close overlay UI from anywhere.
-- Await a typed result or fire and forget with `void client.open(...)`; both are first-class.
-- Named stacks, singletons via `upsert` with live `update`, or serial queues.
-- Nested stacks with `useLayerGroup`, transitions, dismissal guards, or validation.
-
-Skip it only for a single always-local overlay with no return, stacking, queue, animation, or guard needs and no wish for a global registry.
-
-Full fit matrix: [When to use Layers](https://stainless-code.com/layers/concepts/when-to-use).
-
-## Install
-
-```bash
-bun add @stainless-code/angular-layers
+```sh
+npm i @stainless-code/angular-layers
 ```
 
-Core is included. `@angular/core` (`>=17.0.0`, signals) is a required peer; install it separately if the app does not provide it.
+## A confirm dialog
 
-## Declare → Mount → Call
+`confirm.ts`:
 
 ```ts
-// 1. Declare — register a component on the layer
-import { Component, Input } from "@angular/core";
-import {
-  layerOptions,
-  type LayerComponentProps,
-} from "@stainless-code/angular-layers";
+import { Component, input, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
 
-export type ConfirmPayload = { title: string };
-export type ConfirmResponse = boolean;
+interface Question {
+  title: string;
+  action: string;
+}
 
 @Component({
-  selector: "app-confirm-dialog",
-  standalone: true,
+  selector: "confirm-dialog",
   template: `
-    <div role="dialog">
-      <h2>{{ payload.title }}</h2>
-      <button type="button" (click)="call.end(true)">Yes</button>
-      <button type="button" (click)="call.end(false)">No</button>
-    </div>
+    <dialog
+      #dialog
+      [attr.aria-label]="payload().title"
+      (cancel)="cancel($event)"
+    >
+      <h2>{{ payload().title }}</h2>
+      <button (click)="call().end(false)">Keep it</button>
+      <button (click)="call().end(true)">{{ payload().action }}</button>
+    </dialog>
   `,
 })
-export class ConfirmDialogComponent {
-  @Input({ required: true })
-  call!: LayerComponentProps<ConfirmPayload, ConfirmResponse>["call"];
-  @Input({ required: true }) payload!: ConfirmPayload;
+class ConfirmDialog implements AfterViewInit, OnDestroy {
+  readonly call = input.required<LayerCallContext<Question, boolean>>();
+  readonly payload = input.required<Question>();
+  readonly opener = document.activeElement as HTMLElement | null;
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+
+  ngAfterViewInit() {
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call().end(false);
+  }
 }
 
-export const confirm = layerOptions<ConfirmPayload, ConfirmResponse>({
-  stack: "confirm",
-  key: ["confirm", "remove"],
-  component: ConfirmDialogComponent,
-  exitingDelay: 200,
-});
-
-@Component({
-  selector: "app-saved-toast",
-  standalone: true,
-  template: `<div role="status">Saved</div>`,
-})
-export class SavedToastComponent {
-  @Input({ required: true }) call!: LayerComponentProps["call"];
-}
-
-export const savedToast = layerOptions<void>({
-  stack: "toast",
-  key: ["toast", "saved"],
-  component: SavedToastComponent,
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
 });
 ```
 
+`app.ts`:
+
 ```ts
-// 2. Provide one client + imperatively mount the stack
-import type { ApplicationConfig, FactoryProvider } from "@angular/core";
-import { Component, ViewContainerRef } from "@angular/core";
+import { Component, inject, signal, ViewContainerRef } from "@angular/core";
 import {
-  LAYER_CLIENT,
-  LayerClient,
+  injectLayer,
   provideLayerClient,
   renderStack,
 } from "@stainless-code/angular-layers";
 
-const provider: FactoryProvider = provideLayerClient();
-
-export const appConfig: ApplicationConfig = {
-  providers: [provider],
-};
+import { confirm } from "./confirm";
 
 @Component({
-  selector: "app-confirm-host",
-  standalone: true,
-  template: "",
-})
-export class ConfirmHostComponent {
-  constructor(vcr: ViewContainerRef) {
-    renderStack(vcr, "confirm"); // injection context required
-  }
-}
-
-// Equivalent custom registration:
-const customProvider: FactoryProvider = {
-  provide: LAYER_CLIENT,
-  useFactory: () => new LayerClient(),
-};
-```
-
-`renderStack(vcr, stack?, rootProps?)` creates each layer's registered component via `ViewContainerRef.createComponent` + `setInput`, keyed by stable layer `id` so state changes update inputs without remounting. `injectLayer`, `injectLayerState`, `useStack`, `renderStack`, `useStackHandles`, `useLayerGroup`, and `useMutationFlow` must run in an Angular injection context — typically a component constructor or field initializer. Outside a constructor, use `runInInjectionContext(injector, () => …)`.
-
-```ts
-// 3. Call & await — injectLayer binds identity; open takes payload only
-import { Component } from "@angular/core";
-import { injectLayer, useLayerClient } from "@stainless-code/angular-layers";
-import { confirm, savedToast, type ConfirmResponse } from "./confirm.layer";
-
-@Component({
-  selector: "app-opener",
-  standalone: true,
+  selector: "app-root",
+  providers: [provideLayerClient()],
   template: `
-    <button type="button" (click)="open()">Remove</button>
-    <button type="button" (click)="showSaved()">Save</button>
+    <button (click)="remove()">Delete project</button>
+    <p role="status">{{ status() }}</p>
   `,
 })
-export class OpenerComponent {
-  private readonly c = injectLayer(confirm);
-  private readonly client = useLayerClient();
+export class App {
+  readonly dialog = injectLayer(confirm);
+  readonly status = signal("The project is here.");
 
-  async open() {
-    const ok: ConfirmResponse = await this.c.open({ title: "Remove?" });
-    // ok: boolean
+  constructor() {
+    renderStack(inject(ViewContainerRef));
   }
-
-  showSaved() {
-    void this.client.open(savedToast);
-  }
-}
-```
-
-When `P` is `void`, `unknown`, `undefined`, or a union containing `undefined`, omit the `payload` key; `R` defaults to `void`. Accordingly, `savedToast` opens fire-and-forget with neither `await` nor a `payload` key.
-
-## The `call` context
-
-Each mounted layer gets a `LayerCallContext` from `createCallContext(stack, layer, state)` (or via `useStackHandles().getCall(state)` / `renderStack`'s `call` input). It provides `end`, `dismiss`, `update`, `setRunning`, `settle`, `ended`, `index`, `stackSize`, `root`, `stackId`, `layerId`, and `addBlocker`; the `LayerState` snapshot provides `payload`, `data`, `error`, `phase`, `transition`, `actionStatus`, and `dismissing`. Use `await call.end(response)` to resolve the caller's `await` and dismiss the layer (`Promise<boolean>`; `false` when a blocker vetoes). When `undefined extends R` (e.g. void toasts), omit the arg — `call.end()` / `call.dismiss()`.
-
-**Key vs id:** `key` is the logical identity used by `find`, `upsert`, and `gcTime`; each mount gets a unique instance `id`. Track `s.id` in `@for` because parallel stacks may contain multiple layers with the same key.
-
-## Wired handle: injectLayer
-
-```ts
-readonly c = injectLayer(confirm);
-await this.c.open({ title: "Remove?" });
-```
-
-## Subscribing to stacks
-
-Options-bag + optional trailing `client`; `select` (not `selector`).
-
-### useStack / injectQueuedStack
-
-```ts
-readonly stack = useStack({ stack: "confirm" });
-readonly count = useStack({ stack: "confirm", select: (s) => s.length });
-readonly queued = injectQueuedStack({ stack: "confirm" });
-```
-
-### injectLayerState / injectLayerQueuedState
-
-Observe-only; `Signal<LayerState[]>` for all same-key instances:
-
-```ts
-readonly states = injectLayerState({ key: confirm.key, stack: "confirm" });
-readonly top = computed(() => this.states().at(-1));
-```
-
-## Rendering layers
-
-### renderStack (recommended)
-
-Call `renderStack(vcr, stack?, rootProps?)` in an injection context. Each active layer's registered `component` is created into `vcr`; missing `component` renders nothing and warns in development.
-
-Layer components declare `@Input()` fields matching `LayerComponentProps` — at minimum `call` and `payload`; `renderStack` also sets `data`, `error`, `phase`, `transition`, `actionStatus`, and `dismissing`.
-
-```ts
-import { Component, Input, ViewContainerRef } from "@angular/core";
-import {
-  renderStack,
-  type LayerComponentProps,
-} from "@stainless-code/angular-layers";
-
-@Component({
-  selector: "app-confirm-dialog",
-  standalone: true,
-  template: `<div role="dialog">…</div>`,
-})
-export class ConfirmDialogComponent {
-  @Input({ required: true })
-  call!: LayerComponentProps<ConfirmPayload, ConfirmResponse>["call"];
-  @Input({ required: true }) payload!: ConfirmPayload;
-  @Input({ required: true }) actionStatus!: LayerComponentProps<
-    ConfirmPayload,
-    ConfirmResponse
-  >["actionStatus"];
-}
-
-@Component({
-  selector: "app-stack-host",
-  standalone: true,
-  template: `<ng-container #outlet />`,
-})
-export class StackHostComponent {
-  constructor(vcr: ViewContainerRef) {
-    renderStack(vcr, "confirm");
-  }
-}
-```
-
-### useStackHandles (headless)
-
-For fully custom hosts, `useStackHandles(stack?, rootProps?)` returns `{ states: Signal<LayerState[]>, getCall }`. Iterate `states()` in `@for` and pass `getCall(state)` to your own components:
-
-```ts
-import { Component } from "@angular/core";
-import {
-  useStackHandles,
-  type LayerCallContext,
-  type LayerState,
-} from "@stainless-code/angular-layers";
-
-@Component({
-  selector: "app-confirm-outlet",
-  standalone: true,
-  template: `
-    @for (state of handles.states(); track state.id) {
-      <app-confirm-dialog
-        [call]="handles.getCall(state)"
-        [payload]="state.payload"
-      />
-    }
-  `,
-})
-export class ConfirmOutletComponent {
-  readonly handles = useStackHandles("confirm");
-}
-```
-
-### Rendering surface
-
-The package is compiler-free — no shipped Angular components. Call `renderStack(vcr, stack)` or `group.renderInto(vcr)` / `stackHook.renderInto(vcr)` for outlets; use `useStack({ select })` when you need a projected signal instead of a host.
-
-## Nested layers
-
-Use `useLayerGroup(call, options?)` inside a layer component (injection context). Parent dismiss / unmount `cancelAll`s the child stack (`LayerCancelledError`); `dispose()` unbinds the lifetime hook.
-
-```ts
-import {
-  Component,
-  inject,
-  Injector,
-  Input,
-  runInInjectionContext,
-  ViewChild,
-  ViewContainerRef,
-} from "@angular/core";
-import {
-  useLayerGroup,
-  type LayerCallContext,
-  type LayerGroup,
-} from "@stainless-code/angular-layers";
-
-@Component({
-  selector: "app-parent-drawer",
-  standalone: true,
-  template: `
-    <button type="button" (click)="openChild()">Advanced</button>
-    <ng-container #childOutlet />
-  `,
-})
-export class ParentDrawerComponent {
-  @Input({ required: true }) call!: LayerCallContext<unknown, unknown>;
-
-  @ViewChild("childOutlet", { read: ViewContainerRef, static: true })
-  childOutlet!: ViewContainerRef;
-
-  private readonly injector = inject(Injector);
-  private group!: LayerGroup;
-
-  ngOnInit() {
-    runInInjectionContext(this.injector, () => {
-      this.group = useLayerGroup(this.call, { name: "advanced" });
-      this.group.renderInto(this.childOutlet);
-    });
-  }
-
-  openChild() {
-    void this.group.open({ key: ["drawer", "child"], payload: { step: 2 } });
-  }
-}
-```
-
-Returns `{ open, dismissAll, states, stackId, renderInto }`. For low-level control, core `createLayerGroup(client, parent, options?)` is still available via re-export.
-
-## Async actions
-
-`useMutationFlow(call)` coordinates pending state with async work and ends the layer on success:
-
-```ts
-import { Component, Input } from "@angular/core";
-import {
-  useMutationFlow,
-  type LayerComponentProps,
-} from "@stainless-code/angular-layers";
-
-@Component({
-  selector: "app-save-dialog",
-  standalone: true,
-  template: `
-    <button [disabled]="flow.pending()" (click)="save()">Confirm</button>
-  `,
-})
-export class SaveDialogComponent {
-  @Input({ required: true })
-  call!: LayerComponentProps<ConfirmPayload, ConfirmResponse>["call"];
-
-  readonly flow = useMutationFlow(this.call);
-
-  save() {
-    void this.flow.run(() => this.persist()).orEnd(true);
-  }
-
-  private async persist() {
-    await saveToServer();
-  }
-}
-```
-
-`pending` is a `Signal<boolean>` — call `flow.pending()` in templates. `run(fn).orEnd(response)` sets `actionStatus: "running"`, runs `fn`, then calls `call.end(response)`; failures leave the layer open and rethrow.
-
-For manual control, `call.setRunning(true)` / `call.setRunning(false)` in `try`/`finally` still works.
-
-## App chrome factory
-
-Bind a stack once with `createStackHook({ stack?, client? })`:
-
-```ts
-import { Component, ViewContainerRef } from "@angular/core";
-import { createStackHook } from "@stainless-code/angular-layers";
-
-const confirmStack = createStackHook({ stack: "confirm" });
-
-// app.config.ts providers: [confirmStack.provideClient()]
-// or confirmStack.provideClient(existingClient)
-
-@Component({
-  selector: "app-confirm-root",
-  standalone: true,
-  template: "",
-})
-export class ConfirmRootComponent {
-  constructor(vcr: ViewContainerRef) {
-    confirmStack.renderInto(vcr);
-  }
-}
-
-@Component({
-  selector: "app-opener",
-  standalone: true,
-  template: `<button type="button" (click)="remove()">Remove</button>`,
-})
-export class OpenerComponent {
-  private readonly stack = confirmStack.useAppStack();
 
   async remove() {
-    await this.stack.open({ ...confirm, payload: { title: "Remove?" } });
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    this.status.set(ok ? "The project is deleted." : "You kept the project.");
   }
 }
 ```
 
-Returns `{ provideClient, useAppStack, renderInto }` — register `provideClient()` in app config, then call `renderInto(vcr)` from a host component to mount the bound stack (see § Rendering surface).
+## What each file does
 
-## Adapter API
+- **`confirm.ts`** describes the layer and draws it. The first type is what it gets, the second is what it answers. `call().end(answer)` sends the answer back.
+- **`app.ts`** holds what is open, draws it, and asks. The line with `await` waits until somebody answers.
 
-| Name                     | Signature / shape                                                          |
-| ------------------------ | -------------------------------------------------------------------------- |
-| `LAYER_CLIENT`           | `InjectionToken<LayerClient>`                                              |
-| `provideLayerClient`     | `(client?: LayerClient) => FactoryProvider`                                |
-| `useLayerClient`         | `() => LayerClient`                                                        |
-| `injectLayer`            | `(options, client?) => WiredLayerHandle signals + state/queued/top`        |
-| `injectLayerState`       | `({ key, stack?, select?, compare? }, client?) => Signal<LayerState[]>`    |
-| `injectLayerQueuedState` | `({ key, stack?, select?, compare? }, client?) => Signal<LayerState[]>`    |
-| `useStack`               | `({ stack?, select?, compare? }, client?) => Signal<T>`                    |
-| `injectQueuedStack`      | `({ stack?, select?, compare? }, client?) => Signal<T>`                    |
-| `renderStack`            | `(vcr, stack?, rootProps?) => void` — imperative outlet; injection context |
-| `useStackHandles`        | `(stack?, rootProps?) => { states, getCall }`                              |
-| `useMutationFlow`        | `(call) => { pending: Signal<boolean>, run }`                              |
-| `useLayerGroup`          | `(call, options?) => { open, dismissAll, states, stackId, renderInto }`    |
-| `createStackHook`        | `({ stack?, client? }) => { provideClient, useAppStack, renderInto }`      |
+A component gets what it declares. `call` and `payload` are enough for most dialogs. The others are `data`, `error`, `phase`, `transition`, `dismissing` and `actionStatus`: [what a layer receives](https://stainless-code.com/layers/reference/call.md).
 
-Types: `StackHandles`, `MutationRun<R>`, `MutationFlow<R>`, `ScopedOpen`, `LayerGroup`, `AppStack`, `StackHook`.
+`renderStack` puts the dialogs right after the element of the `ViewContainerRef` that you give it. Call it once for each stack, in the constructor.
 
-## Core re-exports (same import path)
+**In your app, put `provideLayerClient()` into the `providers` of `bootstrapApplication`.** Here, the dialogs stand next to `app-root` and not in it, so they don’t see what it provides. That is fine until a dialog opens another one. With the client in `bootstrapApplication`, dialogs and services can ask too:
 
-Core exports are available from `@stainless-code/angular-layers`, including `LayerClient`, `LayerStack`, `layerOptions`, `layerKey`, `LayerState`, `LayerCallContext`, `LayerComponentProps`, `createCallContext`, `createLayerGroup`, `DataTag`, `ResponseOf`, and `ErrorOf`:
+```ts
+@Injectable({ providedIn: "root" })
+export class Projects {
+  readonly api = inject(Api);
+  readonly dialog = injectLayer(confirm);
 
-- **Key inference:** `layerOptions` / `layerKey` `DataTag` branding — `await client.open(...)` infers `R`.
-- **Singleton + live updates:** `upsert: true` on `open`; `client.getStack(id).update(layer, patch)`.
-- **Serial scope:** `new LayerClient({ defaultStackOptions: { confirm: { scope: { strategy: "serial" } } } })` — pass to `provideLayerClient(client)`.
-- **Validation:** `validate` on `layerOptions` or `open`; narrow `PayloadValidationError` via `isPayloadValidationError`.
-- **Blockers:** `call.addBlocker` / `stack.addBlocker`; `dismissing` flag; `dismissAll` modes.
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    if (ok) await this.api.removeProject();
+  }
+}
+```
 
-See the [`layers` core skill](https://github.com/stainless-code/layers/blob/main/packages/core/skills/layers/SKILL.md) for full engine coverage.
+## All functions
+
+| You want to                                | Use                                                                                 |
+| ------------------------------------------ | ----------------------------------------------------------------------------------- |
+| Hold what is open                          | `provideLayerClient(client)`. Without `client`, it makes one                        |
+| Draw a stack                               | `renderStack(viewContainer, stack)`. Without `stack`, it is the one named `default` |
+| Open a layer from a component or a service | `injectLayer(options)`                                                              |
+| Open a layer from any other code           | `createLayer(options, client)`                                                      |
+| Know what is open                          | `injectStack({ stack, select })`, or `injectLayerState({ key })` for one kind       |
+| Know what waits                            | `injectQueuedStack`, `injectLayerQueuedState`                                       |
+| Stay open while saving                     | `useMutationFlow(call)`                                                             |
+| Open a dialog inside a dialog              | `useLayerGroup(call)`                                                               |
+| Give one stack its own functions           | `createStackHook({ stack })`                                                        |
+| Draw the layers yourself                   | `useStackHandles(stack)`                                                            |
+| Get the client                             | `useLayerClient()`, or `inject(LAYER_CLIENT)`                                       |
+
+What they return is a signal: `dialog.top()` is the dialog on top, or `null`. `useLayer`, `useStack` and the others with `use` are the same functions under the names of the other frameworks.
+
+`call` is an input, so it isn’t there in the constructor or in a field. Build a [group](https://stainless-code.com/layers/guides/one-inside-another.md) in `ngOnInit`, inside of `runInInjectionContext`. A [save flow](https://stainless-code.com/layers/guides/save-before-closing.md) needs only `ngOnInit`.
+
+<!-- end -->
+
+## Rules
+
+<!-- text: skill-rules -->
+
+1. **Ask, and go on in the next line.** No `isOpen` flag, no `onConfirm` callback beside it: `const ok = await dialog.open(payload)`.
+2. **Every way out answers.** Buttons, Escape, a click outside, a close button: each one calls `call.end(answer)`. If one doesn’t, the line with `await` waits for ever. Escape sends `cancel` to a `<dialog>`, so handle it. [A `Modal` that does](https://stainless-code.com/layers/ui/dialog-element/angular.md).
+3. **Write both types once,** in `layerOptions<Payload, Answer>`. If somebody can close without an answer, the type says so: `string | undefined`. Then check for `undefined` where you ask.
+4. **Something has to hold the layers, and something has to draw them.** Do both once, high in the app. A `stack` with a name of its own needs something that draws that stack.
+5. **A `key` is a list that says what it is,** such as `["confirm"]` or `["upload", file.id]`. Only texts, finite numbers, `true`, `false`, `null`, and lists and plain objects of these.
+6. **`open` always opens one more.** To change the open one, take `update(patch)` or `upsert(payload)`.
+7. **A layer can go without an answer:** after `cancelAll`, or when the dialog around it closes. Then `open` rejects with a `LayerCancelledError`. Ask `isLayerCancelledError(error)` before you report it as a failure.
+8. **The code goes on with the answer, not after the animation.** `exitingDelay` keeps the dialog on the page while your code already works.
+9. **Layers draws nothing.** Focus, labels and keyboard come from the `<dialog>` element with `showModal()`, or from the UI library of the app. Look at what the app already uses and [connect that](https://stainless-code.com/layers/ui.md).
+10. **On a server, each request has its own client.** One in a shared file mixes up the users. [More about servers](https://stainless-code.com/layers/guides/server.md).
+
+<!-- end -->
+
+## What a component receives
+
+<!-- page: reference/call#what-it-is-told -->
+
+| Name           | What it is                                                         |
+| -------------- | ------------------------------------------------------------------ |
+| `payload`      | What `open` got. It changes with `update`                          |
+| `data`         | What `loadFn` has loaded, or `undefined`                           |
+| `error`        | Why loading failed, or `undefined`                                 |
+| `phase`        | How far it is: `"pending"`, `"active"`, `"error"` or `"dismissed"` |
+| `transition`   | How it moves: `"entering"`, `"settled"` or `"exiting"`             |
+| `dismissing`   | `true` while a blocker decides                                     |
+| `actionStatus` | `"running"` while it saves, otherwise `"idle"`                     |
+| `call`         | Everything below                                                   |
+
+<!-- end -->
+
+And what it can do:
+
+<!-- page: reference/call#what-it-can-do -->
+
+| Function                          | What it does                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `call.end(answer, { force })`     | Closes the layer, and gives the answer to the code that waits. Returns a promise: `true` when it closes, `false` after a no from a blocker |
+| `call.dismiss(answer, { force })` | The same function under another name                                                                                                       |
+| `call.update(patch)`              | Changes its own payload                                                                                                                    |
+| `call.addBlocker(ask)`            | Asks before closing. Returns the function that removes it                                                                                  |
+| `call.settle()`                   | Ends the animation, in or out                                                                                                              |
+| `call.setRunning(isRunning)`      | Sets `actionStatus`. `useMutationFlow` does it for you                                                                                     |
+
+The answer can be left out when [its type allows `undefined`](https://stainless-code.com/layers/concepts/keys-and-types.md). To force without an answer, write `call.end(undefined, { force: true })`.
+
+<!-- end -->
+
+## Options
+
+### A layer
+
+<!-- page: reference/options#a-layer -->
+
+For `layerOptions`, and for `client.open`, which also takes the `payload`:
+
+```ts
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+| Option          | What it does                                                                      | Default                           |
+| --------------- | --------------------------------------------------------------------------------- | --------------------------------- |
+| `key`           | Says what it is. A list, such as `["confirm"]`                                    | You have to give it               |
+| `component`     | Draws it. It receives `call`, `payload` and more                                  | Without one, you draw it yourself |
+| `stack`         | The name of the pile on which it lies                                             | `"default"`                       |
+| `enteringDelay` | For how long `transition` is `"entering"`, in milliseconds                        | `0`                               |
+| `exitingDelay`  | For how long it stays after the answer, for an animation, in milliseconds         | `0`                               |
+| `loadFn`        | Loads data. It gets `{ payload, signal }`                                         | No loading                        |
+| `validate`      | Checks the payload before anything appears: a schema, or a function               | No check                          |
+| `upsert`        | With `true`, `open` changes an open layer with the same key instead of adding one | `false`                           |
+
+`LayerOptions` also has a field `rootProps`. To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md).
+
+<!-- end -->
+
+### A stack
+
+<!-- page: reference/options#a-stack -->
+
+For `defaultStackOptions` of the client, and for `client.ensureStack`:
+
+| Option              | What it does                                                                                         | Default         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | --------------- |
+| `scope.strategy`    | `"serial"` shows one at a time, `"parallel"` lets them pile up                                       | `"parallel"`    |
+| `scope.onLoadError` | With `"serial"`, what a failed load does: `"block"` holds the line, `"advance"` lets the next one in | `"block"`       |
+| `gcTime`            | How long loaded data is kept after closing, in milliseconds                                          | `0`             |
+| `dismissAllMode`    | What `dismissAll` does with a layer that says no: `"skipBlocked"`, `"stopAtBlocked"` or `"force"`    | `"skipBlocked"` |
+
+They count when the stack is used for the first time, and can’t be changed afterwards.
+
+<!-- end -->
+
+### The client
+
+<!-- page: reference/options#the-client -->
+
+```ts
+const client = new LayerClient({
+  defaultStackOptions: {
+    toasts: { scope: { strategy: "serial" } },
+    people: { gcTime: 60_000 },
+  },
+});
+```
+
+| Option                | What it does                           | Default                            |
+| --------------------- | -------------------------------------- | ---------------------------------- |
+| `defaultStackOptions` | The options of each stack, by its name | Every stack has the defaults above |
+
+<!-- end -->
+
+### When you close
+
+<!-- page: reference/options#when-you-close -->
+
+For `call.end(answer, options)` and `handle.dismiss(answer, options)`:
+
+| Option  | What it does                    | Default                      |
+| ------- | ------------------------------- | ---------------------------- |
+| `force` | Closes without asking a blocker | `false`                      |
+| `id`    | On a handle: exactly this layer | The one on top with this key |
+
+For `dismissAll(answer, options)`, there is `mode`, with the same values as `dismissAllMode`.
+
+<!-- end -->
+
+## Handle
+
+<!-- page: reference/client#handle -->
+
+From `useLayer(options)` in a component, or [`createLayer(options, client)`](https://stainless-code.com/layers/guides/open-from-anywhere.md) anywhere else.
+
+| Function                         | What it does                                                                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `open(payload)`                  | Opens a layer and returns the promise of its answer                                                                              |
+| `upsert(payload)`                | Changes the open one, or opens one                                                                                               |
+| `update(patch, { id })`          | Changes some fields of the open one                                                                                              |
+| `dismiss(answer, { id, force })` | Closes the one on top with this key, and answers for it. Returns a promise: `false` when a blocker said no, or when none is open |
+| `cancelQueued(answer, { id })`   | Takes one out of the line. Returns whether there was one                                                                         |
+
+| Value     | What it is                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `current` | The layer that this handle has opened last, or `null` when it is gone. `current.state` has all that it receives |
+| `stack`   | The stack below                                                                                                 |
+| `client`  | The client below                                                                                                |
+| `options` | The options that you gave                                                                                       |
+
+`useLayer` adds three that follow every change: `state` is the list of open layers with this key, `queued` the list of those that wait, and `top` the one on top, or `null`. [How to read them](https://stainless-code.com/layers/frameworks.md) differs a little between frameworks.
+
+<!-- end -->
+
+## Questions and problems
+
+<!-- questions: 10 -->
+
+**Why does nothing appear when I open a dialog?**
+Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](https://stainless-code.com/layers/frameworks.md). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. On a stack that [shows one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md), it may still wait for the one before.
+
+**What do “No StackProvider found” and “No LayerClient” mean?**
+The code that asks is outside of the part that holds what is open. Put the provider around your whole app. In [Vue](https://stainless-code.com/layers/frameworks/vue.md), a component can’t ask with the client that it provides itself, so ask one component below.
+
+**What does “No component for layer” mean?**
+The outlet found an open layer and doesn’t know how to draw it. Give the options a `component`, or [draw the layers yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md).
+
+**Why does the answer never come?**
+The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](https://stainless-code.com/layers/ui/dialog-element/angular.md). Or a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no.
+
+**Why is the answer undefined?**
+Someone closed the dialog without one: `call.end()` sends `undefined`. Allow it in the type, such as `string | undefined`, and check for it where you ask.
+
+**Why does the same dialog open twice?**
+Each `open` opens one more, for example with a double click. `upsert` changes the open one instead: [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md).
+
+**What is a LayerCancelledError?**
+The layer went away without an answer, because `cancelAll` was called or because the dialog around it closed. It isn’t a failure. [See how to tell them apart](https://stainless-code.com/layers/guides/errors.md).
+
+**Why is the focus gone after the dialog closes?**
+The browser gives it back when `close()` runs on the `<dialog>` before it leaves the page. [The example shows where](https://stainless-code.com/layers/ui/dialog-element/angular.md). UI libraries have their own way, and [Layers with your UI library](https://stainless-code.com/layers/ui.md) names it.
+
+**Why does a toast stay longer when another one comes?**
+Its timer starts again with every render. `call` is a new object each time, so leave it out of the list of the effect. [The toast example](https://stainless-code.com/layers/examples/toast/angular.md) does that.
+
+**Can I ask from code that isn’t a component?**
+Yes: from a store, a route or a request. Create the client in a file of its own, and [open from any code](https://stainless-code.com/layers/guides/open-from-anywhere.md). On a server, each request needs its own client.
+
+<!-- end -->
+
+## A page for each task
+
+Open the one that fits before you write it yourself. Their programs are tested. Each address is a Markdown file, for Angular alone where the code differs.
+
+<!-- pages -->
+
+- [Ask before you delete](https://stainless-code.com/layers/examples/confirm-dialog/angular.md): A confirm dialog that any function can call. The answer is true or false, and Escape counts as a no. For React, Vue, Svelte and five more.
+- [A form that gives you its values](https://stainless-code.com/layers/examples/form-dialog/angular.md): Open a small form in a dialog and get the values back as a typed object, or undefined when it was closed. In eight frameworks.
+- [A drawer that slides in and out](https://stainless-code.com/layers/examples/drawer/angular.md): Open a drawer from the side and let it slide out before it goes. Your code gets the answer at once, not after the animation.
+- [Show a toast](https://stainless-code.com/layers/examples/toast/angular.md): Show toasts from any code, several at once or one by one. They leave on their own, wait while you point at them, and can undo.
+- [Show progress](https://stainless-code.com/layers/examples/progress/angular.md): One toast or dialog that follows an upload: 10 percent, 60 percent, done. It is updated, not opened again. In eight frameworks.
+- [Several steps in a row](https://stainless-code.com/layers/examples/several-steps/angular.md): Open three steps at once and let them appear one after another. Go on, skip one, or skip the rest. In eight frameworks.
+- [You have unsaved changes](https://stainless-code.com/layers/examples/unsaved-changes/angular.md): Ask before someone leaves a page with unsaved work, and go on only when they say so. With React Router, TanStack Router, Vue Router and Angular Router.
+- [Layers with your UI library](https://stainless-code.com/layers/ui.md): Layers opens, waits and answers. The look, the focus and the keyboard come from your UI library. How the two meet, in four lines.
+- [Layers with the dialog element](https://stainless-code.com/layers/ui/dialog-element/angular.md): The browser’s own dialog element brings focus, Escape and a backdrop. How to connect it to Layers, and four things that are easy to miss.
+- [Layers with Base UI](https://stainless-code.com/layers/ui/base-ui.md): A confirm dialog, a drawer that slides out, and a dialog inside a dialog with Base UI, opened with await from any code. Tested.
+- [Layers with React Aria](https://stainless-code.com/layers/ui/react-aria.md): A confirm dialog, a drawer that slides out, and a dialog inside a dialog with React Aria Components, opened with await from any code. Tested.
+- [Layers with Radix and shadcn/ui](https://stainless-code.com/layers/ui/radix.md): Your Radix or shadcn/ui dialog, opened with await from any code. A confirm dialog, a drawer, a dialog inside a dialog, and the focus that comes back.
+- [Open from any code](https://stainless-code.com/layers/guides/open-from-anywhere.md): Open a dialog from a store, a request handler or a plain function. No hook, no context, and the answer comes back to that line.
+- [Show one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md): Three messages arrive together. Show the first, keep the others in line, and see or cancel what waits.
+- [Ask before closing](https://stainless-code.com/layers/guides/ask-before-closing.md): Someone typed into a form and presses Escape. Ask first, close only when they agree, and see how to close without asking.
+- [Load data for a dialog](https://stainless-code.com/layers/guides/load-data.md): Open at once, load the details, show an error with a retry, and keep the data for the next time.
+- [Stay open while saving](https://stainless-code.com/layers/guides/save-before-closing.md): Keep the dialog open until the server has answered. Close when it worked, show the error when it didn’t.
+- [A dialog inside a dialog](https://stainless-code.com/layers/guides/one-inside-another.md): Open a question from inside a dialog. When the outer one goes, the inner one goes with it.
+- [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md): Update a text or a number in an open layer, or make sure that only one of its kind exists.
+- [Animate opening and closing](https://stainless-code.com/layers/guides/animate.md): Let a layer fade or slide out before it goes. With CSS, with Motion, and with less motion for those who ask for it.
+- [Check what a dialog is given](https://stainless-code.com/layers/guides/check-the-input.md): A schema from Zod, Valibot or ArkType, or your own function, checks what a dialog is given before anything appears.
+- [When something goes wrong](https://stainless-code.com/layers/guides/errors.md): Every error of Layers: when it comes, who gets it, and how to tell a cancelled dialog from a real failure.
+- [Close everything](https://stainless-code.com/layers/guides/close-everything.md): On logout or a new page: close all layers, ask those with unsaved work, or cancel them at once.
+- [Open from state or a route](https://stainless-code.com/layers/guides/open-from-state.md): A dialog that follows a value or an address: open while it is there, closed when it is gone.
+- [Draw the layers yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md): Leave out the ready-made outlet and draw the list of layers as you like, for example only the newest three toasts.
+- [Layers with server rendering](https://stainless-code.com/layers/guides/server.md): Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
+- [Test code that opens a dialog](https://stainless-code.com/layers/guides/test.md): Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
+- [See what is open](https://stainless-code.com/layers/guides/inspect.md): A panel for TanStack Devtools shows every stack, what waits and why, and closes layers for you.
+- [How Layers fits together](https://stainless-code.com/layers/concepts/how-it-fits.md): A client holds stacks, a stack holds layers, and an outlet draws them. What each one knows, and where your code begins.
+- [The life of a layer](https://stainless-code.com/layers/concepts/life-of-a-layer.md): From open to gone: waiting, loading, entering, settled, leaving. When your code gets the answer, and when the screen is empty.
+- [Stacks, keys and types](https://stainless-code.com/layers/concepts/keys-and-types.md): What a key identifies, when two layers are the same, and how the types get from the options to the answer.
+- [You draw, Layers waits](https://stainless-code.com/layers/concepts/principles.md): The rules behind Layers, each with what it means for your app, and what to expect from versions before 1.0.
+
+<!-- end -->
+
+Everything in one file: [llms-full.txt](https://stainless-code.com/layers/llms-full.txt).

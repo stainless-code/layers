@@ -1,6 +1,6 @@
 ---
 name: svelte-layers
-description: Svelte bindings for @stainless-code/svelte-layers (runes + stores). Use to open overlay UI imperatively from anywhere, manage ordered named stacks, choose the Svelte 5.7+ runes or Svelte 3+ stores entry, and wire layer context or stack outlets.
+description: Open dialogs, drawers, toasts and other layers in Svelte (runes and stores) with @stainless-code/svelte-layers and await the answer. Use when code has to ask the user something and go on with the answer. Use when a modal, confirm, drawer, sheet, popover or toast is added or changed, or when several pile up, wait in line, load, save, animate or must not close yet.
 license: MIT
 keywords:
   - tanstack-intent
@@ -14,448 +14,465 @@ metadata:
   library_version: "0.2.6"
   framework: "svelte"
 sources:
-  - https://stainless-code.com/layers/adapters/svelte/runes
-  - https://github.com/stainless-code/layers/blob/main/docs/architecture.md
+  - https://stainless-code.com/layers/frameworks/svelte
+  - https://stainless-code.com/layers/reference/options
+  - https://stainless-code.com/layers/reference/call
 ---
 
-# Svelte layer/stack UI with @stainless-code/svelte-layers
+# Layers in Svelte
 
-Open any layer from anywhere with `client.open()` and manage modal, dialog, drawer, popover, and toast UI as ordered, named stacks. Awaiting a typed result and fire-and-forget with `void client.open(...)` are equally first-class; named stacks, singleton `upsert` with live `update`, serial queues, nested child stacks via `useLayerGroup`, async actions via `useMutationFlow`, transitions, blockers, and validation are valuable independently.
+`@stainless-code/svelte-layers` opens dialogs, drawers and toasts from any line of code, and brings the answer back to that line. It keeps track of what is open, what waits, and who gets which answer. The components of the app draw it. The package exports everything from the core `@stainless-code/layers` too, so it is the only import.
 
-Both entries re-export `@stainless-code/layers`, so adapter and core APIs share one import path. Use the [`layers` core skill](https://github.com/stainless-code/layers/blob/main/packages/core/skills/layers/SKILL.md) for engine behavior.
+<!-- page: frameworks/svelte -->
 
-## When to use this skill
+For Svelte 5.7 and newer. [Svelte 3 and 4](#svelte-3-and-4) have an import of their own.
 
-Reach for `@stainless-code/svelte-layers` to open overlay UI imperatively from anywhere and manage ordered, named stacks instead of prop-drilling, lifting state, or threading callbacks. It fits when you need any of:
-
-- Open or close layers from anywhere.
-- Await a typed result or fire-and-forget; both are first-class.
-- Named stacks, singleton `upsert` with live `update`, or serial queues.
-- Nested child stacks via `useLayerGroup`, transitions, dismissal guards, or validation.
-
-Skip it only for a single, always-local overlay with no return, stacking, queue, animation, or guard needs and no wish for a global registry.
-
-Full fit matrix: [When to use Layers](https://stainless-code.com/layers/concepts/when-to-use).
-
-## Install
-
-```bash
-bun add @stainless-code/svelte-layers
+```sh
+npm i @stainless-code/svelte-layers
 ```
 
-Core is pulled in automatically. `svelte` is a required peer.
+## A confirm dialog
 
-## Two entry points
-
-| Entry                                 | Requires        | Pick it when                                                                              |
-| ------------------------------------- | --------------- | ----------------------------------------------------------------------------------------- |
-| `@stainless-code/svelte-layers`       | Svelte **5.7+** | The app uses runes and Svelte 5 reactive component syntax.                                |
-| `@stainless-code/svelte-layers/store` | Svelte **3+**   | The app uses the store contract, including Svelte 3/4 or a Svelte 5 store-based codebase. |
-
-Choose one entry for a stack surface. The runes entry depends on `createSubscriber` from `svelte/reactivity`; the stores entry depends on `readable` from `svelte/store`.
-
-## Declare → Mount → Call
-
-### Declare
-
-```ts
-// layers/confirm.ts
-import { layerOptions } from "@stainless-code/svelte-layers";
-import ConfirmDialog from "./ConfirmDialog.svelte";
-
-export type ConfirmPayload = {
-  title: string;
-};
-
-export type ConfirmResponse = boolean;
-
-export const confirm = layerOptions<ConfirmPayload, ConfirmResponse>({
-  stack: "confirm",
-  key: ["confirm", "remove"],
-  component: ConfirmDialog,
-  exitingDelay: 200,
-});
-```
+`ConfirmDialog.svelte`:
 
 ```svelte
-<!-- ConfirmDialog.svelte -->
 <script lang="ts">
-  import type { LayerComponentProps } from "@stainless-code/svelte-layers";
-  import type { ConfirmPayload, ConfirmResponse } from "./confirm";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
 
-  let { call, payload }: LayerComponentProps<ConfirmPayload, ConfirmResponse> =
+  import type { Question } from "./confirm";
+
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Question, boolean>; payload: Question } =
     $props();
-</script>
 
-<div role="dialog">
-  <h2>{payload.title}</h2>
-  <button type="button" onclick={() => void call.end(true)}>Yes</button>
-  <button type="button" onclick={() => void call.end(false)}>No</button>
-</div>
-```
+  const title = $props.id();
 
-### Mount — runes
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
 
-```svelte
-<script lang="ts">
-  import { setLayerClient, useStack } from "@stainless-code/svelte-layers";
-  import { confirm } from "./layers/confirm";
-
-  setLayerClient();
-  const stack = useStack({ stack: "confirm" });
-</script>
-
-{#each stack.current as s (s.id)}
-  {@const call = stack.callFor(s)}
-  {#if call}
-    {@const Comp = confirm.component}
-    <Comp
-      {call}
-      payload={s.payload}
-      data={s.data}
-      error={s.error}
-      phase={s.phase}
-      transition={s.transition}
-      actionStatus={s.actionStatus}
-      dismissing={s.dismissing}
-    />
-  {/if}
-{/each}
-```
-
-### Mount — stores
-
-In a store-based app, keep the declaration shape above but import `layerOptions`
-from `@stainless-code/svelte-layers/store`; importing the default runes entry
-requires Svelte 5.7+.
-
-```svelte
-<script lang="ts">
-  import { setLayerClient, useStack, callFor } from "@stainless-code/svelte-layers/store";
-  import { confirm } from "./layers/confirm";
-
-  const client = setLayerClient();
-  const stack = useStack({ stack: "confirm" });
-</script>
-
-{#each $stack as s (s.id)}
-  {@const call = callFor(client, "confirm", s)}
-  {#if call}
-    <svelte:component
-      this={confirm.component}
-      {call}
-      payload={s.payload}
-      data={s.data}
-      error={s.error}
-      phase={s.phase}
-      transition={s.transition}
-      actionStatus={s.actionStatus}
-      dismissing={s.dismissing}
-    />
-  {/if}
-{/each}
-```
-
-The runes outlet uses the Svelte 5 dynamic-component idiom (`{@const Comp = confirm.component}` then `<Comp />`) and its stack handle's `.callFor`. The stores outlet may use `<svelte:component>` for Svelte 3/4 compatibility and the standalone `callFor`.
-
-The component and call snippets use Svelte 5 syntax. With Svelte 3/4, use legacy `export let` props and `on:click` events; see the [package README](https://github.com/stainless-code/layers/tree/main/packages/svelte#readme) for a complete example.
-
-### Call
-
-```svelte
-<script lang="ts">
-  import { createLayer } from "@stainless-code/svelte-layers";
-  import { confirm } from "./layers/confirm";
-
-  const c = createLayer(confirm);
-
-  async function handleRemove() {
-    const ok = await c.open({ title: "Remove?" });
-    if (!ok) return;
-    deleteItem();
+  function cancel(event: Event) {
+    event.preventDefault();
+    void call.end(false);
   }
 </script>
 
-<button type="button" onclick={() => void handleRemove()}>Remove</button>
+<dialog {@attach modal} aria-labelledby={title} oncancel={cancel}>
+  <h2 id={title}>{payload.title}</h2>
+  <button onclick={() => call.end(false)}>Keep it</button>
+  <button onclick={() => call.end(true)}>{payload.action}</button>
+</dialog>
 ```
 
-Low-level bag-form: `useLayerClient()` + `client.open({ ...confirm, payload })`.
-
-When `P` admits `undefined`, `payload` is optional; omit it instead of passing an empty or `undefined` value. With the default `void` response, a layer can also be fire-and-forget. Mount its `"notice"` stack with the runes outlet pattern above.
+`confirm.ts`:
 
 ```ts
-// layers/notice.ts
 import { layerOptions } from "@stainless-code/svelte-layers";
-import Notice from "./Notice.svelte";
 
-export const notice = layerOptions<void>({
-  stack: "notice",
-  key: ["notice"],
-  component: Notice,
+export interface Question {
+  title: string;
+  action: string;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
 });
 ```
 
-```svelte
-<!-- Notice.svelte -->
-<script lang="ts">
-  import type { LayerComponentProps } from "@stainless-code/svelte-layers";
+`App.svelte`:
 
-  let { call }: LayerComponentProps<void> = $props();
+```svelte
+<script lang="ts">
+  import { createLayer, setLayerClient, useStack } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { confirm } from "./confirm";
+  import type { Question } from "./confirm";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const dialog = createLayer(confirm);
+  let status = $state("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    status = ok ? "The project is deleted." : "You kept the project.";
+  }
 </script>
 
-<p>Changes saved.</p>
-<button type="button" onclick={() => void call.dismiss()}>Dismiss</button>
+<button onclick={remove}>Delete project</button>
+<p role="status">{status}</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <ConfirmDialog
+      call={call as LayerCallContext<Question, boolean>}
+      payload={layer.payload as Question}
+    />
+  {/if}
+{/each}
 ```
 
-```svelte
-<!-- NoticeButton.svelte -->
-<script lang="ts">
-  import { createLayer } from "@stainless-code/svelte-layers";
-  import { notice } from "./layers/notice";
+`{@attach modal}` needs Svelte 5.29. Before that, use an action: `use:modal`, and return `{ destroy }` from it.
 
-  const c = createLayer(notice);
+## What each file does
+
+- **`confirm.ts`** describes the layer: the first type is what it gets, the second is what it answers.
+- **`ConfirmDialog.svelte`** draws it, and `call.end(answer)` sends the answer back.
+- **`App.svelte`** holds what is open, asks, and draws. There is no outlet: you write the `{#each}` yourself.
+
+With several kinds of dialogs, give each kind a stack of its own, or choose the component by the first part of `layer.key`:
+
+```svelte
+{#if layer.key[0] === "confirm"}
+```
+
+Keep the id in the `{#each}`. Without it, Svelte reuses the dialog of the layer that has just gone.
+
+## All functions
+
+| You want to                      | Use                                                                        |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| Hold what is open                | `setLayerClient(client)`. Without `client`, it makes one                   |
+| Draw a stack                     | `useStack({ stack })`, with `.current` and `.callFor(layer)`               |
+| Open a layer from a component    | `createLayer(options)`                                                     |
+| Open a layer from any other code | `createLayerHandle(options, client)`                                       |
+| Know what is open                | `useStack({ stack, select })`, or `createLayerState({ key })` for one kind |
+| Know what waits                  | `createQueuedStack`, `createLayerQueuedState`                              |
+| Stay open while saving           | `useMutationFlow(call)`                                                    |
+| Open a dialog inside a dialog    | `useLayerGroup(call)`                                                      |
+| Get the client                   | `useLayerClient()`                                                         |
+
+`createLayer` gives you `state`, `queued` and `top` beside `open`. Read them in the markup, in `$derived` or in `$effect`, and Svelte follows them: `dialog.top` is the dialog on top, or `null`. Don’t take them apart with `{ top }`, or Svelte loses track.
+
+## Svelte 3 and 4
+
+Import from `@stainless-code/svelte-layers/store`. The functions have the same names and return stores, so you read them with `$`. For the markup there is `callFor(client, stack, layer)`.
+
+`ConfirmDialog.svelte`:
+
+```svelte
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers/store";
+
+  import type { Question } from "./confirm";
+
+  export let call: LayerCallContext<Question, boolean>;
+  export let payload: Question;
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return { destroy: () => opener?.focus() };
+  }
 </script>
 
-<button type="button" onclick={() => void c.open()}>
-  Show notice
-</button>
-```
-
-## The `call` context
-
-Call `setLayerClient()` or `setLayerClient(existingClient)` in a parent layout/root component. Descendants use `useLayerClient()` to read that `LayerClient`; it throws when no client exists in context.
-
-Each layer component receives:
-
-- `call`: `end`, `dismiss`, `update`, `setRunning`, `settle`, `ended`, `index`, `stackSize`, `root`, `stackId`, `layerId`, and `addBlocker`
-- state props: `payload`, `data`, `error`, `phase`, `transition`, `actionStatus`, and `dismissing`
-
-`await call.end(response)` resolves the caller's `await` and dismisses the layer. It returns `Promise<boolean>`; `false` means a blocker vetoed dismissal. When `undefined extends R` (e.g. void toasts), omit the arg — `call.end()` / `call.dismiss()`.
-
-`key` is logical identity for operations such as `find`, `upsert`, and `gcTime`; every mount gets a unique `id`. Key `{#each}` blocks with `s.id`, because parallel stacks may contain multiple same-key layers.
-
-### Transitions
-
-Key CSS on `transition`; the configured delay or `call.settle()` completes the transition, whichever happens first:
-
-```svelte
-<div
-  role="dialog"
-  data-transition={transition}
-  ontransitionend={() => call.settle()}
+<dialog
+  use:modal
+  aria-label={payload.title}
+  on:cancel|preventDefault={() => call.end(false)}
 >
   <h2>{payload.title}</h2>
-</div>
+  <button on:click={() => call.end(false)}>Keep it</button>
+  <button on:click={() => call.end(true)}>{payload.action}</button>
+</dialog>
 ```
 
-Set `enteringDelay` / `exitingDelay` on `layerOptions`. For spring or variable-duration exits, combine a generous `exitingDelay` cap with `ontransitionend`.
-
-### Rendering location
-
-The adapter has no built-in outlet or portal host. Render active layers inline in a layout with `useStack().current` and `callFor`, or move them with the app's portal pattern; nested child stacks from `useLayerGroup` follow the same render path.
-
-## Wired handle: createLayer
+`confirm.ts`:
 
 ```ts
-const c = createLayer(confirm);
-await c.open({ title: "Remove?" });
+import { layerOptions } from "@stainless-code/svelte-layers/store";
+
+export interface Question {
+  title: string;
+  action: string;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+});
 ```
 
-Core headless factory is `createLayerHandle`.
-
-## Subscribing to stacks
-
-Options-bag + optional trailing `client`; `select` (not `selector`).
-
-### useStack / createQueuedStack
-
-Runes return a `SvelteStack` handle: read `.current` in a reactive context.
+`App.svelte`:
 
 ```svelte
 <script lang="ts">
-  import { useStack, createQueuedStack } from "@stainless-code/svelte-layers";
+  import { callFor, createLayer, setLayerClient } from "@stainless-code/svelte-layers/store";
+  import type { LayerCallContext, LayerState } from "@stainless-code/svelte-layers/store";
 
-  const stack = useStack({ stack: "confirm" });
-  const count = useStack({ stack: "confirm", select: (s) => s.length });
-  const queued = createQueuedStack({ stack: "confirm" });
+  import { confirm } from "./confirm";
+  import type { Question } from "./confirm";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+
+  const client = setLayerClient();
+  const { open, state: layers } = createLayer(confirm);
+  let status = "The project is here.";
+
+  const callOf = (layer: LayerState<Question, boolean>) =>
+    callFor(client, "default", layer as LayerState) as LayerCallContext<Question, boolean>;
+
+  async function remove() {
+    const ok = await open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    status = ok ? "The project is deleted." : "You kept the project.";
+  }
 </script>
 
-<p>{stack.current.length} open</p>
+<button on:click={remove}>Delete project</button>
+<p role="status">{status}</p>
+
+{#each $layers as layer (layer.id)}
+  <ConfirmDialog call={callOf(layer)} payload={layer.payload} />
+{/each}
 ```
 
-### createLayerState / createLayerQueuedState
+This import works in Svelte 5 too. Use one of the two in an app, not both: each has a client of its own.
 
-Observe-only; `.current` is `LayerState[]` for all same-key instances:
+<!-- end -->
 
-```svelte
-<script lang="ts">
-  import { createLayerState } from "@stainless-code/svelte-layers";
-  import { confirm } from "./layers/confirm";
+## Rules
 
-  const mounted = createLayerState({ key: confirm.key, stack: "confirm" });
-</script>
+<!-- text: skill-rules -->
 
-{#if mounted.current.at(-1)}
-  <span>{mounted.current.at(-1)!.payload.title}</span>
-{/if}
+1. **Ask, and go on in the next line.** No `isOpen` flag, no `onConfirm` callback beside it: `const ok = await dialog.open(payload)`.
+2. **Every way out answers.** Buttons, Escape, a click outside, a close button: each one calls `call.end(answer)`. If one doesn’t, the line with `await` waits for ever. Escape sends `cancel` to a `<dialog>`, so handle it. [A `Modal` that does](https://stainless-code.com/layers/ui/dialog-element/svelte.md).
+3. **Write both types once,** in `layerOptions<Payload, Answer>`. If somebody can close without an answer, the type says so: `string | undefined`. Then check for `undefined` where you ask.
+4. **Something has to hold the layers, and something has to draw them.** Do both once, high in the app. A `stack` with a name of its own needs something that draws that stack.
+5. **A `key` is a list that says what it is,** such as `["confirm"]` or `["upload", file.id]`. Only texts, finite numbers, `true`, `false`, `null`, and lists and plain objects of these.
+6. **`open` always opens one more.** To change the open one, take `update(patch)` or `upsert(payload)`.
+7. **A layer can go without an answer:** after `cancelAll`, or when the dialog around it closes. Then `open` rejects with a `LayerCancelledError`. Ask `isLayerCancelledError(error)` before you report it as a failure.
+8. **The code goes on with the answer, not after the animation.** `exitingDelay` keeps the dialog on the page while your code already works.
+9. **Layers draws nothing.** Focus, labels and keyboard come from the `<dialog>` element with `showModal()`, or from the UI library of the app. Look at what the app already uses and [connect that](https://stainless-code.com/layers/ui.md).
+10. **On a server, each request has its own client.** One in a shared file mixes up the users. [More about servers](https://stainless-code.com/layers/guides/server.md).
+
+<!-- end -->
+
+## What a component receives
+
+<!-- page: reference/call#what-it-is-told -->
+
+| Name           | What it is                                                         |
+| -------------- | ------------------------------------------------------------------ |
+| `payload`      | What `open` got. It changes with `update`                          |
+| `data`         | What `loadFn` has loaded, or `undefined`                           |
+| `error`        | Why loading failed, or `undefined`                                 |
+| `phase`        | How far it is: `"pending"`, `"active"`, `"error"` or `"dismissed"` |
+| `transition`   | How it moves: `"entering"`, `"settled"` or `"exiting"`             |
+| `dismissing`   | `true` while a blocker decides                                     |
+| `actionStatus` | `"running"` while it saves, otherwise `"idle"`                     |
+| `call`         | Everything below                                                   |
+
+<!-- end -->
+
+And what it can do:
+
+<!-- page: reference/call#what-it-can-do -->
+
+| Function                          | What it does                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `call.end(answer, { force })`     | Closes the layer, and gives the answer to the code that waits. Returns a promise: `true` when it closes, `false` after a no from a blocker |
+| `call.dismiss(answer, { force })` | The same function under another name                                                                                                       |
+| `call.update(patch)`              | Changes its own payload                                                                                                                    |
+| `call.addBlocker(ask)`            | Asks before closing. Returns the function that removes it                                                                                  |
+| `call.settle()`                   | Ends the animation, in or out                                                                                                              |
+| `call.setRunning(isRunning)`      | Sets `actionStatus`. `useMutationFlow` does it for you                                                                                     |
+
+The answer can be left out when [its type allows `undefined`](https://stainless-code.com/layers/concepts/keys-and-types.md). To force without an answer, write `call.end(undefined, { force: true })`.
+
+<!-- end -->
+
+## Options
+
+### A layer
+
+<!-- page: reference/options#a-layer -->
+
+For `layerOptions`, and for `client.open`, which also takes the `payload`:
+
+```ts
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
 ```
 
-Stores entry: same names (`createLayer`, `createLayerState`, `createQueuedStack`, `createLayerQueuedState`); `useStack({ … })` returns `Readable<T>` — auto-subscribe with `$stack`.
+| Option          | What it does                                                                      | Default                           |
+| --------------- | --------------------------------------------------------------------------------- | --------------------------------- |
+| `key`           | Says what it is. A list, such as `["confirm"]`                                    | You have to give it               |
+| `component`     | Draws it. It receives `call`, `payload` and more                                  | Without one, you draw it yourself |
+| `stack`         | The name of the pile on which it lies                                             | `"default"`                       |
+| `enteringDelay` | For how long `transition` is `"entering"`, in milliseconds                        | `0`                               |
+| `exitingDelay`  | For how long it stays after the answer, for an animation, in milliseconds         | `0`                               |
+| `loadFn`        | Loads data. It gets `{ payload, signal }`                                         | No loading                        |
+| `validate`      | Checks the payload before anything appears: a schema, or a function               | No check                          |
+| `upsert`        | With `true`, `open` changes an open layer with the same key instead of adding one | `false`                           |
 
-## Mutation flow
+`LayerOptions` also has a field `rootProps`. To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md).
 
-`useMutationFlow(call)` coordinates a layer's `actionStatus: "running"` with async work. `run(fn).orEnd(response)` ends the layer on success; on failure it stays open and the error rethrows.
+<!-- end -->
 
-### Runes
+### A stack
 
-`pending` is a reactive `readonly boolean` — read `flow.pending` in markup.
+<!-- page: reference/options#a-stack -->
 
-```svelte
-<script lang="ts">
-  import { type LayerComponentProps, useMutationFlow } from "@stainless-code/svelte-layers";
+For `defaultStackOptions` of the client, and for `client.ensureStack`:
 
-  let { call, payload }: LayerComponentProps<{ title: string }, boolean> = $props();
-  const flow = useMutationFlow(call);
-</script>
+| Option              | What it does                                                                                         | Default         |
+| ------------------- | ---------------------------------------------------------------------------------------------------- | --------------- |
+| `scope.strategy`    | `"serial"` shows one at a time, `"parallel"` lets them pile up                                       | `"parallel"`    |
+| `scope.onLoadError` | With `"serial"`, what a failed load does: `"block"` holds the line, `"advance"` lets the next one in | `"block"`       |
+| `gcTime`            | How long loaded data is kept after closing, in milliseconds                                          | `0`             |
+| `dismissAllMode`    | What `dismissAll` does with a layer that says no: `"skipBlocked"`, `"stopAtBlocked"` or `"force"`    | `"skipBlocked"` |
 
-<div role="dialog" aria-label={payload.title}>
-  <button
-    type="button"
-    disabled={flow.pending}
-    onclick={() => void flow.run(() => save()).orEnd(true)}
-  >
-    Save
-  </button>
-</div>
+They count when the stack is used for the first time, and can’t be changed afterwards.
+
+<!-- end -->
+
+### The client
+
+<!-- page: reference/options#the-client -->
+
+```ts
+const client = new LayerClient({
+  defaultStackOptions: {
+    toasts: { scope: { strategy: "serial" } },
+    people: { gcTime: 60_000 },
+  },
+});
 ```
 
-### Stores
+| Option                | What it does                           | Default                            |
+| --------------------- | -------------------------------------- | ---------------------------------- |
+| `defaultStackOptions` | The options of each stack, by its name | Every stack has the defaults above |
 
-`pending` is a `Readable<boolean>` — destructure from the hook and subscribe with `$pending`.
+<!-- end -->
 
-```svelte
-<script lang="ts">
-  import { type LayerComponentProps, useMutationFlow } from "@stainless-code/svelte-layers/store";
+### When you close
 
-  let { call, payload }: LayerComponentProps<{ title: string }, boolean> = $props();
-  const { pending, run } = useMutationFlow(call);
-</script>
+<!-- page: reference/options#when-you-close -->
 
-<div role="dialog" aria-label={payload.title}>
-  <button type="button" disabled={$pending} onclick={() => void run(() => save()).orEnd(true)}>
-    Save
-  </button>
-</div>
-```
+For `call.end(answer, options)` and `handle.dismiss(answer, options)`:
 
-## Nested stacks
+| Option  | What it does                    | Default                      |
+| ------- | ------------------------------- | ---------------------------- |
+| `force` | Closes without asking a blocker | `false`                      |
+| `id`    | On a handle: exactly this layer | The one on top with this key |
 
-`useLayerGroup(call, options?)` creates a child stack scoped to the calling layer's lifetime. Returns `{ open, dismissAll, stack, stackId }`. On `onDestroy`, the group `dispose`s and `cancelAll`s child layers (`LayerCancelledError`). Render child layers inline with the group's stack handle.
+For `dismissAll(answer, options)`, there is `mode`, with the same values as `dismissAllMode`.
 
-### Runes
+<!-- end -->
 
-`stack` is a `SvelteStack` — `{#each group.stack.current as s}` + `group.stack.callFor(s)`.
+## Handle
 
-```svelte
-<script lang="ts">
-  import { type LayerComponentProps, useLayerGroup } from "@stainless-code/svelte-layers";
-  import { childLayer } from "./layers/child";
+<!-- page: reference/client#handle -->
 
-  let { call, payload }: LayerComponentProps<{ title: string }, boolean> = $props();
-  const group = useLayerGroup(call);
-</script>
+From `useLayer(options)` in a component, or [`createLayer(options, client)`](https://stainless-code.com/layers/guides/open-from-anywhere.md) anywhere else.
 
-<div role="dialog" aria-label={payload.title}>
-  <button
-    type="button"
-    onclick={() =>
-      void group.open({ ...childLayer, payload: { label: "Child" } })}
-  >
-    Open child
-  </button>
-  {#each group.stack.current as s (s.id)}
-    {@const childCall = group.stack.callFor(s)}
-    {#if childCall}
-      {@const Comp = childLayer.component}
-      <Comp call={childCall} payload={s.payload} phase={s.phase} actionStatus={s.actionStatus} />
-    {/if}
-  {/each}
-</div>
-```
+| Function                         | What it does                                                                                                                     |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `open(payload)`                  | Opens a layer and returns the promise of its answer                                                                              |
+| `upsert(payload)`                | Changes the open one, or opens one                                                                                               |
+| `update(patch, { id })`          | Changes some fields of the open one                                                                                              |
+| `dismiss(answer, { id, force })` | Closes the one on top with this key, and answers for it. Returns a promise: `false` when a blocker said no, or when none is open |
+| `cancelQueued(answer, { id })`   | Takes one out of the line. Returns whether there was one                                                                         |
 
-### Stores
+| Value     | What it is                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `current` | The layer that this handle has opened last, or `null` when it is gone. `current.state` has all that it receives |
+| `stack`   | The stack below                                                                                                 |
+| `client`  | The client below                                                                                                |
+| `options` | The options that you gave                                                                                       |
 
-`stack` is a `Readable<LayerState[]>` — `{#each $stack}` + `callFor(client, group.stackId, s)`.
+`useLayer` adds three that follow every change: `state` is the list of open layers with this key, `queued` the list of those that wait, and `top` the one on top, or `null`. [How to read them](https://stainless-code.com/layers/frameworks.md) differs a little between frameworks.
 
-```svelte
-<script lang="ts">
-  import {
-    callFor,
-    type LayerComponentProps,
-    useLayerClient,
-    useLayerGroup,
-  } from "@stainless-code/svelte-layers/store";
-  import { childLayer } from "./layers/child";
+<!-- end -->
 
-  let { call, payload }: LayerComponentProps<{ title: string }, boolean> = $props();
-  const client = useLayerClient();
-  const group = useLayerGroup(call);
-  const stack = group.stack;
-</script>
+## Questions and problems
 
-<div role="dialog" aria-label={payload.title}>
-  <button
-    type="button"
-    onclick={() =>
-      void group.open({ ...childLayer, payload: { label: "Child" } })}
-  >
-    Open child
-  </button>
-  {#each $stack as s (s.id)}
-    {@const childCall = callFor(client, group.stackId, s)}
-    {#if childCall}
-      <svelte:component
-        this={childLayer.component}
-        call={childCall}
-        payload={s.payload}
-        phase={s.phase}
-        actionStatus={s.actionStatus}
-      />
-    {/if}
-  {/each}
-</div>
-```
+<!-- questions: 10 -->
 
-## Adapter API
+**Why does nothing appear when I open a dialog?**
+Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](https://stainless-code.com/layers/frameworks.md). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. On a stack that [shows one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md), it may still wait for the one before.
 
-| API                      | Runes entry                                                             | Stores entry                                                                       | Role                                                                        |
-| ------------------------ | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `setLayerClient`         | `(client?) => LayerClient`                                              | Same                                                                               | Put a provided or new client in Svelte context.                             |
-| `useLayerClient`         | `() => LayerClient`                                                     | Same                                                                               | Read the nearest client; throws when absent.                                |
-| `createLayer`            | `({ … }, client?) => SvelteStack` wired handle + state/queued/top       | Same                                                                               | Drive + observe; `open(payload)` — no spread.                               |
-| `createLayerState`       | `({ key, … }, client?) => SvelteStack<LayerState[]>`                    | `Readable<LayerState[]>`                                                           | Observe-only, mounted.                                                      |
-| `createLayerQueuedState` | `({ key, … }, client?) => SvelteStack<LayerState[]>`                    | `Readable<LayerState[]>`                                                           | Observe-only, queued.                                                       |
-| `useStack`               | `({ stack?, select?, compare? }, client?) => SvelteStack`               | `Readable<T>`                                                                      | Whole-stack mounted.                                                        |
-| `createQueuedStack`      | `({ stack?, select?, compare? }, client?) => SvelteStack`               | `Readable<T>`                                                                      | Whole-stack queued.                                                         |
-| `useMutationFlow`        | `(call) => { readonly pending: boolean, run }`                          | `(call) => { pending: Readable<boolean>, run }`                                    | Drive `actionStatus: "running"`; `run(fn).orEnd(response)` ends on success. |
-| `useLayerGroup`          | `(call, options?) => { open, dismissAll, stack: SvelteStack, stackId }` | `(call, options?) => { open, dismissAll, stack: Readable<LayerState[]>, stackId }` | Child stack scoped to the calling layer; cleaned up on `onDestroy`.         |
-| `SvelteStack`            | `{ readonly current: T; callFor(state, rootProps?) }`                   | —                                                                                  | Reactive runes handle.                                                      |
-| `callFor`                | —                                                                       | `(client, stackId, state, rootProps?) => LayerCallContext \| null`                 | Build a call context; returns `null` if the layer is gone.                  |
-| `MutationFlow<R>`        | `{ readonly pending: boolean, run }`                                    | `{ pending: Readable<boolean>, run }`                                              | `pending` mirrors `actionStatus: "running"`.                                |
-| `MutationRun<R>`         | `{ orEnd(response) => Promise<void> }`                                  | Same                                                                               | Ends on success; on failure leaves the layer open and rethrows.             |
-| `LayerGroup`             | `{ open, dismissAll, stack: SvelteStack, stackId }`                     | `{ open, dismissAll, stack: Readable<LayerState[]>, stackId }`                     | `open` is stack-pre-bound; `dismissAll(response?)` clears the child stack.  |
+**What do “No StackProvider found” and “No LayerClient” mean?**
+The code that asks is outside of the part that holds what is open. Put the provider around your whole app. In [Vue](https://stainless-code.com/layers/frameworks/vue.md), a component can’t ask with the client that it provides itself, so ask one component below.
 
-## Core re-exports (same import path)
+**What does “No component for layer” mean?**
+The outlet found an open layer and doesn’t know how to draw it. Give the options a `component`, or [draw the layers yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md).
 
-Both entries use `export * from "@stainless-code/layers"` — includes `createLayer`, `LayerHandle`, `ValidatedLayerHandle`, plus adapter types (`LayerComponentProps`, `SvelteStack`, `MutationFlow<R>`, …).
+**Why does the answer never come?**
+The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](https://stainless-code.com/layers/ui/dialog-element/svelte.md). Or a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no.
 
-Common core patterns:
+**Why is the answer undefined?**
+Someone closed the dialog without one: `call.end()` sends `undefined`. Allow it in the type, such as `string | undefined`, and check for it where you ask.
 
-- **Key inference:** `layerOptions` / `layerKey` branding makes `await client.open(...)` infer its response.
-- **Singleton and live updates:** set `upsert: true` on `open`; update with `client.getStack(id).update(layer, patch)`.
-- **Serial scope:** configure `new LayerClient({ defaultStackOptions: { confirm: { scope: { strategy: "serial" } } } })`.
-- **Validation:** set `validate` on `layerOptions` or `open`; narrow `PayloadValidationError` with `isPayloadValidationError`.
-- **Blockers:** use `call.addBlocker` / `stack.addBlocker`, `dismissing`, and `dismissAll` modes.
-- **Nested stacks:** `useLayerGroup(call, options?)` wraps core `createLayerGroup` with Svelte lifetime cleanup; `childStackId` remains available for manual wiring.
+**Why does the same dialog open twice?**
+Each `open` opens one more, for example with a double click. `upsert` changes the open one instead: [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md).
 
-See the [`layers` core skill](https://github.com/stainless-code/layers/blob/main/packages/core/skills/layers/SKILL.md) for full engine coverage, the [architecture guide](https://github.com/stainless-code/layers/blob/main/docs/architecture.md) for package boundaries, and the [repository README](https://github.com/stainless-code/layers#readme) for project-level setup.
+**What is a LayerCancelledError?**
+The layer went away without an answer, because `cancelAll` was called or because the dialog around it closed. It isn’t a failure. [See how to tell them apart](https://stainless-code.com/layers/guides/errors.md).
+
+**Why is the focus gone after the dialog closes?**
+The browser gives it back when `close()` runs on the `<dialog>` before it leaves the page. [The example shows where](https://stainless-code.com/layers/ui/dialog-element/svelte.md). UI libraries have their own way, and [Layers with your UI library](https://stainless-code.com/layers/ui.md) names it.
+
+**Why does a toast stay longer when another one comes?**
+Its timer starts again with every render. `call` is a new object each time, so leave it out of the list of the effect. [The toast example](https://stainless-code.com/layers/examples/toast/svelte.md) does that.
+
+**Can I ask from code that isn’t a component?**
+Yes: from a store, a route or a request. Create the client in a file of its own, and [open from any code](https://stainless-code.com/layers/guides/open-from-anywhere.md). On a server, each request needs its own client.
+
+<!-- end -->
+
+## A page for each task
+
+Open the one that fits before you write it yourself. Their programs are tested. Each address is a Markdown file, for Svelte alone where the code differs.
+
+<!-- pages -->
+
+- [Ask before you delete](https://stainless-code.com/layers/examples/confirm-dialog/svelte.md): A confirm dialog that any function can call. The answer is true or false, and Escape counts as a no. For React, Vue, Svelte and five more.
+- [A form that gives you its values](https://stainless-code.com/layers/examples/form-dialog/svelte.md): Open a small form in a dialog and get the values back as a typed object, or undefined when it was closed. In eight frameworks.
+- [A drawer that slides in and out](https://stainless-code.com/layers/examples/drawer/svelte.md): Open a drawer from the side and let it slide out before it goes. Your code gets the answer at once, not after the animation.
+- [Show a toast](https://stainless-code.com/layers/examples/toast/svelte.md): Show toasts from any code, several at once or one by one. They leave on their own, wait while you point at them, and can undo.
+- [Show progress](https://stainless-code.com/layers/examples/progress/svelte.md): One toast or dialog that follows an upload: 10 percent, 60 percent, done. It is updated, not opened again. In eight frameworks.
+- [Several steps in a row](https://stainless-code.com/layers/examples/several-steps/svelte.md): Open three steps at once and let them appear one after another. Go on, skip one, or skip the rest. In eight frameworks.
+- [You have unsaved changes](https://stainless-code.com/layers/examples/unsaved-changes/svelte.md): Ask before someone leaves a page with unsaved work, and go on only when they say so. With React Router, TanStack Router, Vue Router and Angular Router.
+- [Layers with your UI library](https://stainless-code.com/layers/ui.md): Layers opens, waits and answers. The look, the focus and the keyboard come from your UI library. How the two meet, in four lines.
+- [Layers with the dialog element](https://stainless-code.com/layers/ui/dialog-element/svelte.md): The browser’s own dialog element brings focus, Escape and a backdrop. How to connect it to Layers, and four things that are easy to miss.
+- [Layers with Base UI](https://stainless-code.com/layers/ui/base-ui.md): A confirm dialog, a drawer that slides out, and a dialog inside a dialog with Base UI, opened with await from any code. Tested.
+- [Layers with React Aria](https://stainless-code.com/layers/ui/react-aria.md): A confirm dialog, a drawer that slides out, and a dialog inside a dialog with React Aria Components, opened with await from any code. Tested.
+- [Layers with Radix and shadcn/ui](https://stainless-code.com/layers/ui/radix.md): Your Radix or shadcn/ui dialog, opened with await from any code. A confirm dialog, a drawer, a dialog inside a dialog, and the focus that comes back.
+- [Open from any code](https://stainless-code.com/layers/guides/open-from-anywhere.md): Open a dialog from a store, a request handler or a plain function. No hook, no context, and the answer comes back to that line.
+- [Show one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md): Three messages arrive together. Show the first, keep the others in line, and see or cancel what waits.
+- [Ask before closing](https://stainless-code.com/layers/guides/ask-before-closing.md): Someone typed into a form and presses Escape. Ask first, close only when they agree, and see how to close without asking.
+- [Load data for a dialog](https://stainless-code.com/layers/guides/load-data.md): Open at once, load the details, show an error with a retry, and keep the data for the next time.
+- [Stay open while saving](https://stainless-code.com/layers/guides/save-before-closing.md): Keep the dialog open until the server has answered. Close when it worked, show the error when it didn’t.
+- [A dialog inside a dialog](https://stainless-code.com/layers/guides/one-inside-another.md): Open a question from inside a dialog. When the outer one goes, the inner one goes with it.
+- [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md): Update a text or a number in an open layer, or make sure that only one of its kind exists.
+- [Animate opening and closing](https://stainless-code.com/layers/guides/animate.md): Let a layer fade or slide out before it goes. With CSS, with Motion, and with less motion for those who ask for it.
+- [Check what a dialog is given](https://stainless-code.com/layers/guides/check-the-input.md): A schema from Zod, Valibot or ArkType, or your own function, checks what a dialog is given before anything appears.
+- [When something goes wrong](https://stainless-code.com/layers/guides/errors.md): Every error of Layers: when it comes, who gets it, and how to tell a cancelled dialog from a real failure.
+- [Close everything](https://stainless-code.com/layers/guides/close-everything.md): On logout or a new page: close all layers, ask those with unsaved work, or cancel them at once.
+- [Open from state or a route](https://stainless-code.com/layers/guides/open-from-state.md): A dialog that follows a value or an address: open while it is there, closed when it is gone.
+- [Draw the layers yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md): Leave out the ready-made outlet and draw the list of layers as you like, for example only the newest three toasts.
+- [Layers with server rendering](https://stainless-code.com/layers/guides/server.md): Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
+- [Test code that opens a dialog](https://stainless-code.com/layers/guides/test.md): Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
+- [See what is open](https://stainless-code.com/layers/guides/inspect.md): A panel for TanStack Devtools shows every stack, what waits and why, and closes layers for you.
+- [How Layers fits together](https://stainless-code.com/layers/concepts/how-it-fits.md): A client holds stacks, a stack holds layers, and an outlet draws them. What each one knows, and where your code begins.
+- [The life of a layer](https://stainless-code.com/layers/concepts/life-of-a-layer.md): From open to gone: waiting, loading, entering, settled, leaving. When your code gets the answer, and when the screen is empty.
+- [Stacks, keys and types](https://stainless-code.com/layers/concepts/keys-and-types.md): What a key identifies, when two layers are the same, and how the types get from the options to the answer.
+- [You draw, Layers waits](https://stainless-code.com/layers/concepts/principles.md): The rules behind Layers, each with what it means for your app, and what to expect from versions before 1.0.
+
+<!-- end -->
+
+Everything in one file: [llms-full.txt](https://stainless-code.com/layers/llms-full.txt).

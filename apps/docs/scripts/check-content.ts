@@ -1,7 +1,8 @@
 /**
  * Checks the texts in `content/`: titles and descriptions, the navigation, wording, and
  * that the code of the examples is the code that was tested. Links and addresses are
- * checked on the built site, in check-addresses.ts.
+ * checked on the built site, in check-addresses.ts. The READMEs and skills of the packages
+ * have to say the same as the pages, in the same kind of words.
  *
  * With `--release`, a page that isn't written yet is a problem and not a note.
  */
@@ -12,6 +13,7 @@ import { FAQS } from "../components/seo/faqs";
 import { header, sidebar } from "../navigation";
 import { product } from "../product";
 import { withExamples } from "./examples";
+import { packageTexts, readPackageText, withPageTexts } from "./package-texts";
 
 const TITLE_LENGTH = { min: 5, max: 65 };
 const DESCRIPTION_LENGTH = { min: 80, max: 160 };
@@ -165,6 +167,20 @@ for (const file of filesIn("content", /\.mdx$/u)) {
     ...(same ? [] : ["has other code than its examples: run docs:examples"]),
   ]) {
     problems.push(`${route}: ${problem}`);
+  }
+}
+
+for (const file of packageTexts()) {
+  const source = readPackageText(file);
+  const prose = proseOf(source.replaceAll(/<!--[\s\S]*?-->/gu, ""));
+  for (const problem of [
+    ...wordProblems(prose),
+    ...lengthProblems(prose),
+    ...(withPageTexts(source, file) === source
+      ? []
+      : ["says something else than the pages: run docs:examples"]),
+  ]) {
+    problems.push(`${file}: ${problem}`);
   }
 }
 

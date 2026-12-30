@@ -10,7 +10,7 @@
     "check:content": "bun scripts/check-content.ts",
     "check:reference": "bun scripts/check-reference.ts",
     "dev": "blume dev",
-    "examples": "bun scripts/examples.ts",
+    "examples": "bun scripts/examples.ts && bun scripts/package-texts.ts",
     "preview": "blume preview",
     "test": "bun test pages scripts",
     "test:browser": "playwright test",

@@ -14,7 +14,7 @@
     "typescript",
     "vue"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/vue",
+  "homepage": "https://stainless-code.com/layers/frameworks/vue",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

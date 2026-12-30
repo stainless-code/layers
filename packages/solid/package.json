@@ -14,7 +14,7 @@
     "tanstack-intent",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/solid",
+  "homepage": "https://stainless-code.com/layers/frameworks/solid",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

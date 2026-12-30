@@ -15,7 +15,7 @@
     "typescript",
     "web-components"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/lit",
+  "homepage": "https://stainless-code.com/layers/frameworks/lit",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

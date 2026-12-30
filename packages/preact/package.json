@@ -14,7 +14,7 @@
     "tanstack-intent",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/preact",
+  "homepage": "https://stainless-code.com/layers/frameworks/preact",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

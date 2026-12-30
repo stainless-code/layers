@@ -14,7 +14,7 @@
     "tanstack-intent",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/svelte/runes",
+  "homepage": "https://stainless-code.com/layers/frameworks/svelte",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },
