@@ -29,7 +29,7 @@ Install the package of your framework. It exports everything from the core too, 
 | `@stainless-code/react-layers-devtools` | [The panel](/guides/inspect) in React | `@tanstack/react-devtools` |
 | `@stainless-code/layers-devtools` | [The panel](/guides/inspect) elsewhere | `@tanstack/devtools` |
 
-They are ES modules. Tools that build your app leave out what you don’t use.
+They are ES modules, and `require()` finds them too, from Node.js 22.12 on. Tools that build your app leave out what you don’t use.
 
 ## Size
 

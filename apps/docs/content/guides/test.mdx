@@ -158,3 +158,26 @@ test("Escape keeps the project", async () => {
 {/* end */}
 
 With Playwright alone, nothing special is needed either: click, look for `role="dialog"`, press Escape. Check three things that are easy to break: Escape gives an answer, the focus goes into the dialog, and it comes back afterwards.
+
+## With Jest
+
+Jest leaves the packages in `node_modules` as they are, and it can’t read ES modules. Layers is one, so tell Jest to compile it:
+
+```package-install
+npm i -D jest @babel/core @babel/preset-env
+```
+
+```js title="jest.config.js"
+module.exports = {
+  transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
+  transformIgnorePatterns: ["node_modules/(?!(.pnpm|@stainless-code)/)"],
+};
+```
+
+```js title="babel.config.js"
+module.exports = {
+  presets: [["@babel/preset-env", { targets: { node: "current" } }]],
+};
+```
+
+The first test of this page runs like that. For components, add the preset of your framework. [React Native](/guides/react-native#in-tests-with-jest) has a preset of its own.

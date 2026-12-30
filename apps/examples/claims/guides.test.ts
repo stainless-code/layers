@@ -289,6 +289,32 @@ describe("one inside another", () => {
 });
 
 describe("check the input", () => {
+  test("a schema that is a function, as in ArkType, checks too", async () => {
+    const schema = Object.assign((input: unknown) => input, {
+      "~standard": {
+        version: 1 as const,
+        vendor: "arktype",
+        validate: () => ({ issues: [{ message: "an id is needed" }] }),
+      },
+    });
+    const client = new LayerClient();
+    const error = await client
+      .open({ key: ["a"], payload: {}, validate: schema })
+      .catch((reason: unknown) => reason);
+    expect(isPayloadValidationError(error)).toBe(true);
+    expect(client.getStack().getSnapshot()).toHaveLength(0);
+  });
+  test("an async function is refused", async () => {
+    const client = new LayerClient();
+    await expect(
+      client.open({
+        key: ["a"],
+        payload: 1,
+        validate: async (input: unknown) => input,
+      }),
+    ).rejects.toThrow("Async payload validation is not supported");
+    expect(client.getStack().getSnapshot()).toHaveLength(0);
+  });
   const Payment = z.object({
     amount: z.string().transform(Number).pipe(z.number().positive()),
   });
@@ -398,5 +424,26 @@ describe("the life of a layer", () => {
       void client.open({ key: ["b"], payload: 1 });
     });
     expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("when something goes wrong", () => {
+  test("the console names a stack that nothing draws, and the others", async () => {
+    vi.useFakeTimers();
+    // It comes only in a page, never on a server.
+    vi.stubGlobal("document", {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const client = new LayerClient();
+    const stop = client.getStack("toasts").subscribe(() => {});
+    void client.open({ stack: "toats", key: ["toast"], payload: 1 });
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.join(" ")).toMatch(
+      /^\[layers\] Nothing shows the stack "toats".*"toasts"/su,
+    );
+    stop();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });

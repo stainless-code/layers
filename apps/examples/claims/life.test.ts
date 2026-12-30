@@ -7,7 +7,7 @@ import {
   layerOptions,
 } from "@stainless-code/layers";
 import type { LayerCallContext } from "@stainless-code/layers";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 const ask = layerOptions<{ title: string }, boolean>({ key: ["ask"] });
 
@@ -71,7 +71,7 @@ describe("the life of a layer", () => {
     expect(order).toEqual(["one", "two", "three"]);
   });
 
-  test("late in a group, nobody answers", async () => {
+  test("late in a group, open ends with an error", async () => {
     const client = new LayerClient();
     const outer = createLayer(ask, client);
     void outer.open({ title: "outer" });
@@ -81,10 +81,8 @@ describe("the life of a layer", () => {
       layerId: id,
     } as LayerCallContext<unknown, unknown>);
     await outer.dismiss(true);
-    const heardOfIt = vi.fn();
-    void group.open({ key: ["inner"] }).then(heardOfIt, heardOfIt);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    // It should reject: https://github.com/stainless-code/layers/issues/126
-    expect(heardOfIt).not.toHaveBeenCalled();
+    await expect(group.open({ key: ["inner"] })).rejects.toMatchObject({
+      reason: "parentDismiss",
+    });
   });
 });

@@ -67,7 +67,7 @@ These come in the console and stop nothing:
 | `[layers] blocker threw; treating as veto` | [A blocker](/guides/ask-before-closing) had an error. That counts as a no, so the layer stays open |
 | `No component for layer …` | The options have no `component`, so the outlet draws nothing |
 
-The first and the last one come only while you develop. The first one comes once for each stack, a second after the layer was opened.
+The first and the last one come only while you develop. The first one comes once for each stack, a second after the layer was opened. On a page without a build, such as Alpine with a script tag, it doesn’t come.
 
 ## A dialog that throws while it draws
 

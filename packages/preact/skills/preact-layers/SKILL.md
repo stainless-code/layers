@@ -150,6 +150,8 @@ They have the same names as in [React](https://stainless-code.com/layers/framewo
 
 When TypeScript says `TS7022` for a component in `memo`, write that it returns `VNode | null`. [Why it asks](https://stainless-code.com/layers/concepts/keys-and-types.md).
 
+With Preact 10 on a server, load Layers with `import`. After `require()`, two copies of Preact run, and the first hook throws. Preact 11 works with both.
+
 <!-- end -->
 
 ## Rules
