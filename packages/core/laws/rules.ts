@@ -280,6 +280,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
       );
       must(
         "serial",
+        place === -1 || !s.dismissing,
+        `${s.id} comes in while its blockers still decide about it`,
+      );
+      must(
+        "serial",
         place === -1 || view.mounted.length === 1,
         `${s.id} has waited, and comes in while another one is still there`,
       );
@@ -315,6 +320,15 @@ export function judge(facts: readonly Fact[]): Broken[] {
   }
 
   function atRest() {
+    for (const stack of stacks.keys()) {
+      const last = watched[stack] ?? { mounted: [], waiting: [] };
+      must(
+        "watched",
+        JSON.stringify(last) ===
+          JSON.stringify(views[stack] ?? { mounted: [], waiting: [] }),
+        `a subscriber of ${stack} has not heard of its last change`,
+      );
+    }
     for (const [id, { close, layers: aimed, swept, isDone }] of closes) {
       const isAsking = [...asks.values()].some(
         (a) =>
@@ -356,13 +370,6 @@ export function judge(facts: readonly Fact[]): Broken[] {
         `${parent} has gone, and its child ${left[0]?.id} is still there`,
         left.every((s) => layer(s.id).isLate),
       );
-      const last = watched[stack] ?? { mounted: [], waiting: [] };
-      must(
-        "watched",
-        JSON.stringify(last) ===
-          JSON.stringify(views[stack] ?? { mounted: [], waiting: [] }),
-        `a subscriber of ${stack} has not heard of its last change`,
-      );
     }
     for (const [app, { layer: id, isShowing, gaveUp }] of apps) {
       const isWanted = closesOf(id).some((c) => !c.byApp && c.result !== false);
@@ -378,7 +385,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
     }
     for (const id of new Set([...apps.values()].map((a) => a.layer))) {
       const isAsking = [...asks.values()].some(
-        (a) => a.isOpen && a.layer === id,
+        (a) => a.isOpen && !a.isDropped && a.layer === id,
       );
       must(
         "shared",
@@ -542,6 +549,17 @@ export function judge(facts: readonly Fact[]): Broken[] {
             s !== undefined && s.phase !== "dismissed" && s.v === v,
             `upsert of ${v} returned ${id}, which ${s ? `is ${s.phase} with ${s.v}` : "is gone"}`,
           );
+          const isLeaving =
+            ![...asks.values()].some((a) => a.layer === id) &&
+            closesOf(id).some(
+              (c) =>
+                !c.isDone && !c.cancel && !c.sweeps && c.layers.length === 1,
+            );
+          must(
+            "reached",
+            !isLeaving,
+            `upsert of ${v} returned ${id}, which was already leaving`,
+          );
           const open = all(view).filter(
             (b) =>
               b.key === key &&
@@ -613,10 +631,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
           closesOf(fact.layer).every((c) => c.isDone || c.byApp)
         )
           for (const ask of asks.values())
-            if (ask.layer === fact.layer && ask.isOpen) {
-              ask.isOpen = false;
-              ask.isDropped = true;
-            }
+            if (ask.layer === fact.layer && ask.isOpen) ask.isDropped = true;
         break;
       }
       case "lets go": {
