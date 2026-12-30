@@ -21,6 +21,8 @@ const client = new LayerClient({
 });
 ```
 
+This client in a file is for the browser. [On a server](/guides/server#a-client-in-a-file), all visitors would share it.
+
 A stack is a pile of layers with a name. Every layer with `stack: "messages"` now waits until the one before has gone. First come, first served.
 
 <Live example="one-at-a-time" text="Send three messages at once. One dialog appears, and says how many are waiting. OK brings the next one." />

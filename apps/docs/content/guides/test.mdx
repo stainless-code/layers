@@ -170,7 +170,7 @@ npm i -D jest @babel/core @babel/preset-env
 ```js title="jest.config.js"
 module.exports = {
   transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
-  transformIgnorePatterns: ["node_modules/(?!(.pnpm|@stainless-code)/)"],
+  transformIgnorePatterns: ["node_modules/(?!(\\.pnpm|@stainless-code)/)"],
 };
 ```
 

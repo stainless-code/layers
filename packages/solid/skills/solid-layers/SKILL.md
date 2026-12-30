@@ -127,6 +127,8 @@ export default function App() {
 - **`StackOutlet`** draws what is open.
 - **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.
 
+On a server, make the client inside of `App` as here, and not in a file above it. [Why](https://stainless-code.com/layers/guides/server.md). Solid also has one copy for `require()` and one for `import`, and Layers uses the second. In CommonJS code, load Solid with `await import("solid-js")`, or the dialog never appears.
+
 ## All functions and components
 
 | You want to                      | Use                                                                                                                            |
@@ -268,6 +270,8 @@ const client = new LayerClient({
   },
 });
 ```
+
+This client in a file is for the browser. [On a server](https://stainless-code.com/layers/guides/server.md), all visitors would share it.
 
 | Option                | What it does                           | Default                            |
 | --------------------- | -------------------------------------- | ---------------------------------- |

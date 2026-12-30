@@ -228,9 +228,9 @@ module.exports = {
   preset: "@react-native/jest-preset",
   transform: { "\\.mjs$": "babel-jest" },
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
+    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
   ],
 };
 ```
 
-The preset has this name from React Native 0.85 on. Before that, it is `"react-native"`. With pnpm, put `.pnpm` into the list of names too. [How to answer a dialog in a test](/guides/test).
+The preset has this name from React Native 0.85 on. Before that, it is `"react-native"`. With pnpm, install `babel-jest` too. [How to answer a dialog in a test](/guides/test).

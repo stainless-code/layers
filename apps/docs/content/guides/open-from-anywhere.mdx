@@ -135,6 +135,8 @@ export const confirm = layerOptions({
 
 `projects.ts` knows nothing about React. It imports a handle, asks, and waits.
 
+This client in a file is for the browser. [On a server](/guides/server#a-client-in-a-file), all visitors would share it.
+
 ## Where the client goes
 
 | Framework | Give it the client |
@@ -153,4 +155,3 @@ Without this step, the function asks one client and your app draws another. Then
 
 - **Open it after your app has started.** A layer that is opened earlier waits in the client, and appears when the outlet is there.
 - **`client.open` works without a handle.** `client.open({ ...confirm, payload })` does the same for a single place.
-- **Not on a server.** One client in a file is shared by all requests, so one visitor could see the dialog of another. [Make it only in the browser there](/guides/server#a-client-in-a-file).

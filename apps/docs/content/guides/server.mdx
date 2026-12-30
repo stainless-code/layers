@@ -114,15 +114,18 @@ In Vue it is `provideLayerClient(new LayerClient({ … }))` in `setup`, and in S
 
 ## A client in a file
 
-Many examples here make the client in a file of its own, so that [any code can ask](/guides/open-from-anywhere). In the browser that is fine: one page, one visitor. On a server, all visitors would share it. A layer that opens while the page of one is drawn can land in the page of another. The same goes for a client that you give to [`createStackHook`](/guides/open-from-state).
+Many examples here make the client in a file of its own, so that [any code can ask](/guides/open-from-anywhere). In the browser that is fine: one page, one visitor. On a server, all visitors share it. A layer that opens while the page of one is drawn can land in the page of another. The same goes for a client that you give to [`createStackHook`](/guides/open-from-state).
 
-So give it to the provider only in the browser. On the server, the provider then makes one for each request:
+So use that client only in the browser. On the server, make one for each page:
 
-```tsx
-<StackProvider client={typeof window === "undefined" ? undefined : client}>
-```
+| Framework | Give the client like this |
+| --- | --- |
+| React, Preact | `<StackProvider client={typeof window === "undefined" ? undefined : client}>` |
+| Vue, Angular | `provideLayerClient(typeof window === "undefined" ? undefined : client)` |
+| Svelte | `setLayerClient(typeof window === "undefined" ? undefined : client)` |
+| Solid | `<LayerClientContext.Provider value={isServer ? new LayerClient() : client}>` |
 
-What asks through that client has to run in the browser: after a click, in an effect or an event.
+What asks through the client in the file has to run in the browser: after a click, in an effect or an event.
 
 ## A layer that is open while the server draws
 

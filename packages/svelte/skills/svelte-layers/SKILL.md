@@ -354,6 +354,8 @@ const client = new LayerClient({
 });
 ```
 
+This client in a file is for the browser. [On a server](https://stainless-code.com/layers/guides/server.md), all visitors would share it.
+
 | Option                | What it does                           | Default                            |
 | --------------------- | -------------------------------------- | ---------------------------------- |
 | `defaultStackOptions` | The options of each stack, by its name | Every stack has the defaults above |

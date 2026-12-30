@@ -12,9 +12,9 @@ changelog:
 
 ## Solid on a server: update now
 
-A visitor could get to see the dialog of another visitor. `createStackHook()` without a `client` made one client for the whole server. So a layer that opened while the page of one was drawn could land in the page of another. From 0.3.1 on, every provider makes its own. ([#139](https://github.com/stainless-code/layers/pull/139))
+A visitor could get to see the dialog of another visitor. `createStackHook()` without a `client` made one client for the whole server. So a layer that opened while the page of one was drawn could land in the page of another. From 0.3.1 on, every provider makes its own there. In the browser, nothing changes. ([#139](https://github.com/stainless-code/layers/pull/139))
 
-Do you make a client in a file and give it to a provider? On a server, all visitors still share that one. [What to write instead](/guides/server#a-client-in-a-file).
+Do you make a client in a file and give it to a provider or to `createStackHook`? On a server, all visitors share that one, in every framework. [What to write instead](/guides/server#a-client-in-a-file).
 
 ## Layers says it when nothing draws your dialog
 
@@ -39,7 +39,6 @@ Is an outlet for this stack on the page? Other stacks in use: "toasts".
 
 ## Look at this before you update
 
-- **Two providers of one `createStackHook()` in Solid** had the same layers in the browser. From 0.3.1 on, each has its own. If your app needs one for both, pass it: `createStackHook({ client: new LayerClient() })`. Do that only in an app that isn’t drawn on a server.
 - **Update the core and the package of your framework together.** Otherwise the warning can come although an outlet is there.
 
 ## Packages

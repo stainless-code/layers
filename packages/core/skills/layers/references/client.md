@@ -31,6 +31,8 @@ A stack can also do for one layer what a handle does: `open(options)`, `dismiss(
 const client = new LayerClient();
 ```
 
+This client in a file is for the browser. [On a server](https://stainless-code.com/layers/guides/server.md), all visitors would share it.
+
 | Function                              | What it does                                                           |
 | ------------------------------------- | ---------------------------------------------------------------------- |
 | `open(options)`                       | Opens a layer without a handle: `client.open({ ...confirm, payload })` |
