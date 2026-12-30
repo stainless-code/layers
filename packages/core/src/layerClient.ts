@@ -2,6 +2,7 @@ import type { DataTag } from "./dataTag";
 import type { LayerCancelReason } from "./errors";
 import { LayerStack } from "./layerStack";
 import { callListener } from "./notifyManager";
+import { hasNeighbours } from "./shown";
 import type {
   DefaultLayerError,
   DismissAllOptions,
@@ -63,6 +64,14 @@ export class LayerClient {
         }
       };
       this.#stacks.set(id, stack);
+      try {
+        if (process.env.NODE_ENV !== "production")
+          hasNeighbours(stack, () =>
+            [...this.#stacks]
+              .filter(([other, { size }]) => other !== id && size > 0)
+              .map(([other]) => other),
+          );
+      } catch {}
       stack.emitRegisterNotify();
       this.#stackListeners.forEach((l) => callListener(() => l(id)));
     }

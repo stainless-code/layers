@@ -4,6 +4,7 @@ import type { LayerCancelReason } from "./errors";
 import { Layer } from "./layer";
 import { createLayerGcCache } from "./layerGcCache";
 import { notifyManager } from "./notifyManager";
+import { expectDrawn } from "./shown";
 import { Subscribable } from "./subscribable";
 import type {
   CancelQueuedArgs,
@@ -257,6 +258,10 @@ export class LayerStack<
       // A listener has closed it already.
       return;
     }
+    try {
+      if (process.env.NODE_ENV !== "production")
+        expectDrawn(this as never, layer as never);
+    } catch {}
     if (entering) {
       layer.enterTimer = setTimeout(
         () => this.#settleEnter(layer),
