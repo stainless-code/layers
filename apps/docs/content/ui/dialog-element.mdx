@@ -511,7 +511,9 @@ Use it as `<app-modal heading="Delete?" @closed=${() => this.call.end(false)}>`.
 1. **`showModal()` and not `open`.** The attribute `open` only makes it visible. Without `showModal()`, the page behind stays usable, and Escape does nothing.
 2. **`close()` before the element leaves the page.** Only then the browser gives the focus back to the button that opened it.
 3. **Escape sends `cancel`, and that has to become an answer.** Stop the event and call `call.end`. If the browser closes the dialog and you don’t answer, the code that asked waits for ever.
-4. **The browser stops only once.** After a second Escape without a click between, Chromium closes the dialog even if you stopped the event. Usually that is fine. But when [a blocker wants to keep it](/guides/ask-before-closing), the dialog would be gone while its layer is still there. So `Modal` opens it again.
+4. **The browser stops only once.** After a second Escape without a click between, it closes the dialog even if you stopped the event. Usually that is fine. But when [a blocker wants to keep it](/guides/ask-before-closing), the dialog would be gone while its layer is still there. So `Modal` opens it again.
+
+With dialogs on top of each other, there is one more: [Escape that is held down closes them all](/guides/escape).
 
 ## A click outside
 

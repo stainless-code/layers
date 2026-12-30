@@ -62,6 +62,7 @@ export const sidebar = [
       "/guides/load-data",
       "/guides/save-before-closing",
       "/guides/one-inside-another",
+      "/guides/escape",
       "/guides/change-what-is-open",
       "/guides/animate",
       "/guides/check-the-input",
