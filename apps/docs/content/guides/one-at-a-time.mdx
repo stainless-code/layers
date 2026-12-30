@@ -1,10 +1,180 @@
 ---
 title: Show one at a time
+seo:
+  title: Show dialogs one at a time, in a queue
 description: Three messages arrive together. Show the first, keep the others in line, and see or cancel what waits.
 search:
-  keywords: ["queue", "serial", "fifo", "strategy"]
+  boost: 2
+  keywords: ["queue", "serial", "sequential dialogs", "modal queue", "toast queue", "waiting", "cancelQueued", "useQueuedStack", "stacked modals"]
+related:
+  - /examples/several-steps
+  - /examples/toast
+  - /guides/close-everything
+  - /reference/client
 ---
 
-{/* stub */}
+Three messages arrive in the same second. By default, they lie on top of each other. To show one after another, tell the **stack**:
 
-This page isn’t written yet.
+```ts
+const client = new LayerClient({
+  defaultStackOptions: { messages: { scope: { strategy: "serial" } } },
+});
+```
+
+A stack is a pile of layers with a name. Every layer with `stack: "messages"` now waits until the one before has gone.
+
+<Live example="one-at-a-time" text="Send three messages at once. One dialog appears, and says how many are waiting. OK brings the next one." />
+
+## The whole program
+
+<ReactOnly same="`strategy: &quot;serial&quot;` is the same" />
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: one-at-a-time/react */}
+
+```tsx title="message.tsx"
+import { layerOptions, useQueuedStack } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { Modal } from "./Modal";
+
+function MessageDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ text: string }>) {
+  const waiting = useQueuedStack({
+    stack: "messages",
+    select: (layers) => layers.length,
+  });
+
+  return (
+    <Modal title={payload.text} onClose={() => void call.end()}>
+      <p>{waiting === 0 ? "This is the last one." : `${waiting} more`}</p>
+      <button onClick={() => void call.end()}>OK</button>
+    </Modal>
+  );
+}
+
+export const message = layerOptions<{ text: string }>({
+  stack: "messages",
+  key: ["message"],
+  component: MessageDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+
+import { message } from "./message";
+
+const client = new LayerClient({
+  defaultStackOptions: { messages: { scope: { strategy: "serial" } } },
+});
+
+function Morning() {
+  const { open } = useLayer(message);
+
+  function start() {
+    void open({ text: "Your backup is done." });
+    void open({ text: "Ada shared a file with you." });
+    void open({ text: "Your plan ends tomorrow." });
+  }
+
+  return <button onClick={start}>Send three messages</button>;
+}
+
+export default function App() {
+  return (
+    <StackProvider client={client}>
+      <Morning />
+      <StackOutlet stack="messages" />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+`open` works as before: each call gets its own answer, whenever its turn comes.
+
+## See what waits
+
+`useQueuedStack` gives you the layers in line, and your component draws again when that changes. For one kind only, a handle has the same: `useLayer(message).queued`.
+
+Each entry has an `id`, its `key` and its `payload`, like an open one.
+
+## Take something out of the line
+
+```ts
+handle.cancelQueued(answer);
+handle.cancelQueued(answer, { id });
+```
+
+Without an `id`, it is the oldest waiting layer of this kind. It never appears, and the code that waits for it gets your answer. The result is `true` when there was one.
+
+| To | Call |
+| --- | --- |
+| Close what is on screen, and show the next one | `handle.dismiss(answer)` |
+| Answer everything, open and waiting | [`handle.stack.dismissAll(answer)`](/guides/close-everything) |
+| Change the text of a waiting one | [`handle.update(patch, { id })`](/guides/change-what-is-open) |
+
+## Good to know
+
+- **The next one waits for the animation too.** It comes when the layer before has [slid out](/guides/animate).
+- **A question about a dialog needs another stack.** If a dialog on this stack opens a question on the same one, the question waits for the dialog, and the dialog for the question. Give the question its own `stack`, or [open it inside](/guides/one-inside-another).
+- **A failed load holds the line,** so that somebody can read the error and try again. With `scope: { strategy: "serial", onLoadError: "advance" }`, the failed layer goes and the next one comes.
+- **The options count when the stack is used for the first time.** That is why they stand in the client, and not where you open.
+- **By default, layers pile up.** The name for that is `"parallel"`.

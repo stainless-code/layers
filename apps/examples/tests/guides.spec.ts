@@ -87,7 +87,20 @@ test("Motion ends the layer, not the time limit", async ({ open, page }) => {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(60);
   await expect(dialog).toHaveCount(1);
-  await expect(dialog).toHaveCount(0, { timeout: 1500 });
+  await expect(dialog).toHaveCount(0, { timeout: 800 });
+});
+
+test("CSS ends the layer, not the time limit", async ({ open, page }) => {
+  await open("animate-css");
+  await page.getByRole("button", { name: "Open" }).click();
+  const panel = page.getByRole("dialog", { name: "Panel" });
+  await expect(panel).toBeVisible();
+  await page.waitForTimeout(400);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(60);
+  await expect(panel).toHaveCount(1);
+  await expect(panel).toHaveCount(0, { timeout: 600 });
 });
 
 test("follows the address", async ({ open, page }) => {

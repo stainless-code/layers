@@ -1,10 +1,209 @@
 ---
 title: Open from state or a route
+seo:
+  title: Open a dialog from the URL or from state
 description: "A dialog that follows a value or an address: open while it is there, closed when it is gone."
 search:
-  keywords: ["AppLayer", "createStackHook", "controlled", "route"]
+  boost: 2
+  keywords: ["controlled", "declarative", "isOpen", "route modal", "url modal", "deep link", "AppLayer", "createStackHook", "AppHost", "intercepting routes", "hash"]
+related:
+  - /examples/unsaved-changes
+  - /guides/open-from-anywhere
+  - /frameworks
+  - /reference/imports
 ---
 
-{/* stub */}
+A photo has an address of its own. Who opens that address should see the photo, and the back button should close it. Then no line of code asks. The dialog follows a value:
 
-This page isn’t written yet.
+```tsx
+<AppLayer options={photo} open={id !== ""} payload={{ id }} />
+```
+
+`AppLayer` draws nothing itself. It opens the layer while `open` is `true` and closes it afterwards, also when it leaves the page.
+
+## The whole program
+
+This is for React. Preact, Vue and Solid have the same parts, and Lit has them as controllers. For [Svelte, Angular and Alpine](#without-applayer), a few lines do it.
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: open-from-state/react */}
+
+```tsx title="photo.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { Modal } from "./Modal";
+
+function PhotoDialog({ call, payload }: LayerComponentProps<{ id: string }>) {
+  return (
+    <Modal title={`Photo ${payload.id}`} onClose={() => void call.end()}>
+      <button onClick={() => void call.end()}>Close</button>
+    </Modal>
+  );
+}
+
+export const photo = layerOptions<{ id: string }>({
+  key: ["photo"],
+  component: PhotoDialog,
+});
+```
+
+```tsx title="App.tsx"
+import { createStackHook } from "@stainless-code/react-layers";
+import { useSyncExternalStore } from "react";
+
+import { photo } from "./photo";
+
+const { StackProvider, AppHost, AppLayer } = createStackHook();
+
+/** The part of the address after `#`. Your router has something like it. */
+function useHash() {
+  return useSyncExternalStore(
+    (changed) => {
+      addEventListener("hashchange", changed);
+      return () => removeEventListener("hashchange", changed);
+    },
+    () => location.hash.slice(1),
+  );
+}
+
+function Album() {
+  const id = useHash();
+
+  return (
+    <>
+      <a href="#sunset">Sunset</a>
+      <AppLayer
+        key={id}
+        options={photo}
+        open={id !== ""}
+        payload={{ id }}
+        onResolved={() => {
+          if (location.hash.slice(1) === id) location.hash = "";
+        }}
+      />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Album />
+      <AppHost />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+`createStackHook` gives you a provider, a place to draw (`AppHost`) and `AppLayer`, all for one stack. Call it once, outside of your components. It takes `stack` and `client`.
+
+## What happens when
+
+- **Somebody closes the dialog.** `onResolved` runs. Set your value back there, or `open` stays `true` while the dialog is gone. It opens again when `open` was `false` in between.
+- **The value goes away.** The dialog closes and answers with `undefined`. `onResolved` runs too, so check whether the address still is the one that you mean.
+- **Another photo while one is open.** A new `payload` alone doesn’t reach an open dialog. The `key` on `AppLayer` makes a new one for each photo.
+- **Unsaved work.** [A blocker](/guides/ask-before-closing) is asked here as well. After a no, the dialog stays although `open` is `false`.
+- **Two parts of your app show the same one.** With `upsert: true` in the options, they share it. It stays until the last one lets go.
+
+## Without AppLayer
+
+Open in an effect, and close in its cleanup. In Svelte:
+
+{/* example: open-from-state/svelte/App.svelte */}
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import { createLayer, setLayerClient, useStack } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import Modal from "./Modal.svelte";
+  import { photo } from "./photo";
+
+  setLayerClient();
+  const dialog = createLayer(photo);
+  const layers = useStack();
+  let id = $state(location.hash.slice(1));
+
+  $effect(() => {
+    if (!id) return;
+    const { hash } = location;
+    void dialog.open({ id }).then(() => {
+      if (location.hash === hash) location.hash = "";
+    });
+    return () => void dialog.dismiss(undefined);
+  });
+</script>
+
+<svelte:window onhashchange={() => (id = location.hash.slice(1))} />
+
+<a href="#sunset">Sunset</a>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer) as LayerCallContext<unknown, void> | null}
+  <Modal
+    title={`Photo ${(layer.payload as { id: string }).id}`}
+    onclose={() => void call?.end()}
+  >
+    <button onclick={() => void call?.end()}>Close</button>
+  </Modal>
+{/each}
+```
+
+{/* end */}
+
+In Angular, that is an `effect` with `onCleanup`, and in Alpine `$watch`.
+
+## When to ask, and when to follow
+
+Ask with `await` when your code needs an answer to go on. Follow a value when the dialog has an address, or when something else decides whether it is open. Both can be in one app, on the same stack.

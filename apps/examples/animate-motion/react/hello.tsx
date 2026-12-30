@@ -35,5 +35,5 @@ function HelloDialog({ call, transition }: LayerComponentProps) {
 export const hello = layerOptions({
   key: ["hello"],
   component: HelloDialog,
-  exitingDelay: 2000,
+  exitingDelay: 1000,
 });

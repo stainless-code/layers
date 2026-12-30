@@ -1,10 +1,295 @@
 ---
 title: A dialog inside a dialog
+seo:
+  title: Nested dialogs that close together
 description: Open a question from inside a dialog. When the outer one goes, the inner one goes with it.
 search:
-  keywords: ["nested", "stacked modals", "group", "createLayerGroup"]
+  boost: 2
+  keywords: ["nested modal", "stacked modal", "modal in modal", "child dialog", "useLayerGroup", "parent", "Outlet", "z-index", "nested drawer"]
+related:
+  - /ui/base-ui
+  - /guides/ask-before-closing
+  - /guides/errors
+  - /guides/one-at-a-time
 ---
 
-{/* stub */}
+**Settings** is open, and in there somebody clicks **Delete project**. The question belongs to the settings: it lies on top, and it makes no sense without them.
 
-This page isn’t written yet.
+```tsx
+const inside = useLayerGroup(call);
+const ok = await inside.open({ ...confirm, payload });
+```
+
+`inside` is a stack that belongs to this one dialog. `<inside.Outlet />` draws it.
+
+<Live example="one-inside-another" text="Open the settings, then delete the project. The question lies on top. Escape closes only the question. After a yes, both are gone." />
+
+## The whole program
+
+<ReactOnly same="`useLayerGroup` is the same" />
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: one-inside-another/react */}
+
+```tsx title="settings.tsx"
+import { layerOptions, useLayerGroup } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { confirm } from "./confirm";
+import { Modal } from "./Modal";
+
+type Answer = "deleted" | undefined;
+
+function SettingsDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ project: string }, Answer>) {
+  const inside = useLayerGroup(call);
+
+  async function remove() {
+    const ok = await inside.open({
+      ...confirm,
+      payload: { title: `Delete ${payload.project}?`, action: "Delete" },
+    });
+    if (ok) void call.end("deleted");
+  }
+
+  return (
+    <Modal title="Settings" onClose={() => void call.end()}>
+      <button onClick={remove}>Delete project</button>
+      <button onClick={() => void call.end()}>Close</button>
+      <inside.Outlet />
+    </Modal>
+  );
+}
+
+export const settings = layerOptions<{ project: string }, Answer>({
+  key: ["settings"],
+  component: SettingsDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { settings } from "./settings";
+
+function Project() {
+  const dialog = useLayer(settings);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function open() {
+    const answer = await dialog.open({ project: "Website" });
+    if (answer === "deleted") setStatus("The project is deleted.");
+  }
+
+  return (
+    <>
+      <button onClick={open}>Settings</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+## What happens when
+
+- **Escape closes the one on top.** The outer dialog stays.
+- **The outer one closes, and the inner one goes along,** however deep they are. The code that waits for the inner answer gets a [`LayerCancelledError`](/guides/errors) with the reason `parentDismiss`.
+- **Two dialogs of the same kind don’t mix.** Each open dialog has a group of its own.
+
+## Do I need a group?
+
+Not always. `useLayer(confirm)` inside of a dialog works as well, and the question lies on top because it was opened later. A group adds two things: the inner one goes with the outer one, and it is drawn **inside** of it in the page. UI libraries need the second to see that both belong together, for [Escape and clicks outside](/ui/base-ui).
+
+## Options for the group
+
+```ts
+const steps = useLayerGroup(call, { name: "steps", scope: { strategy: "serial" } });
+```
+
+`name` lets one dialog have several groups. `scope` and `gcTime` are the options of a stack, for example to [show one at a time](/guides/one-at-a-time). They count when the group is made.
+
+## In Angular
+
+`call` is an input there, so it isn’t set yet when the class is made. Make the group in `ngOnInit`, and draw it in `ngAfterViewInit`:
+
+{/* example: one-inside-another/angular/settings.ts */}
+
+```ts title="settings.ts"
+import {
+  Component,
+  inject,
+  Injector,
+  runInInjectionContext,
+  viewChild,
+  ViewContainerRef,
+} from "@angular/core";
+import type { AfterViewInit, OnInit } from "@angular/core";
+import { layerOptions, useLayerGroup } from "@stainless-code/angular-layers";
+import type { LayerGroup } from "@stainless-code/angular-layers";
+
+import { confirm } from "./confirm";
+import { LayerView } from "./layer-view";
+import { Modal } from "./modal";
+
+type Answer = "deleted" | undefined;
+
+@Component({
+  selector: "settings-dialog",
+  imports: [Modal],
+  template: `
+    <app-modal heading="Settings" (closed)="call.end()">
+      <button (click)="remove()">Delete project</button>
+      <button (click)="call.end()">Close</button>
+      <ng-container #place />
+    </app-modal>
+  `,
+})
+class SettingsDialog
+  extends LayerView<{ project: string }, Answer>
+  implements OnInit, AfterViewInit
+{
+  readonly injector = inject(Injector);
+  readonly place = viewChild.required("place", { read: ViewContainerRef });
+  inside!: LayerGroup;
+
+  ngOnInit() {
+    runInInjectionContext(this.injector, () => {
+      this.inside = useLayerGroup(this.call);
+    });
+  }
+
+  ngAfterViewInit() {
+    runInInjectionContext(this.injector, () => {
+      this.inside.renderInto(this.place());
+    });
+  }
+
+  async remove() {
+    const ok = await this.inside.open({
+      ...confirm,
+      payload: { title: `Delete ${this.payload.project}?`, action: "Delete" },
+    });
+    if (ok) void this.call.end("deleted");
+  }
+}
+
+export const settings = layerOptions<{ project: string }, Answer>({
+  key: ["settings"],
+  component: SettingsDialog,
+});
+```
+
+{/* end */}
+
+The dialog has to see the provided client. Put `provideLayerClient()` into the `providers` of `bootstrapApplication`, or draw the dialogs inside of your root component with [`<layer-outlet>`](/ui/dialog-element).

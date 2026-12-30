@@ -1,0 +1,36 @@
+.panel {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.panel::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.panel[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.panel[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .panel {
+    translate: 100% 0;
+  }
+
+  .panel::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel::backdrop {
+    transition: none;
+  }
+}

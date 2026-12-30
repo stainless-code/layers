@@ -1,10 +1,81 @@
 ---
 title: Test code that opens a dialog
+seo:
+  title: Test code that waits for a dialog
 description: Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
 search:
-  keywords: ["vitest", "jest", "testing library", "playwright"]
+  boost: 2
+  keywords: ["testing", "vitest", "jest", "testing library", "playwright", "unit test", "mock modal", "mock confirm", "e2e", "storybook"]
+related:
+  - /guides/open-from-anywhere
+  - /guides/close-everything
+  - /reference/client
+  - /guides/inspect
 ---
 
-{/* stub */}
+Your function asks “Delete Shop?” and deletes after a yes. In a test, nobody is there to click. So answer from the test:
 
-This page isn’t written yet.
+{/* example: claims/projects.test.ts */}
+
+```ts
+test("a yes deletes the project", async () => {
+  const result = removeProject("Shop");
+
+  expect(askFirst.current?.state.payload).toEqual({
+    title: "Delete Shop?",
+    action: "Delete",
+  });
+  await askFirst.dismiss(true);
+
+  expect(await result).toEqual(["Website"]);
+});
+
+test("a no keeps it", async () => {
+  const result = removeProject("Website");
+  await askFirst.dismiss(false);
+  expect(await result).toEqual(["Website"]);
+});
+```
+
+{/* end */}
+
+No browser, no component, nothing to mock. The function runs as in your app, with the same handle. `askFirst` and `removeProject` are from [Open from any code](/guides/open-from-anywhere). The test runs with Vitest, and any other tool works too.
+
+## The two steps
+
+1. **Call your code, and don’t wait yet.** It stops at the question.
+2. **Answer with `dismiss(answer)`.** Then your code goes on, and you can wait for its result.
+
+`current` is the layer that this handle has opened. `current.state.payload` is what your code asked, so you can check the words too. When nothing was asked, it is `null`.
+
+## Several questions
+
+| To | Use |
+| --- | --- |
+| Answer the one on top | `dialog.dismiss(answer)` |
+| See everything that is open | `dialog.stack.getSnapshot()` |
+| See what waits in line | `dialog.stack.getQueuedSnapshot()` |
+| Start fresh after each test | `await client.cancelAll()` |
+
+A question that comes after a request isn’t there at once. Wait for it, for example with `vi.waitFor(() => expect(dialog.current).not.toBeNull())`.
+
+## With your components
+
+Then the dialog is on the page like anything else. With Testing Library, put the provider and the outlet around what you test:
+
+```tsx
+render(
+  <StackProvider>
+    <Project />
+    <StackOutlet />
+  </StackProvider>,
+);
+await user.click(screen.getByRole("button", { name: "Delete project" }));
+await user.click(await screen.findByRole("button", { name: "Delete" }));
+```
+
+jsdom, which many tests use as a browser, may not know `showModal()`. If yours says that it isn’t a function, use a real browser for these tests. All examples on this site are tested in one, with Playwright.
+
+## In a real browser
+
+Nothing special is needed: click, look for `role="dialog"`, press Escape. Check three things that are easy to break: Escape gives an answer, the focus goes into the dialog, and it comes back afterwards.

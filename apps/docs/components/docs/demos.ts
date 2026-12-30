@@ -15,6 +15,14 @@ export const demos = {
   toast: () => import("../../../examples/toast/react/App"),
   "unsaved-changes": () =>
     import("../../../examples/unsaved-changes/react/App"),
+  "one-at-a-time": () => import("../../../examples/one-at-a-time/react/App"),
+  "load-data": () => import("../../../examples/load-data/react/App"),
+  "save-before-closing": () =>
+    import("../../../examples/save-before-closing/react/App"),
+  "one-inside-another": () =>
+    import("../../../examples/one-inside-another/react/App"),
+  "draw-it-yourself": () =>
+    import("../../../examples/draw-it-yourself/react/App"),
 } satisfies Record<string, () => Promise<{ default: ComponentType }>>;
 
 export type Demo = keyof typeof demos;

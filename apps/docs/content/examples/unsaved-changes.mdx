@@ -144,6 +144,8 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
         if (!event.cancelable) return;
         event.preventDefault();
         onClose();
@@ -270,6 +272,8 @@ onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
 
 function cancel(event: Event) {
+  // A dialog or a file field inside of this one sends it, too.
+  if (event.target !== event.currentTarget) return;
   if (!event.cancelable) return;
   event.preventDefault();
   emit("close");
@@ -396,6 +400,8 @@ export const leave = layerOptions<undefined, Answer>({
   }
 
   function cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
     if (!event.cancelable) return;
     event.preventDefault();
     onclose();
@@ -533,6 +539,8 @@ export function Modal(
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
         if (!event.cancelable) return;
         event.preventDefault();
         props.onClose();
@@ -674,6 +682,8 @@ export class Modal implements AfterViewInit, OnDestroy {
   }
 
   cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
     if (!event.cancelable) return;
     event.preventDefault();
     this.closed.emit();
@@ -709,7 +719,7 @@ export abstract class LayerView<P, R> {
 
 {/* end */}
 
-This is for Angular 19 and newer. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. `LayerView` is written once and stands behind every dialog of your app. Without its inputs, a dialog stays empty.
 
 </View>
 
@@ -828,6 +838,8 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
         if (!event.cancelable) return;
         event.preventDefault();
         onClose();
@@ -989,6 +1001,8 @@ export class Modal extends LitElement {
   }
 
   cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
     if (!event.cancelable) return;
     event.preventDefault();
     this.dispatchEvent(new Event("closed"));

@@ -1,10 +1,213 @@
 ---
 title: Load data for a dialog
+seo:
+  title: Load data in a dialog, with error and retry
 description: Open at once, load the details, show an error with a retry, and keep the data for the next time.
 search:
-  keywords: ["loadFn", "fetch", "async", "gcTime", "spinner"]
+  boost: 2
+  keywords: ["loadFn", "fetch", "async modal", "loading state", "spinner", "suspense", "retry", "abort", "AbortSignal", "cache", "gcTime", "tanstack query"]
+related:
+  - /guides/errors
+  - /guides/save-before-closing
+  - /concepts/life-of-a-layer
+  - /reference/options
 ---
 
-{/* stub */}
+A click on a name opens a dialog, and the details are on a server. Give the layer a function that gets them:
 
-This page isn’t written yet.
+```ts
+loadFn: ({ payload, signal }) => fetchPerson(payload.id, signal),
+```
+
+The dialog opens at once and tells you how far it is: `phase` is `"pending"`, then `"active"` with your `data`, or `"error"` with the `error`.
+
+<Live example="load-data" text="Open the dialog. The first try fails on purpose. Try again loads once more, in the same dialog. No server is asked." />
+
+## The whole program
+
+<ReactOnly same="`loadFn` is the same" />
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: load-data/react */}
+
+```tsx title="person.tsx"
+import { layerOptions, useLayer } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { Modal } from "./Modal";
+import { fetchPerson } from "./server";
+import type { Person } from "./server";
+
+function PersonDialog({
+  call,
+  payload,
+  phase,
+  data,
+}: LayerComponentProps<{ id: string }, void, Error, Person>) {
+  const person = useLayer(personLayer);
+
+  return (
+    <Modal title="Person" onClose={() => void call.end()}>
+      {phase === "pending" && <p>Loading…</p>}
+      {phase === "error" && (
+        <>
+          <p role="alert">The server doesn’t answer.</p>
+          <button onClick={() => person.upsert(payload).catch(() => {})}>
+            Try again
+          </button>
+        </>
+      )}
+      {data && <p>{`${data.name} works in ${data.team}.`}</p>}
+      <button onClick={() => void call.end()}>Close</button>
+    </Modal>
+  );
+}
+
+export const personLayer = layerOptions<{ id: string }, void, Error, Person>({
+  key: ["person"],
+  component: PersonDialog,
+  loadFn: ({ payload, signal }) => fetchPerson(payload.id, signal),
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+
+import { personLayer } from "./person";
+
+function People() {
+  const person = useLayer(personLayer);
+
+  return (
+    <button onClick={() => person.open({ id: "ada" }).catch(() => {})}>
+      Who is Ada?
+    </button>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <People />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```ts title="server.ts"
+export interface Person {
+  name: string;
+  team: string;
+}
+
+let calls = 0;
+
+/** Stands for your server. The first call fails, so that you see what happens then. */
+export async function fetchPerson(
+  id: string,
+  signal: AbortSignal,
+): Promise<Person> {
+  calls += 1;
+  const fails = calls === 1;
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  signal.throwIfAborted();
+  if (fails) throw new Error("no connection");
+  return id === "ada"
+    ? { name: "Ada", team: "Design" }
+    : { name: "Grace", team: "Support" };
+}
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+The third type of `layerOptions` is the error, the fourth is the data.
+
+## When it fails
+
+- **The dialog stays,** with `phase` at `"error"`, so that you can say what happened.
+- **The code that opened it hears of it.** `open` rejects with the error. If nobody needs it there, catch it, as `App.tsx` does.
+- **`upsert` tries again.** It finds the failed layer by its key, loads once more, and returns a new promise for the answer. `open` would put a second dialog on top.
+- **The answer of the second try goes to the one who tried.** The first `open` has already failed.
+
+## When somebody closes it early
+
+`signal` is aborted. Hand it to `fetch`, and the request stops. The code that opened the dialog gets its answer as usual.
+
+## Keep the data for the next time
+
+```ts
+const client = new LayerClient({
+  defaultStackOptions: { people: { gcTime: 60_000 } },
+});
+```
+
+For a minute after closing, the next layer with the same `key` starts with the data that is there, and asks nobody.
+
+**So the id belongs in the key.** With `key: ["person"]` for everybody, Grace would get the data of Ada. Make the options for one person:
+
+```ts
+const personLayer = (id: string) =>
+  layerOptions<{ id: string }, void, Error, Person>({
+    stack: "people",
+    key: ["person", id],
+    component: PersonDialog,
+    loadFn: ({ signal }) => fetchPerson(id, signal),
+  });
+
+await client.open({ ...personLayer("ada"), payload: { id: "ada" } });
+```
+
+You have a library that keeps the data of your server? Then load inside of the dialog with it, as in any other component. `loadFn` is for apps without one.

@@ -1,10 +1,118 @@
 ---
 title: Layers with server rendering
+seo:
+  title: Dialogs with Next.js, Nuxt and SvelteKit
 description: Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
 search:
-  keywords: ["ssr", "next.js", "nuxt", "sveltekit", "rsc"]
+  boost: 2
+  keywords: ["ssr", "next.js", "nuxt", "sveltekit", "server components", "use client", "hydration", "request", "app router", "static"]
+related:
+  - /guides/open-from-anywhere
+  - /frameworks/react
+  - /frameworks/vue
+  - /frameworks/svelte
 ---
 
-{/* stub */}
+A server draws pages for many people at the same time. If they share one client, a dialog that is opened for one of them can appear on the page of another. So:
 
-This page isn’t written yet.
+**Make the client while you draw, and not in a file.**
+
+You do that by leaving it out. Without a client, the provider makes a new one for each request.
+
+## Next.js
+
+`confirm.tsx` and `project.tsx` start with `"use client"` as well. The page itself can stay on the server.
+
+```tsx title="app/layers.tsx"
+"use client";
+
+import { StackOutlet, StackProvider } from "@stainless-code/react-layers";
+import type { ReactNode } from "react";
+
+export function Layers({ children }: { children: ReactNode }) {
+  return (
+    <StackProvider>
+      {children}
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="app/layout.tsx"
+import type { ReactNode } from "react";
+
+import { Layers } from "./layers";
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Layers>{children}</Layers>
+      </body>
+    </html>
+  );
+}
+```
+
+## Nuxt
+
+`provideLayerClient()` in `app.vue` runs once for each request:
+
+```vue title="app/app.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+provideLayerClient();
+</script>
+
+<template>
+  <NuxtPage />
+  <StackOutlet />
+</template>
+```
+
+## SvelteKit
+
+`setLayerClient()` in the layout does the same:
+
+```svelte title="src/routes/+layout.svelte"
+<script lang="ts">
+  import { setLayerClient } from "@stainless-code/svelte-layers";
+
+  let { children } = $props();
+  setLayerClient();
+</script>
+
+{@render children()}
+```
+
+The three were built and tried with Next.js 16, Nuxt 4 and SvelteKit 3.
+
+## The stack needs options
+
+Then you do need `new LayerClient(…)`. Make it inside of the component, so that it is still one for each request:
+
+```tsx
+const [client] = useState(
+  () =>
+    new LayerClient({
+      defaultStackOptions: { toasts: { scope: { strategy: "serial" } } },
+    }),
+);
+```
+
+## Ask from code outside of a component
+
+[A client in a file](/guides/open-from-anywhere) is fine in the browser, and wrong on a server. If the same file runs on both, open layers only from what happens in the browser: a click, an effect, an event.
+
+## A layer that is open while the server draws
+
+Don’t open one there. What the server sends differs, and a `<dialog>` needs `showModal()`, which only the browser has:
+
+| Framework | An open layer on the server |
+| --- | --- |
+| React, Preact 11 | Isn’t in the page. It appears in the browser |
+| Preact 10, Vue, Solid, Svelte | Is in the page |
+
+To show a dialog right after the page has loaded, open it in an effect.

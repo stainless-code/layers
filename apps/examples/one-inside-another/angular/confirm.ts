@@ -1,0 +1,1 @@
+../../confirm-dialog/angular/confirm.ts
