@@ -1,3 +1,4 @@
+import type { DataTag } from "./dataTag";
 import type { Validator } from "./validators";
 
 /**
@@ -90,6 +91,10 @@ export interface LayerCallContext<P, R, RootProps = unknown> {
   readonly layerId: string;
 }
 
+/**
+ * What a layer component is given. `R` is the type of its answer; without one, the
+ * component has no answer (`void`).
+ */
 export interface LayerComponentProps<
   P = unknown,
   R = void,
@@ -115,12 +120,20 @@ export interface LayerOptions<
   R = void,
   E = DefaultLayerError,
   D = unknown,
-  RootProps = unknown,
+  // Unused, and kept so that the type arguments keep their places.
+  _RootProps = unknown,
 > {
   /** @default "default" */
   stack?: string;
   /** Stable identity; same key + `upsert` → update existing instance. */
-  key: LayerKey;
+  // A tagged key, as `layerOptions` makes one, carries the types of answer and error.
+  key: LayerKey | DataTag<LayerKey, R, E>;
+  /**
+   * Given to the outlet. `layerOptions` takes the payload and the answer from its props.
+   *
+   * TS7022 or TS7023 ("implicitly has type 'any'")? The component uses its own handle and
+   * returns something that depends on it. Give the function a return type.
+   */
   component?: LayerComponent;
   /** Enter duration in milliseconds; `call.settle()` finishes it early. @default 0 */
   enteringDelay?: number;
@@ -135,18 +148,6 @@ export interface LayerOptions<
   loadFn?: (ctx: { payload: P; signal: AbortSignal }) => Promise<D> | D;
   /** Validates payload before opening; the parsed output becomes the payload. */
   validate?: Validator<P>;
-  /**
-   * Not read: a value here has no effect. `call.root` comes from the place that renders
-   * the stack, so pass root props to the outlet or the app host.
-   */
-  rootProps?: RootProps;
-  /**
-   * Phantom fields preserve payload/response/error inference without runtime values.
-   * `@internal` is required for `stripInternal` to hide them from published declarations.
-   */
-  /** @internal */ readonly _payload?: P;
-  /** @internal */ readonly _response?: R;
-  /** @internal */ readonly _error?: E;
 }
 
 /**
@@ -156,6 +157,9 @@ export interface LayerOptions<
 export type PayloadArg<P> = undefined extends P
   ? { payload?: P }
   : { payload: P };
+
+/** Rest-args for `LayerHandle.open` / `upsert`: a payload that may be `undefined` can be left out. */
+export type OpenArgs<P> = undefined extends P ? [payload?: P] : [payload: P];
 
 /** Rest-tuple factory used by {@link EndArgs} and stack/handle variants. */
 export type ResponseArgTuple<R, Opts> = undefined extends R
@@ -170,8 +174,11 @@ export type ResponseArgTuple<R, Opts> = undefined extends R
  */
 export type EndArgs<R> = ResponseArgTuple<R, DismissOptions>;
 
-/** `LayerStack.dismissAll` rest-args (same gate as {@link EndArgs}). */
-export type DismissAllArgs<R> = ResponseArgTuple<R, DismissAllOptions>;
+/**
+ * `LayerStack.dismissAll` rest-args. The response is always optional: a stack holds layers
+ * with different answers, and all of them hear the same one.
+ */
+export type DismissAllArgs<R> = [response?: R, opts?: DismissAllOptions];
 
 /** `cancelQueued` rest-args (same gate as {@link EndArgs}). */
 export type CancelQueuedArgs<R> = ResponseArgTuple<R, { id?: string }>;

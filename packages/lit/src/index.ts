@@ -1459,11 +1459,11 @@ export interface AppLayerProps<P, R = unknown> {
   payload: P;
   /**
    * Called when the layer closes: with the answer, or with `undefined` if something
-   * else closed it without one, like `dismissAll()`. The type does not say so.
+   * else closed it without one, like `dismissAll()`.
    * Not called when this controller closes the layer itself, after `cancelAll()`, or
    * after a failed load that nobody tries again.
    */
-  onResolved?: (response: R) => void;
+  onResolved?: (response: R | undefined) => void;
 }
 
 /** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
@@ -1494,7 +1494,7 @@ export class AppLayerController<
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
   payload: P;
-  onResolved?: (response: R) => void;
+  onResolved?: (response: R | undefined) => void;
 
   constructor(
     host: ReactiveControllerHost,
@@ -1579,10 +1579,11 @@ export interface StackHook {
   /** `<app-host>` subclass bound to the hook's stack id. */
   AppHost: typeof AppHostElement;
   /** Controlled-layer controller constructor bound to the hook's stack. */
-  AppLayer: new (
+  AppLayer: new <P, R = unknown>(
     host: ReactiveControllerHost,
-    props: AppLayerProps<unknown, unknown>,
-  ) => AppLayerController;
+    props: AppLayerProps<P, R>,
+    // Loose, so that a field may be declared as `InstanceType<typeof AppLayer>`.
+  ) => AppLayerController<any, any>;
 }
 
 /**
@@ -1618,11 +1619,8 @@ export function createStackHook(
     }
   }
 
-  class BoundAppLayer extends AppLayerController {
-    constructor(
-      host: ReactiveControllerHost,
-      props: AppLayerProps<unknown, unknown>,
-    ) {
+  class BoundAppLayer<P, R = unknown> extends AppLayerController<P, R> {
+    constructor(host: ReactiveControllerHost, props: AppLayerProps<P, R>) {
       super(host, defaultClient, stackId, props);
     }
   }

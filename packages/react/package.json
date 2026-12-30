@@ -63,7 +63,8 @@
     "test": "bun test --isolate ./src",
     "test:coverage": "bun test ./src --coverage --coverage-threshold=0.75",
     "test:dom": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:versions": "bunx -p typescript@5.4.5 tsc -p tsconfig.versions.json && bunx -p typescript@7.1.2 tsc -p tsconfig.versions.json"
   },
   "dependencies": {
     "@stainless-code/layers": "workspace:*"
@@ -73,11 +74,16 @@
     "@testing-library/react": "16.3.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
+    "arktype": "3.0.11",
     "jsdom": "29.1.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "react-layers-0.2.5": "https://registry.npmjs.org/@stainless-code/react-layers/-/react-layers-0.2.5.tgz",
-    "vitest": "4.1.12"
+    "valibot": "1.6.0",
+    "vitest": "4.1.12",
+    "yup": "1.7.1",
+    "zod-3": "npm:zod@3.25.76",
+    "zod-4": "npm:zod@4.6.7"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
