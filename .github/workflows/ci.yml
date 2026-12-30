@@ -140,6 +140,10 @@ jobs:
       - name: Run adapter reactivity tests (vitest + jsdom)
         run: bun run test:dom
 
+      # The workspace has the newest Angular only; this installs the lowest one.
+      - name: Run the lowest supported Angular
+        run: bun run --filter '@stainless-code/angular-layers' test:lowest
+
   build:
     name: 🧰 Build
     needs: skip-ci

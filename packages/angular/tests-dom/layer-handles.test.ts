@@ -1,8 +1,10 @@
 import {
   Component,
+  effect,
   inject,
   Injector,
   runInInjectionContext,
+  signal,
 } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { StandardSchemaV1 } from "@stainless-code/layers";
@@ -119,6 +121,28 @@ describe("Angular adapter — layer handles", () => {
     });
     flushEffects();
     expect(await pending).toBe(true);
+  });
+
+  it("an effect that opens a layer runs once for each change of its own", async () => {
+    const client = new LayerClient();
+    const injector = setupCtx(client);
+    const wanted = signal(0);
+    let runs = 0;
+    const handle = runInInjectionContext(injector, () => {
+      const handle = injectLayer(dupOptions, client);
+      effect(() => {
+        // A loop here would hang the test run, so it ends itself.
+        if (++runs > 10) return;
+        const n = wanted();
+        if (n) void handle.open({ n });
+      });
+      return handle;
+    });
+    flushEffects();
+    wanted.set(1);
+    flushEffects();
+    expect(runs).toBe(2);
+    expect(handle.state().map((l) => l.payload.n)).toEqual([1]);
   });
 
   it("injectLayer client escape via trailing client arg", () => {
