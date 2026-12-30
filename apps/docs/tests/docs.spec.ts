@@ -34,6 +34,24 @@ test("the example runs in its page", async ({ page }) => {
   await expect(status).toHaveText("The project is deleted.");
 });
 
+/** The button that starts an example, and what appears. */
+const LIVE = [
+  ["form-dialog", "Invite someone", "dialog"],
+  ["drawer", "Filter", "dialog"],
+  ["toast", "Archive a letter", ".toast"],
+  ["progress", "Upload a photo", ".toast"],
+  ["several-steps", "Start the tour", "dialog"],
+] as const;
+for (const [example, button, appears] of LIVE) {
+  test(`the ${example} example runs in its page`, async ({ page }) => {
+    await page.goto(at(`/examples/${example}`));
+    const live = page.locator(".live");
+    await expect(live.locator(appears)).toHaveCount(0);
+    await live.getByRole("button", { name: button }).click();
+    await expect(live.locator(appears)).toBeVisible();
+  });
+}
+
 test("a click before the example has loaded isn't lost", async ({ page }) => {
   await page.route(/\/client\.[^/]+\.js$/u, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 700));

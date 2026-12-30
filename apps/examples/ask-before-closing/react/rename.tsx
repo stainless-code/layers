@@ -1,8 +1,9 @@
 import { layerOptions, useLayer } from "@stainless-code/react-layers";
 import type { LayerComponentProps } from "@stainless-code/react-layers";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { confirm } from "./confirm";
+import { Modal } from "./Modal";
 
 interface Person {
   name: string;
@@ -12,17 +13,9 @@ function RenameDialog({
   call,
   payload,
 }: LayerComponentProps<Person, string | undefined>) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
   const question = useLayer(confirm);
   const [name, setName] = useState(payload.name);
   const hasChanged = name !== payload.name;
-
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
 
   useEffect(() => {
     if (!hasChanged) return;
@@ -35,15 +28,7 @@ function RenameDialog({
   }, [call, hasChanged, question]);
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        void call.end();
-      }}
-    >
-      <h2 id={title}>Change your name</h2>
+    <Modal title="Change your name" onClose={() => void call.end()}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -62,7 +47,7 @@ function RenameDialog({
         </button>
         <button type="submit">Save</button>
       </form>
-    </dialog>
+    </Modal>
   );
 }
 

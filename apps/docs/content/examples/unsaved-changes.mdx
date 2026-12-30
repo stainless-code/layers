@@ -144,7 +144,14 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        if (!event.cancelable) return;
         event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
         onClose();
       }}
     >
@@ -261,10 +268,23 @@ const id = useId();
 
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
+
+function cancel(event: Event) {
+  if (!event.cancelable) return;
+  event.preventDefault();
+  emit("close");
+}
+
+// The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+function closed() {
+  if (!dialog.value || dialog.value.open) return;
+  dialog.value.showModal();
+  emit("close");
+}
 </script>
 
 <template>
-  <dialog ref="dialog" :aria-labelledby="id" @cancel.prevent="emit('close')">
+  <dialog ref="dialog" :aria-labelledby="id" @cancel="cancel" @close="closed">
     <h2 :id="id">{{ title }}</h2>
     <slot />
   </dialog>
@@ -376,12 +396,20 @@ export const leave = layerOptions<undefined, Answer>({
   }
 
   function cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    onclose();
+  }
+
+  // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+  function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
+    if (!currentTarget.isConnected || currentTarget.open) return;
+    currentTarget.showModal();
     onclose();
   }
 </script>
 
-<dialog {@attach modal} aria-labelledby={id} oncancel={cancel}>
+<dialog {@attach modal} aria-labelledby={id} oncancel={cancel} onclose={closed}>
   <h2 {id}>{title}</h2>
   {@render children()}
 </dialog>
@@ -505,7 +533,14 @@ export function Modal(
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        if (!event.cancelable) return;
         event.preventDefault();
+        props.onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={() => {
+        if (!dialog.isConnected || dialog.open) return;
+        dialog.showModal();
         props.onClose();
       }}
     >
@@ -613,7 +648,12 @@ import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
 @Component({
   selector: "app-modal",
   template: `
-    <dialog #dialog [attr.aria-label]="heading()" (cancel)="cancel($event)">
+    <dialog
+      #dialog
+      [attr.aria-label]="heading()"
+      (cancel)="cancel($event)"
+      (close)="reopen()"
+    >
       <h2>{{ heading() }}</h2>
       <ng-content />
     </dialog>
@@ -634,7 +674,16 @@ export class Modal implements AfterViewInit, OnDestroy {
   }
 
   cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    this.closed.emit();
+  }
+
+  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  reopen() {
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.isConnected || dialog.open) return;
+    dialog.showModal();
     this.closed.emit();
   }
 }
@@ -779,7 +828,14 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        if (!event.cancelable) return;
         event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
         onClose();
       }}
     >
@@ -933,13 +989,25 @@ export class Modal extends LitElement {
   }
 
   cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  reopen() {
+    if (!this.isConnected || this.dialog.open) return;
+    this.dialog.showModal();
     this.dispatchEvent(new Event("closed"));
   }
 
   render() {
     return html`
-      <dialog aria-labelledby="heading" @cancel=${this.cancel}>
+      <dialog
+        aria-labelledby="heading"
+        @cancel=${this.cancel}
+        @close=${this.reopen}
+      >
         <h2 id="heading">${this.heading}</h2>
         <slot></slot>
       </dialog>
@@ -1116,8 +1184,8 @@ import { useLayer } from "@stainless-code/vue-layers";
 import { ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 
-import { leave } from "../../unsaved-changes/vue/leave";
 import { drafts } from "./drafts";
+import { leave } from "./leave";
 
 const dialog = useLayer(leave);
 const text = ref(drafts.saved);

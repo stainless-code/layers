@@ -4,7 +4,12 @@ import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
 @Component({
   selector: "app-modal",
   template: `
-    <dialog #dialog [attr.aria-label]="heading()" (cancel)="cancel($event)">
+    <dialog
+      #dialog
+      [attr.aria-label]="heading()"
+      (cancel)="cancel($event)"
+      (close)="reopen()"
+    >
       <h2>{{ heading() }}</h2>
       <ng-content />
     </dialog>
@@ -25,7 +30,16 @@ export class Modal implements AfterViewInit, OnDestroy {
   }
 
   cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    this.closed.emit();
+  }
+
+  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  reopen() {
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.isConnected || dialog.open) return;
+    dialog.showModal();
     this.closed.emit();
   }
 }

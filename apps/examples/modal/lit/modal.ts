@@ -28,13 +28,25 @@ export class Modal extends LitElement {
   }
 
   cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  reopen() {
+    if (!this.isConnected || this.dialog.open) return;
+    this.dialog.showModal();
     this.dispatchEvent(new Event("closed"));
   }
 
   render() {
     return html`
-      <dialog aria-labelledby="heading" @cancel=${this.cancel}>
+      <dialog
+        aria-labelledby="heading"
+        @cancel=${this.cancel}
+        @close=${this.reopen}
+      >
         <h2 id="heading">${this.heading}</h2>
         <slot></slot>
       </dialog>

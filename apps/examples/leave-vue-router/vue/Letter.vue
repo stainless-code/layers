@@ -3,8 +3,8 @@ import { useLayer } from "@stainless-code/vue-layers";
 import { ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 
-import { leave } from "../../unsaved-changes/vue/leave";
 import { drafts } from "./drafts";
+import { leave } from "./leave";
 
 const dialog = useLayer(leave);
 const text = ref(drafts.saved);

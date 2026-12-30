@@ -15,7 +15,14 @@ export function Modal(
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        if (!event.cancelable) return;
         event.preventDefault();
+        props.onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={() => {
+        if (!dialog.isConnected || dialog.open) return;
+        dialog.showModal();
         props.onClose();
       }}
     >

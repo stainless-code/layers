@@ -21,8 +21,16 @@ test("the values come back, or nothing", async ({ open, page }) => {
 
   await add.click();
   await page.getByRole("textbox").fill("grace@example.com");
-  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(status).toHaveText("ada@example.com is invited as Editor.");
+});
+
+test("closed by the browser is a no", async ({ open, page }, { project }) => {
+  test.skip(project.name === "alpine", "it has the short form of the modal");
+  await open("form-dialog");
+  await page.getByRole("button", { name: "Invite someone" }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite to Design" });
+  await dialog.evaluate((element) => element.closest("dialog")?.close());
+  await expect(dialog).toHaveCount(0);
 });

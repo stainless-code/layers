@@ -22,7 +22,14 @@ export function Modal({ title, onClose, children }: ModalProps) {
       ref={dialog}
       aria-labelledby={id}
       onCancel={(event) => {
+        if (!event.cancelable) return;
         event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
         onClose();
       }}
     >

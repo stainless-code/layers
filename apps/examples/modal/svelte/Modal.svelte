@@ -16,12 +16,20 @@
   }
 
   function cancel(event: Event) {
+    if (!event.cancelable) return;
     event.preventDefault();
+    onclose();
+  }
+
+  // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+  function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
+    if (!currentTarget.isConnected || currentTarget.open) return;
+    currentTarget.showModal();
     onclose();
   }
 </script>
 
-<dialog {@attach modal} aria-labelledby={id} oncancel={cancel}>
+<dialog {@attach modal} aria-labelledby={id} oncancel={cancel} onclose={closed}>
   <h2 {id}>{title}</h2>
   {@render children()}
 </dialog>

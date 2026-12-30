@@ -27,6 +27,13 @@ test("asks only when something has changed", async ({ page }) => {
   await expect(field).toHaveValue("Grace");
   await expect(field).toBeFocused();
 
+  // Escape again and again, without a click between: nothing gets lost.
+  for (const name of [question, form, question, form]) {
+    await page.keyboard.press("Escape");
+    await expect(name).toBeVisible();
+  }
+  await expect(question).toHaveCount(0);
+
   await form.getByRole("button", { name: "Close" }).click();
   await question.getByRole("button", { name: "Throw away" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

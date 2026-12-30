@@ -31,7 +31,7 @@ const remove = call.addBlocker(() =>
 
 <ReactOnly same="`call.addBlocker` is the same" />
 
-The blocker is there only while the text differs from the first one. `confirm.tsx` is the dialog from [Ask before you delete](/examples/confirm-dialog).
+The blocker is there only while the text differs from the first one. `confirm.tsx` is the dialog from [Ask before you delete](/examples/confirm-dialog), and `Modal.tsx` is [the dialog element, written once](/ui/dialog-element).
 
 ```package-install
 npm i @stainless-code/react-layers
@@ -42,9 +42,10 @@ npm i @stainless-code/react-layers
 ```tsx title="rename.tsx"
 import { layerOptions, useLayer } from "@stainless-code/react-layers";
 import type { LayerComponentProps } from "@stainless-code/react-layers";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { confirm } from "./confirm";
+import { Modal } from "./Modal";
 
 interface Person {
   name: string;
@@ -54,17 +55,9 @@ function RenameDialog({
   call,
   payload,
 }: LayerComponentProps<Person, string | undefined>) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = useId();
   const question = useLayer(confirm);
   const [name, setName] = useState(payload.name);
   const hasChanged = name !== payload.name;
-
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
 
   useEffect(() => {
     if (!hasChanged) return;
@@ -77,15 +70,7 @@ function RenameDialog({
   }, [call, hasChanged, question]);
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        void call.end();
-      }}
-    >
-      <h2 id={title}>Change your name</h2>
+    <Modal title="Change your name" onClose={() => void call.end()}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -104,7 +89,7 @@ function RenameDialog({
         </button>
         <button type="submit">Save</button>
       </form>
-    </dialog>
+    </Modal>
   );
 }
 
@@ -196,6 +181,49 @@ export const confirm = layerOptions<Question, boolean>({
 });
 ```
 
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
 {/* end */}
 
 `call.addBlocker` returns the function that removes the blocker, so an effect can return it.
@@ -213,6 +241,7 @@ export const confirm = layerOptions<Question, boolean>({
 
 ## Good to know
 
+- **Your dialog has to stay when the answer is no.** A browser lets a page stop Escape once, and closes the `<dialog>` the next time. `Modal` opens it again, so nobody loses their text. A UI library that you control with `open` does this for you.
 - **Anything but a yes keeps the dialog open.** That includes a blocker that throws or returns nothing. Layers writes an error of a blocker to the console as a warning.
 - **Several blockers are asked one after another.** The first no ends it.
 - **Pressing Escape twice asks once.** While the blocker decides, `dismissing` is `true` in the props of your component, for example to disable the buttons. If the answer is yes, the first call decides what your code gets.

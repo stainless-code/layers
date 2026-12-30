@@ -9,10 +9,23 @@ const id = useId();
 
 onMounted(() => dialog.value?.showModal());
 onBeforeUnmount(() => dialog.value?.close());
+
+function cancel(event: Event) {
+  if (!event.cancelable) return;
+  event.preventDefault();
+  emit("close");
+}
+
+// The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+function closed() {
+  if (!dialog.value || dialog.value.open) return;
+  dialog.value.showModal();
+  emit("close");
+}
 </script>
 
 <template>
-  <dialog ref="dialog" :aria-labelledby="id" @cancel.prevent="emit('close')">
+  <dialog ref="dialog" :aria-labelledby="id" @cancel="cancel" @close="closed">
     <h2 :id="id">{{ title }}</h2>
     <slot />
   </dialog>

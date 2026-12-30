@@ -1,1 +1,1 @@
-{ "files": ["rename.tsx", "App.tsx", "confirm.tsx"] }
+{ "files": ["rename.tsx", "App.tsx", "confirm.tsx", "Modal.tsx"] }
