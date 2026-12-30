@@ -2164,6 +2164,70 @@ function deferred<T = void>(): {
   return { promise, resolve };
 }
 
+describe("one question at a time", () => {
+  /** Opens a layer whose blocker waits for the test. */
+  function setup() {
+    const stack = new LayerStack<number, string>("s");
+    const layer = stack.open({ key: ["a"], payload: 1 });
+    const questions: Array<(allow: boolean) => void> = [];
+    layer.addBlocker(() => new Promise((answer) => questions.push(answer)));
+    /** Calls `run` once, while the stack tells of `dismissing`. */
+    const whileDismissing = (run: () => void) => {
+      let told = false;
+      stack.subscribe(() => {
+        if (told || !stack.getSnapshot()[0]?.dismissing) return;
+        told = true;
+        run();
+      });
+    };
+    return { stack, layer, questions, whileDismissing };
+  }
+  const tick = () => new Promise((r) => setTimeout(r));
+
+  it("a subscriber that closes the layer too joins the question", async () => {
+    for (const allow of [true, false]) {
+      const { stack, layer, questions, whileDismissing } = setup();
+      const all: Array<Promise<unknown>> = [];
+      whileDismissing(() => {
+        all.push(stack.dismiss(layer, "second"), stack.dismissAll("third"));
+      });
+      const first = stack.dismiss(layer, "first");
+      await tick();
+      expect(questions).toHaveLength(1);
+      questions[0]!(allow);
+      expect(await first).toBe(allow);
+      expect(await all[0]).toBe(allow);
+      await all[1];
+      expect(stack.getSnapshot()).toHaveLength(allow ? 0 : 1);
+      if (allow) expect(await layer.promise.promise).toBe("first");
+      // It can be closed later.
+      else {
+        const again = stack.dismiss(layer, "again");
+        await tick();
+        questions[1]!(true);
+        expect(await again).toBe(true);
+      }
+    }
+  });
+
+  it("an owner that lets go meanwhile asks no second question", async () => {
+    const { stack, questions, whileDismissing } = setup();
+    const owner = {};
+    const layer = stack.open({ key: ["b"], payload: 1, owner });
+    layer.addBlocker(() => new Promise((answer) => questions.push(answer)));
+    whileDismissing(() => {});
+    stack.subscribe(() => {
+      if (layer.state.dismissing) stack.release(layer, owner);
+    });
+    const first = stack.dismiss(layer, "first");
+    await tick();
+    expect(questions).toHaveLength(1);
+    questions[0]!(true);
+    expect(await first).toBe(true);
+    expect(await layer.promise.promise).toBe("first");
+  });
+});
+
 describe("LayerStack — blockers", () => {
   it("instance blocker veto keeps layer open", async () => {
     const stack = new LayerStack<{ n: number }, boolean>("s");

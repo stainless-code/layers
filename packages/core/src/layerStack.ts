@@ -415,15 +415,17 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
-    const { released } = layer;
-    const pending = this.#guardedDismiss(layer, r).finally(() => {
-      if (layer.dismissPending === pending) {
-        layer.dismissPending = undefined;
-      }
-    });
-    // A subscriber may have taken the layer back while it was told of the dismissal.
-    if (!released?.settled) layer.dismissPending = pending;
-    return pending;
+    // Set before a subscriber is told, so that one who closes the layer too joins in.
+    const pending = new ControlledPromise<boolean>();
+    layer.dismissPending = pending.promise;
+    void this.#guardedDismiss(layer, r)
+      .finally(() => {
+        if (layer.dismissPending === pending.promise) {
+          layer.dismissPending = undefined;
+        }
+      })
+      .then(pending.resolve, pending.reject);
+    return pending.promise;
   }
 
   async #guardedDismiss(
