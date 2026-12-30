@@ -1,5 +1,28 @@
 # @stainless-code/lit-layers
 
+## 0.2.6
+
+### Patch Changes
+
+- [#99](https://github.com/stainless-code/layers/pull/99) [`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it. Letting go means `open={false}` or an unmount.
+
+  - When two `AppLayer`s show the same layer, closing one of them leaves it to the other. The layer then shows the payload of the one that remains, unless an `update` or an `upsert` has changed it since. And the one that let go no longer gets `onResolved`.
+  - When a blocker is asked and an `AppLayer` opens the layer again before it has decided, the layer stays and the question is dropped. So a waiting `upsert` layer appears under React StrictMode, and a reorder or a swap of two `AppLayer`s with the same key no longer loses it. An `AppLayer` that got `open={false}` does not take that back by opening again itself.
+
+  If your app also installs `@stainless-code/layers` itself, update it together with the adapter to get this. With an older core, the adapter works as it did before. If you write an adapter of your own, use `ownerStack` with its `release` and `owns`, and the `owner` option of `LayerStack.open`.
+
+- [#108](https://github.com/stainless-code/layers/pull/108) [`3178561`](https://github.com/stainless-code/layers/commit/3178561daa2db380725769c5d412bfab517ea224) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `useLayerGroup(call, { scope, gcTime })` does what its options say. In React and Preact both were ignored, in Lit only when a client was passed in. A group with `scope: { strategy: "serial" }` now shows one layer at a time.
+
+- [#118](https://github.com/stainless-code/layers/pull/118) [`42ec75f`](https://github.com/stainless-code/layers/commit/42ec75f1ccac264f9ffc544fae13045f7be67387) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - An answered `AppLayer` no longer opens again at the next render of its host. It stays closed until `open` was `false`, also if the host moves in the page.
+
+- [#110](https://github.com/stainless-code/layers/pull/110) [`83e4537`](https://github.com/stainless-code/layers/commit/83e45377d6caad6dd57a7e624757369549bbec8e) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - The description of the `AppLayer` controller says when a changed `payload` counts: the next time the layer opens.
+
+- [#112](https://github.com/stainless-code/layers/pull/112) [`b4341f1`](https://github.com/stainless-code/layers/commit/b4341f1595c37746f6e65287296f450a594f2431) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - An `AppLayer` whose host is not in the page waits until the host is back before it opens. Before, such a layer stayed open for good.
+
+- [#98](https://github.com/stainless-code/layers/pull/98) [`0ff1a26`](https://github.com/stainless-code/layers/commit/0ff1a267a2803c5c43bf3ace333d3ade11aabb46) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `upsert` on a layer whose `loadFn` failed loads again, with the new payload. The layer keeps its id and its place, goes back to `pending`, and the returned promise belongs to the new attempt. An `AppLayer` that opened the layer hears the answer in `onResolved`, once, whoever tried again. `layer.left` resolves when a layer leaves, with its response if it was answered.
+- Updated dependencies [[`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851), [`cd05e10`](https://github.com/stainless-code/layers/commit/cd05e10ab339421d97dde842390693d977b42b24), [`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851), [`22926af`](https://github.com/stainless-code/layers/commit/22926afa024306a25d99cec528f499bc922432d9), [`3e3b48c`](https://github.com/stainless-code/layers/commit/3e3b48ca62c5e3d97a29205bba758cd0de071836), [`8488efd`](https://github.com/stainless-code/layers/commit/8488efdfdc5eedd0772d161715001bcd2e25694c), [`0ff1a26`](https://github.com/stainless-code/layers/commit/0ff1a267a2803c5c43bf3ace333d3ade11aabb46)]:
+  - @stainless-code/layers@0.2.6
+
 ## 0.2.5
 
 ### Patch Changes
