@@ -93,7 +93,14 @@ export type Fact =
     }
   /** `open` or `upsert` has returned a promise for `layer`. */
   /** `loads`: its `loadFn` is one that has to run, or the cache has to stand in. */
-  | { is: "call"; call: number; layer: string; exit: number; loads?: boolean }
+  | {
+      is: "call";
+      call: number;
+      stack: string;
+      layer: string;
+      exit: number;
+      loads?: boolean;
+    }
   | { is: "settled"; call: number; answer?: unknown; error?: string }
   | { is: "failed"; layer: string; error: string }
   /** A load of `layer`, which has `key`, has returned `data`. */
@@ -150,6 +157,7 @@ export interface Broken {
 
 interface Known {
   stack: string;
+  isSeen?: boolean;
   exit: number;
   hasWaited: boolean;
   isMounted: boolean;
@@ -264,10 +272,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
     views[stack] = view;
     for (const s of all(view)) {
       const it = layer(s.id);
-      if (!it.stack)
+      if (!it.isSeen)
         for (const c of closes.values())
           if (c.sweeps === stack && !c.isDone) c.swept.push(s.id);
       it.stack = stack;
+      it.isSeen = true;
       if (s.data !== undefined) {
         const from = loaded.get(s.data);
         const isItsOwn =
@@ -523,6 +532,8 @@ export function judge(facts: readonly Fact[]): Broken[] {
       case "call": {
         calls.set(fact.call, { layer: fact.layer, since });
         const it = layer(fact.layer);
+        // Also for a layer that is turned away and never shows.
+        it.stack ||= fact.stack;
         const parent = stacks.get(it.stack)?.parent;
         it.isLate ??= parent !== undefined && !isOpen(parent);
         it.exit ||= fact.exit;
@@ -650,7 +661,10 @@ export function judge(facts: readonly Fact[]): Broken[] {
       case "upsert": {
         const { stack, key, layer: id, v } = fact;
         const view = looked[stack];
+        const parent = stacks.get(stack)?.parent;
         check = () => {
+          // A layer of a parent that has gone may be turned away.
+          if (parent !== undefined && !isOpen(parent)) return;
           const s = all(views[stack]).find((n) => n.id === id);
           must(
             "reached",

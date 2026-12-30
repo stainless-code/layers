@@ -312,6 +312,7 @@ export async function play(
     tell({
       is: "call",
       call,
+      stack: stack.id,
       layer: layer.id,
       exit: layer.exitingDelay,
       // A layer that was there keeps its load, unless that one has failed.

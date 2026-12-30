@@ -37,7 +37,7 @@ const layer = {
 const SIMPLE = [
   act(8, {
     do: one("open"),
-    stack: one(0, 0, 1),
+    stack: one(0, 0, 0, 1),
     enter: one(0, 0, 10),
     ...layer,
   }),
@@ -49,7 +49,7 @@ const SIMPLE = [
     silent: rarely,
   }),
   act(3, { do: one("update"), of, by: one("layer", "key", "id") }),
-  act(1, { do: one("cancelQueued"), of, byId: often }),
+  act(2, { do: one("cancelQueued"), of, byId: often }),
   act(2, {
     do: one("dismissAll"),
     stack: of,
@@ -77,7 +77,7 @@ const ACTION = fc.oneof(
 );
 const HISTORIES: fc.Arbitrary<History> = fc.record({
   setup: fc.record({
-    one: one("block", "block", "advance", "parallel"),
+    one: one("block", "block", "block", "advance", "parallel"),
     two: one("block", "parallel"),
     gc: often,
   }) as fc.Arbitrary<Setup>,
