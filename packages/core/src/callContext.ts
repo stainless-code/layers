@@ -19,7 +19,7 @@ export function createCallContext<P, R, RootProps = unknown>(
   rootProps?: RootProps,
 ): LayerCallContext<P, R, RootProps> {
   try {
-    if (process.env.NODE_ENV !== "production") isDrawn(layer as never);
+    if (process.env.NODE_ENV !== "production") isDrawn(stack as never);
   } catch {}
   return {
     end: (...args: EndArgs<R>) => {

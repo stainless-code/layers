@@ -7,6 +7,9 @@ import {
   jest,
   spyOn,
 } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { createLayerGroup, LayerClient, createCallContext } from "./index";
 import type { LayerStack } from "./index";
@@ -51,7 +54,7 @@ describe("the warning when nothing shows a stack", () => {
     expect(lines()).toEqual([]);
     jest.advanceTimersByTime(1);
     expect(lines()).toEqual([
-      '[layers] Nothing shows the stack "confirm", so nobody can answer the layer ["k",1]. Is an outlet for this stack on the page? Other stacks in use: "confrim". If you draw it yourself without its `call`, ignore this.',
+      '[layers] Nothing shows the stack "confirm", so nobody can answer the layer ["k",1]. Is an outlet for this stack on the page? Other stacks in use: "confrim". If an outlet comes later, or you draw it yourself without its `call`, ignore this.',
     ]);
     void client.open({ key: ["b"], payload: 1, stack: "confirm", component });
     jest.advanceTimersByTime(5000);
@@ -115,18 +118,48 @@ describe("the warning when nothing shows a stack", () => {
     expect(lines()).toEqual([]);
   });
 
-  it("counts a queued layer from the moment it is shown", async () => {
+  it("counts a queued layer from the moment it is mounted", async () => {
     const client = new LayerClient();
     const stack = client.ensureStack("s", { scope: { strategy: "serial" } });
-    void client.open({ key: ["a"], payload: 1, stack: "s", component });
-    draw(stack);
+    const first = stack.open({ key: ["a"], payload: 1, component });
     void client.open({ key: ["b"], payload: 1, stack: "s", component });
+    jest.advanceTimersByTime(500);
+    await stack.dismiss(first, undefined);
+    await Promise.resolve();
+    jest.advanceTimersByTime(999);
+    expect(lines()).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(lines()).toHaveLength(1);
+    expect(lines()[0]).toContain('["b"]');
+  });
+
+  it("is silent if an outlet draws only some of the layers", () => {
+    const client = new LayerClient();
+    for (const key of ["a", "b", "c"])
+      void client.open({ key: [key], payload: 1, component });
+    const stack = client.getStack();
+    const [state] = stack.getSnapshot();
+    createCallContext(stack, stack.getLayer(state!.id)!, state as never);
+    void client.open({ key: ["d"], payload: 1, component });
     jest.advanceTimersByTime(5000);
     expect(lines()).toEqual([]);
-    await stack.dismissAll(undefined, { mode: "force" });
-    void client.open({ key: ["c"], payload: 1, stack: "s", component });
-    jest.advanceTimersByTime(1000);
-    expect(lines()).toHaveLength(1);
+  });
+
+  it("is silent if the outlet brings its own copy of the core", async () => {
+    const outdir = mkdtempSync(join(tmpdir(), "layers-"));
+    await Bun.build({ entrypoints: [`${import.meta.dir}/index.ts`], outdir });
+    const copy = (await import(join(outdir, "index.js"))) as {
+      createCallContext: typeof createCallContext;
+    };
+    expect(copy.createCallContext).not.toBe(createCallContext);
+    const client = new LayerClient();
+    void client.open({ key: ["a"], payload: 1, component });
+    const stack = client.getStack();
+    const [state] = stack.getSnapshot();
+    copy.createCallContext(stack, stack.getLayer(state!.id)!, state as never);
+    jest.advanceTimersByTime(5000);
+    expect(lines()).toEqual([]);
+    rmSync(outdir, { recursive: true });
   });
 
   it("holds for the stack of a group too", () => {
