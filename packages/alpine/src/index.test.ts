@@ -132,6 +132,21 @@ describe("useMutationFlow (alpine)", () => {
 });
 
 describe("useLayerGroup (alpine)", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    const call = { stackId: "p", layerId: "1" } as never;
+    const group = useLayerGroup(
+      call,
+      { scope: { strategy: "serial" }, gcTime: 10_000 },
+      client,
+    );
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("opens on a child stackId and dispose tears down", async () => {
     const client = new LayerClient();
     const parentPending = client.open<void, boolean>({

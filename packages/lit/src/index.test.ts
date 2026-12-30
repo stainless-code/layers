@@ -445,6 +445,21 @@ describe("useLayerGroup (lit)", () => {
     expect(client.getStack(stackId).getSnapshot()).toHaveLength(0);
   });
 
+  it("scope and gcTime take effect with an explicit client", () => {
+    const client = new LayerClient();
+    const group = useLayerGroup<unknown, unknown>(
+      createHost().host,
+      makeCall(client),
+      { scope: { strategy: "serial" }, gcTime: 10_000 },
+      client,
+    );
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("hostDisconnected cancelAlls pending child open() with stackDisconnect", async () => {
     const client = new LayerClient();
     const harness = createHost();

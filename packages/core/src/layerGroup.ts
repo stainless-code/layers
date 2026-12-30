@@ -13,7 +13,9 @@ export interface LayerGroupOptions {
    * @default "group"
    */
   name?: string;
+  /** Counts when the group is created for the first time; a later change has no effect. */
   scope?: StackOptions["scope"];
+  /** Counts when the group is created for the first time; a later change has no effect. */
   gcTime?: StackOptions["gcTime"];
 }
 

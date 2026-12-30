@@ -778,7 +778,7 @@ describe("AppLayer — open() rejects", () => {
             dirty = true;
             view.rerender(ui({ [first]: firstOpen, [last]: true }));
             await wait(0);
-            expect(t.shown(), row).toEqual(["b"]);
+            expect(t.shown(), row).toEqual([last]);
             expect(t.blocker, row).not.toHaveBeenCalled();
             dirty = false;
             view.rerender(ui({ [first]: firstOpen, [last]: lastOpen }));
