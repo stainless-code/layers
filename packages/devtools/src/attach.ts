@@ -17,6 +17,14 @@ function seedStackStates(client: LayerClient): void {
   client.seedNotify();
 }
 
+/** Tells a panel that starts to listen after the client was attached what is open. */
+export function seedAttachedLayerClient(): void {
+  const client = getAttachedLayerClient();
+  if (!client) return;
+  emitStackRegistry(client);
+  seedStackStates(client);
+}
+
 /** Bridge a {@link LayerClient} into the TanStack Devtools event bus. */
 export function attachLayerDevtools(client: LayerClient): () => void {
   previousDetach?.();
