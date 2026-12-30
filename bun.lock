@@ -131,6 +131,7 @@
       "name": "@stainless-code/layers",
       "version": "0.2.5",
       "devDependencies": {
+        "layers-0.2.4": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz",
         "layers-0.2.5": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz",
         "vitest": "4.1.12",
       },
@@ -2356,6 +2357,8 @@
     "kolorist": ["kolorist@1.8.0", "", {}, "sha512-Y+60/zizpJ3HRH8DCss+q95yr6145JXZo46OTpFvDZWLfRCE4qChOyk1b26nMaNpfHHgxagk9dXT5OP0Tfe+dQ=="],
 
     "launch-editor": ["launch-editor@2.14.2", "", { "dependencies": { "picocolors": "^1.1.1", "shell-quote": "^1.10.0" } }, "sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ=="],
+
+    "layers-0.2.4": ["@stainless-code/layers@https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz", {}, "sha512-DQcuKBKrIhgwD7pIWYaC0/k7uUwtcqNBxPTXxp2+0UQeI/v11Iy3nOb7Dj9xXwWD2TsCpOTIiVCZ1BhQRIBCuQ=="],
 
     "layers-0.2.5": ["@stainless-code/layers@https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz", {}, "sha512-BG1NjccDHuEjw5DatdH8jQAiJ2kWd7QABSBMuUNhUXspb5Jo0HwyRp2KPJ0y/3v2LO+9B5ZGzY19bU2KP2mI/Q=="],
 

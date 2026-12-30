@@ -34,7 +34,12 @@ export class PayloadValidationError extends Error {
 export function isPayloadValidationError(
   value: unknown,
 ): value is PayloadValidationError {
-  return isNamed(value, "PayloadValidationError");
+  return isError(
+    value,
+    PayloadValidationError,
+    "PayloadValidationError",
+    "issues",
+  );
 }
 
 /** Thrown when a layer key is not JSON-safe (from `assertLayerKey` / `hashKey`). */
@@ -64,7 +69,7 @@ export class LayerKeyError extends Error {
  * ```
  */
 export function isLayerKeyError(value: unknown): value is LayerKeyError {
-  return isNamed(value, "LayerKeyError");
+  return isError(value, LayerKeyError, "LayerKeyError", "path");
 }
 
 /**
@@ -115,10 +120,18 @@ export class LayerCancelledError extends Error {
 export function isLayerCancelledError(
   value: unknown,
 ): value is LayerCancelledError {
-  return isNamed(value, "LayerCancelledError");
+  return isError(value, LayerCancelledError, "LayerCancelledError", "reason");
 }
 
-/** By name, because the error may come from another copy of the core. */
-function isNamed(value: unknown, name: string): boolean {
-  return value instanceof Error && value.name === name;
+/** Also by name and field, because the error may come from another copy of the core. */
+function isError<T extends Error>(
+  value: unknown,
+  type: abstract new (...args: never[]) => T,
+  name: string,
+  field: keyof T & string,
+): value is T {
+  return (
+    value instanceof type ||
+    (value instanceof Error && value.name === name && field in value)
+  );
 }
