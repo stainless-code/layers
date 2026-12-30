@@ -345,7 +345,7 @@ The outlet found an open layer and doesn’t know how to draw it. Give the optio
 **Why does the answer never come?**
 The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](https://stainless-code.com/layers/ui/dialog-element.md). Or a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no.
 
-**Why won’t it close?**
+**Why does my dialog stay open? Why won’t it close?**
 Often a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no, or it still waits for its own answer. `dismiss` closes the one on top with this key: opened twice, the same dialog lies below. A layer that waits in line needs its `id`, or [`cancelQueued`](https://stainless-code.com/layers/guides/one-at-a-time.md). `dismissAll` closes one stack, so [give it the name](https://stainless-code.com/layers/guides/close-everything.md).
 
 **Why is the answer undefined?**

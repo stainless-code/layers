@@ -1,4 +1,4 @@
-/** Shows a menu at its button and listens to the keyboard. It returns the way back. */
+/** Shows a menu at its button. It returns what takes it away again. */
 export function popUp(
   menu: HTMLElement,
   button: HTMLButtonElement,
@@ -7,7 +7,7 @@ export function popUp(
   const listening = new AbortController();
   const { signal } = listening;
 
-  // Escape and a click somewhere else close it: the browser does that, and says so here.
+  // The browser closes it on Escape and on a click outside, and says so here.
   menu.addEventListener(
     "toggle",
     ({ newState }) => {
@@ -17,7 +17,7 @@ export function popUp(
     { signal },
   );
 
-  // A second click on the button closes the menu too, and must not open the next one.
+  // A second click on the button closes it too, and must not open the next one.
   button.addEventListener(
     "click",
     (event) => {
@@ -47,7 +47,7 @@ export function popUp(
     { signal },
   );
 
-  // Safari doesn't focus a button by itself, and the focus comes back to where it was.
+  // Safari doesn't focus a button by itself. Later, the focus comes back here.
   button.focus();
   menu.showPopover({ source: button });
   menu.querySelector("button")?.focus();

@@ -21,7 +21,7 @@ export const FAQS = [
       "The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](/ui/dialog-element). Or a [blocker](/guides/ask-before-closing) said no.",
   },
   {
-    question: "Why won’t it close?",
+    question: "Why does my dialog stay open? Why won’t it close?",
     answer:
       "Often a [blocker](/guides/ask-before-closing) said no, or it still waits for its own answer. `dismiss` closes the one on top with this key: opened twice, the same dialog lies below. A layer that waits in line needs its `id`, or [`cancelQueued`](/guides/one-at-a-time). `dismissAll` closes one stack, so [give it the name](/guides/close-everything).",
   },
