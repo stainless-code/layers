@@ -184,6 +184,27 @@ function DrawerApp(props: { client: LayerClient }) {
 }
 
 describe("Solid adapter — useLayerGroup", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    let group!: ReturnType<typeof useLayerGroup>;
+    const call = { stackId: "p", layerId: "1" } as never;
+    const options = { scope: { strategy: "serial" }, gcTime: 10_000 } as const;
+    const Child = () => {
+      group = useLayerGroup(call, options);
+      return null;
+    };
+    render(() => (
+      <LayerClientContext.Provider value={client}>
+        <Child />
+      </LayerClientContext.Provider>
+    ));
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("opens a nested layer through group.Outlet", async () => {
     const client = new LayerClient();
     render(() => <DrawerApp client={client} />);
@@ -540,6 +561,117 @@ describe("AppLayer — open() rejects", () => {
     await stack.dismiss(first, undefined, { force: true });
     expect(stack.getSnapshot().map((l) => l.key)).toEqual([["t"]]);
     expect(onResolved).not.toHaveBeenCalled();
+  });
+
+  describe("signals that others read while it opens or closes", () => {
+    const wait = () => new Promise((r) => setTimeout(r, 5));
+    const places = [
+      "none",
+      "loadFn",
+      "validate",
+      "blocker",
+      "component",
+      "subscriber",
+    ] as const;
+    async function run(place: (typeof places)[number]) {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      const [signal, setSignal] = createSignal(0);
+      const read = (where: (typeof places)[number]) =>
+        where === place ? signal() : 0;
+      stack.subscribe(() => read("subscriber"));
+      stack.addBlocker(() => read("blocker") >= 0);
+      const loadFn = vi.fn(() => read("loadFn"));
+      const onResolved = vi.fn();
+      const [open, setOpen] = createSignal(true);
+      const { StackProvider, AppHost, AppLayer } = createStackHook({
+        stack: "modal",
+      });
+      const view = render(() => (
+        <StackProvider client={client}>
+          <AppHost />
+          <AppLayer
+            options={{
+              key: ["k"],
+              loadFn,
+              validate: (input) => (read("validate"), input),
+              component: () => <p>{read("component")}</p>,
+            }}
+            open={open()}
+            payload={1}
+            onResolved={onResolved}
+          />
+        </StackProvider>
+      ));
+      await wait();
+      return { stack, setSignal, setOpen, loadFn, onResolved, view };
+    }
+
+    it("do not open it again when they change after the answer", async () => {
+      for (const place of places) {
+        const { stack, setSignal, loadFn, onResolved, view } = await run(place);
+        await stack.dismiss(stack.find(["k"])!, "yes" as never);
+        await wait();
+        expect(onResolved.mock.calls, place).toEqual([["yes"]]);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        view.unmount();
+      }
+    });
+
+    it("change nothing before the answer", async () => {
+      for (const place of places) {
+        const { stack, setSignal, loadFn, onResolved, view } = await run(place);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        expect(onResolved, place).not.toHaveBeenCalled();
+        view.unmount();
+      }
+    });
+
+    it("`open` computed from a signal: only a change of its value counts", async () => {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      const [count, setCount] = createSignal(1);
+      const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+      const view = render(() => (
+        <StackProvider client={client}>
+          <AppLayer options={{ key: ["k"] }} open={count() > 0} payload={1} />
+        </StackProvider>
+      ));
+      const layers = async (next: number) => {
+        setCount(next);
+        await wait();
+        return stack.getSnapshot().length;
+      };
+      expect(await layers(2)).toBe(1);
+      await stack.dismiss(stack.find(["k"])!, undefined);
+      expect(await layers(3)).toBe(0);
+      expect(await layers(0)).toBe(0);
+      expect(await layers(1)).toBe(1);
+      expect(await layers(0)).toBe(0);
+      view.unmount();
+    });
+
+    it("a change of `open` still closes it and opens it again", async () => {
+      for (const place of places) {
+        const { stack, setSignal, setOpen, view } = await run(place);
+        setOpen(false);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        setOpen(true);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        view.unmount();
+      }
+    });
   });
 
   it("two show the same layer: it stays until the last one lets go", async () => {

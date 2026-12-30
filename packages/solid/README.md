@@ -16,7 +16,7 @@ The Solid adapter for Layers — open any layer from anywhere and `await` a type
 
 `bun add @stainless-code/solid-layers`
 
-**Peer:** `solid-js` (`>=1.6.0`)
+**Peer:** `solid-js` (`^1.6.0`, not Solid 2 yet)
 
 ## Taste
 

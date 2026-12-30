@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, mock } from "bun:test";
 
 // Minimal Angular signals stub — signal() + effect() without an injection
-// context. effect() runs immediately + registers cleanup via its callback arg.
+// context. effect() runs immediately; DestroyRef collects the cleanups.
 const cleanups: Array<() => void> = [];
 const injectionRegistry = new Map<unknown, unknown>();
 
@@ -16,7 +16,11 @@ mock.module("@angular/core", () => ({
   InjectionToken,
   DestroyRef,
   ViewContainerRef,
+  untracked: <T>(fn: () => T): T => fn(),
   inject: <T>(token: InjectionToken<T>): T => {
+    if ((token as unknown) === DestroyRef) {
+      return { onDestroy: (fn: () => void) => cleanups.push(fn) } as T;
+    }
     if (!injectionRegistry.has(token)) {
       throw new Error(`No provider for ${token.description}`);
     }
@@ -45,11 +49,7 @@ mock.module("@angular/core", () => ({
     });
     return sig;
   },
-  effect: (fn: (onCleanup: (cleanup: () => void) => void) => void) => {
-    fn((cleanup) => {
-      cleanups.push(cleanup);
-    });
-  },
+  effect: (fn: () => void) => fn(),
 }));
 
 let injectLayer: typeof import("./index").injectLayer;
@@ -198,6 +198,25 @@ describe("useStack (angular)", () => {
     client.open({ key: ["a"], payload: 1, stack: "confirm" });
     expect(layer()).toHaveLength(1);
     expect(layer()[0]?.payload).toBe(1);
+  });
+});
+
+describe("useLayerGroup (angular)", () => {
+  it("scope and gcTime take effect", async () => {
+    const { LAYER_CLIENT, useLayerGroup } = await import("./index");
+    const client = new LayerClient();
+    injectionRegistry.set(LAYER_CLIENT, client);
+    injectionRegistry.set(DestroyRef, { onDestroy: () => {} });
+    const group = useLayerGroup({ stackId: "p", layerId: "1" } as never, {
+      scope: { strategy: "serial" },
+      gcTime: 10_000,
+    });
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+    injectionRegistry.clear();
   });
 });
 

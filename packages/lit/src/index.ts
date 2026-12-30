@@ -913,6 +913,9 @@ export class LayerGroupController<
     this.#rootProps = call.root;
     this.#stackId = childStackId(call, options?.name);
 
+    // The group sets the options of the stack, so it comes before the first read.
+    if (client) this.#init(client);
+
     // Same shared-resolve shape as LayerController: one lazy context consumer,
     // then bindClient + requestUpdate so outlet() does not depend on #states
     // coincidentally re-rendering the host.
@@ -925,9 +928,7 @@ export class LayerGroupController<
       deferClient,
     );
 
-    if (client) {
-      this.#init(client);
-    } else if (isElementHost(host)) {
+    if (!client && isElementHost(host)) {
       resolveClientLazy(host, undefined, (c) => {
         if (this.#group === null) {
           this.#init(c);
@@ -941,7 +942,7 @@ export class LayerGroupController<
         this.#states.bindClient(c);
         this.#host.requestUpdate();
       });
-    } else {
+    } else if (!client) {
       throw new Error(
         "[layers/lit] useLayerGroup needs an explicit `client` or a LitElement host so context can resolve.",
       );
@@ -1448,7 +1449,10 @@ export class AppHostElement extends LitElement {
 export interface AppLayerProps<P, R = unknown> {
   /** Layer definition with the stack supplied by the factory. */
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
-  /** Controlled visibility. `true` opens the layer; `false` dismisses it. */
+  /**
+   * Controlled visibility. `true` opens the layer; `false` dismisses it. A layer that was
+   * closed another way stays closed until this was `false`.
+   */
   open: boolean;
   payload: P;
   /**
@@ -1478,9 +1482,11 @@ export class AppLayerController<
 > implements ReactiveController {
   #client: LayerClient | undefined;
   #stackId: string;
-  #opened = false;
   #connected = false;
-  #pendingOpen: Promise<R> | null = null;
+  /**
+   * What the current `open: true` has opened. It stays set when that layer is gone:
+   * hosts assign `.open` on every render, and only `false` lets it open again.
+   */
   #mine: Opened<P, R> | null = null;
 
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
@@ -1525,18 +1531,22 @@ export class AppLayerController<
 
   hostDisconnected(): void {
     this.#connected = false;
-    if (!this.#opened || !this.#client) return;
+    // A layer that is gone does not come back because its host moves.
+    if (!this.#mine?.layer?.left.settled) this.#letGo();
+  }
+
+  #letGo(opts?: { final: boolean }): void {
     const mine = this.#mine;
-    const pending = this.#pendingOpen;
-    this.#opened = false;
-    this.#pendingOpen = null;
-    if (pending && mine?.layer) mine.stack.release(mine.layer, this);
+    this.#mine = null;
+    if (mine?.layer) mine.stack.release(mine.layer, this, opts);
   }
 
   #sync(): void {
     if (!this.#client) return;
-    if (this.#open && !this.#opened) {
-      this.#opened = true;
+    if (!this.#open) {
+      this.#letGo({ final: true });
+    } else if (!this.#mine && this.#connected) {
+      // Nothing would close the layer of a removed host. It opens on reconnect.
       const stack = this.#client.getStack(
         this.#stackId,
       ) as unknown as LayerStack<P, R>;
@@ -1548,33 +1558,15 @@ export class AppLayerController<
         owner: this,
       });
       mine.layer = layer;
-      const pending = layer.promise.promise;
-      if (this.#opened && this.#mine === mine) {
-        this.#pendingOpen = pending;
-      } else {
-        // Closed while it opened, before `mine.layer` was set.
-        stack.release(layer, this, { final: true });
-      }
+      // Closed while it opened, before `mine.layer` was set.
+      if (this.#mine !== mine) stack.release(layer, this, { final: true });
       void layer.left.promise.then((answer) => {
-        if (!answer || this.#pendingOpen !== pending) return;
-        this.#opened = false;
-        this.#pendingOpen = null;
-        this.onResolved?.(answer.response);
+        if (answer && this.#mine === mine) this.onResolved?.(answer.response);
       });
-      pending.catch((error: unknown) => {
-        // A failed load stays mounted, and closing must still dismiss it.
-        if (!stack.getLayer(layer.id)) mine.layer = undefined;
+      layer.promise.promise.catch((error: unknown) => {
         // Real errors stay unhandled rejections, as with `void open()`.
         if (!isLayerCancelledError(error)) throw error;
-        // `#opened` stays set: hosts assign `.open` on every render, and a
-        // cancelled layer must not come back until `.open` was `false`.
-        if (this.#pendingOpen === pending) this.#pendingOpen = null;
       });
-    } else if (!this.#open && this.#opened) {
-      const layer = this.#mine?.layer;
-      if (layer) this.#mine?.stack.release(layer, this, { final: true });
-      this.#opened = false;
-      this.#pendingOpen = null;
     }
   }
 }

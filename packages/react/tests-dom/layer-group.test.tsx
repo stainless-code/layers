@@ -5,6 +5,7 @@ import {
   StackProvider,
   useLayerGroup,
 } from "@stainless-code/react-layers";
+import type { LayerGroup } from "@stainless-code/react-layers";
 import {
   cleanup,
   fireEvent,
@@ -12,7 +13,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { Fragment, StrictMode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
   cleanup();
@@ -136,5 +138,44 @@ describe("React adapter — useLayerGroup", () => {
     fireEvent.click(await screen.findByText("Done"));
 
     await expect(childPending.current).resolves.toBe("done");
+  });
+});
+
+describe("React adapter — useLayerGroup options", () => {
+  it.each([
+    ["plain", Fragment],
+    ["StrictMode", StrictMode],
+  ])("scope and gcTime take effect (%s)", async (_, Mode) => {
+    const client = new LayerClient();
+    let group!: LayerGroup;
+    function Parent({ call }: LayerComponentProps<number>) {
+      group = useLayerGroup(call, {
+        scope: { strategy: "serial" },
+        gcTime: 10_000,
+      });
+      return null;
+    }
+    client.open({ stack: "p", key: ["p"], payload: 0, component: Parent });
+    render(
+      <Mode>
+        <StackProvider client={client}>
+          <StackOutlet stack="p" />
+        </StackProvider>
+      </Mode>,
+    );
+    const wait = () => new Promise((r) => setTimeout(r, 20));
+    await wait();
+    const stack = client.getStack(group.stackId);
+    const loadFn = vi.fn(() => "data");
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n, loadFn });
+    await wait();
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+
+    loadFn.mockClear();
+    await stack.cancelAll();
+    void group.open({ key: ["c"], payload: 3, loadFn });
+    expect(stack.getSnapshot()[0]?.data).toBe("data");
+    expect(loadFn).not.toHaveBeenCalled();
   });
 });

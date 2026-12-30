@@ -1499,6 +1499,84 @@ describe("LayerStack — owner and release", () => {
       }
   });
 
+  it("shows the content of the one that opened it last and still shows it", async () => {
+    const { stack, open } = setup();
+    const [a, b, c] = [{}, {}, {}];
+    const layer = open(a, 1, true);
+    open(b, 2, true);
+    open(c, 3, true);
+    stack.release(layer, b);
+    expect(stack.getSnapshot()[0]?.payload).toBe(3);
+    stack.release(layer, c, { final: true });
+    expect(stack.getSnapshot()[0]?.payload).toBe(1);
+    open(b, 4, true);
+    open(a, 5, true);
+    stack.release(layer, a);
+    expect(stack.getSnapshot()[0]?.payload).toBe(4);
+    stack.release(layer, b);
+    await tick();
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("a change by anybody else stays, whoever lets go afterwards", () => {
+    const upload = () => {
+      const stack = new LayerStack<{ by: string; pct: number }, void>("s");
+      const owners = { a: {}, b: {}, c: {} };
+      const show = (by: keyof typeof owners, pct: number) =>
+        stack.open({
+          key: ["k"],
+          payload: { by, pct },
+          owner: owners[by],
+          upsert: true,
+        });
+      const layer = show("a", 40);
+      const leave = (by: keyof typeof owners) => {
+        stack.release(layer, owners[by]);
+        return layer.state.payload;
+      };
+      const change = {
+        update: () => stack.update(layer, { pct: 90 }),
+        upsert: () =>
+          void stack.open({
+            key: ["k"],
+            payload: { by: "handle", pct: 90 },
+            upsert: true,
+          }),
+      };
+      return { show, leave, change };
+    };
+    for (const how of ["update", "upsert"] as const) {
+      const two = upload();
+      two.show("b", 0);
+      two.change[how]();
+      expect(two.leave("b").pct, how).toBe(90);
+
+      // Changed before the third one came: its own content goes, the change stays.
+      const three = upload();
+      three.show("b", 0);
+      three.change[how]();
+      three.show("c", 10);
+      expect(three.leave("c").pct, how).toBe(90);
+      expect(three.leave("b").pct, how).toBe(90);
+
+      // Changed while the third one is shown, and the middle one leaves first.
+      const middle = upload();
+      middle.show("b", 0);
+      middle.show("c", 10);
+      middle.change[how]();
+      expect(middle.leave("b").pct, how).toBe(90);
+      expect(middle.leave("c").pct, how).toBe(90);
+
+      // Changed, and the middle one leaves under the third one.
+      const under = upload();
+      under.show("b", 0);
+      under.change[how]();
+      under.show("c", 10);
+      expect(under.leave("b"), how).toEqual({ by: "c", pct: 10 });
+      expect(under.leave("c").pct, how).toBe(90);
+    }
+  });
+
   it("refused, it can be opened and closed again by the same or another owner", async () => {
     for (const final of [true, false])
       for (const again of ["same", "other"]) {
@@ -1534,6 +1612,24 @@ describe("LayerStack — owner and release", () => {
       expect(asked).toHaveBeenCalledTimes(again === "same" ? 1 : 0);
       expect(stack.getSnapshot()).toHaveLength(again === "same" ? 0 : 1);
     }
+  });
+
+  it("taken back by a subscriber during the notification, it can be released again", async () => {
+    const { stack, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(() => (asked(), true));
+    const stop = stack.subscribe(() => {
+      if (!layer.state.dismissing) return;
+      stop();
+      open(a, 0, true);
+    });
+    stack.release(layer, a);
+    expect(layer.state.dismissing).toBe(false);
+    stack.release(layer, a);
+    await tick();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(stack.getSnapshot()).toHaveLength(0);
   });
 
   it("told to close and refused, a later unmount is taken back as usual", async () => {

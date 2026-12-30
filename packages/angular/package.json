@@ -54,6 +54,7 @@
     "test": "bun test --isolate ./src",
     "test:coverage": "bun test ./src --coverage --coverage-threshold=0.75",
     "test:dom": "vitest run",
+    "test:lowest": "bun tests-lowest/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
