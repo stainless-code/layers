@@ -28,6 +28,7 @@
     "check:links": "lychee --config lychee.toml \"**/*.md\"",
     "check:pack": "bun run --filter '*' check:pack",
     "check:readmes": "bun scripts/check-readmes.ts",
+    "check:require": "node scripts/check-require.cjs",
     "clean": "git clean -xdf -e .env",
     "docs:api": "bun apps/docs/scripts/rewrite-api-links.ts --clean && typedoc && bun apps/docs/scripts/rewrite-api-links.ts",
     "docs:audit": "bun run --filter '@stainless-code/layers-docs' audit",

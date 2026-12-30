@@ -35,12 +35,14 @@
     ".": {
       "@stainless-code/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs"
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
     },
     "./production": {
       "@stainless-code/source": "./src/production.ts",
       "types": "./dist/production/index.d.mts",
-      "import": "./dist/production/index.mjs"
+      "import": "./dist/production/index.mjs",
+      "default": "./dist/production/index.mjs"
     },
     "./package.json": "./package.json"
   },
