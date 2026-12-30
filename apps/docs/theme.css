@@ -207,6 +207,33 @@ body {
   letter-spacing: 0;
 }
 
+/* Blume writes the name of a language only after its script has run. */
+.prose pre[data-language="ts"]::before {
+  content: "TypeScript";
+}
+
+.prose pre[data-language="js"]::before {
+  content: "JavaScript";
+}
+
+.prose
+  pre:is(
+    [data-language="tsx"],
+    [data-language="css"],
+    [data-language="html"]
+  )::before {
+  text-transform: uppercase;
+}
+
+.prose
+  pre:is(
+    [data-language="vue"],
+    [data-language="svelte"],
+    [data-language="text"]
+  )::before {
+  text-transform: capitalize;
+}
+
 /* Small text in a box stands on a plate: the lines of the paper would run through it. */
 .blume-table-scroll,
 main details.rounded-blume.border,
