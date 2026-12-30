@@ -173,6 +173,32 @@ const parentOptions = layerOptions<{ title: string }, boolean>({
 });
 
 describe("Vue adapter — useLayerGroup", () => {
+  it("scope and gcTime take effect", () => {
+    const client = new LayerClient();
+    let group!: ReturnType<typeof useLayerGroup>;
+    const call = { stackId: "p", layerId: "1" } as never;
+    const options = { scope: { strategy: "serial" }, gcTime: 10_000 } as const;
+    const Child = defineComponent({
+      setup() {
+        group = useLayerGroup(call, options);
+        return () => null;
+      },
+    });
+    mount(
+      defineComponent({
+        setup() {
+          provideLayerClient(client);
+          return () => h(Child);
+        },
+      }),
+    );
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+  });
+
   it("opens a nested layer through group.Outlet", async () => {
     const client = new LayerClient();
 

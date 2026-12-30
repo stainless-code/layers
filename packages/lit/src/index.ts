@@ -913,6 +913,9 @@ export class LayerGroupController<
     this.#rootProps = call.root;
     this.#stackId = childStackId(call, options?.name);
 
+    // The group sets the options of the stack, so it comes before the first read.
+    if (client) this.#init(client);
+
     // Same shared-resolve shape as LayerController: one lazy context consumer,
     // then bindClient + requestUpdate so outlet() does not depend on #states
     // coincidentally re-rendering the host.
@@ -925,9 +928,7 @@ export class LayerGroupController<
       deferClient,
     );
 
-    if (client) {
-      this.#init(client);
-    } else if (isElementHost(host)) {
+    if (!client && isElementHost(host)) {
       resolveClientLazy(host, undefined, (c) => {
         if (this.#group === null) {
           this.#init(c);
@@ -941,7 +942,7 @@ export class LayerGroupController<
         this.#states.bindClient(c);
         this.#host.requestUpdate();
       });
-    } else {
+    } else if (!client) {
       throw new Error(
         "[layers/lit] useLayerGroup needs an explicit `client` or a LitElement host so context can resolve.",
       );

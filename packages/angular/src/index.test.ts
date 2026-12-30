@@ -201,6 +201,25 @@ describe("useStack (angular)", () => {
   });
 });
 
+describe("useLayerGroup (angular)", () => {
+  it("scope and gcTime take effect", async () => {
+    const { LAYER_CLIENT, useLayerGroup } = await import("./index");
+    const client = new LayerClient();
+    injectionRegistry.set(LAYER_CLIENT, client);
+    injectionRegistry.set(DestroyRef, { onDestroy: () => {} });
+    const group = useLayerGroup({ stackId: "p", layerId: "1" } as never, {
+      scope: { strategy: "serial" },
+      gcTime: 10_000,
+    });
+    const stack = client.getStack(group.stackId);
+    for (const n of [1, 2]) void group.open({ key: ["c"], payload: n });
+    expect(stack.options.gcTime).toBe(10_000);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual([1]);
+    expect(stack.getQueuedSnapshot().map((l) => l.payload)).toEqual([2]);
+    injectionRegistry.clear();
+  });
+});
+
 describe("provideLayerClient (angular)", () => {
   it("defines LAYER_CLIENT injection token", () => {
     expect(LAYER_CLIENT).toBeDefined();
