@@ -365,11 +365,12 @@ export function useStackHandles(
 /** Tells which inputs a component takes, by their public name. */
 function acceptedInputs(component: Type<unknown>): (input: string) => boolean {
   // Angular's reflection leaves out the inputs of host directives, so a component
-  // that has some gets every prop.
+  // that has some gets every prop, and so does one that cannot be read. The worst
+  // case is a log message (NG0303), not a dialog without content.
   const { ɵcmp } = component as { ɵcmp?: { hostDirectives?: unknown } };
-  if (ɵcmp?.hostDirectives) return () => true;
-  const inputs = reflectComponentType(component)?.inputs ?? [];
-  const names = new Set(inputs.map((input) => input.templateName));
+  const mirror = reflectComponentType(component);
+  if (!mirror || !ɵcmp || ɵcmp.hostDirectives) return () => true;
+  const names = new Set(mirror.inputs.map((input) => input.templateName));
   return (input) => names.has(input);
 }
 

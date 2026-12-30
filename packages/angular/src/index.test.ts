@@ -10,6 +10,8 @@ class InjectionToken<_T> {
 }
 
 class DestroyRef {}
+/** What Angular's reflection says about the component under test. */
+let mirror: { inputs: Array<{ templateName: string }> } | null = null;
 class ViewContainerRef {}
 
 mock.module("@angular/core", () => ({
@@ -17,7 +19,7 @@ mock.module("@angular/core", () => ({
   DestroyRef,
   ViewContainerRef,
   untracked: <T>(fn: () => T): T => fn(),
-  reflectComponentType: () => null,
+  reflectComponentType: () => mirror,
   inject: <T>(token: InjectionToken<T>): T => {
     if ((token as unknown) === DestroyRef) {
       return { onDestroy: (fn: () => void) => cleanups.push(fn) } as T;
@@ -199,6 +201,33 @@ describe("useStack (angular)", () => {
     client.open({ key: ["a"], payload: 1, stack: "confirm" });
     expect(layer()).toHaveLength(1);
     expect(layer()[0]?.payload).toBe(1);
+  });
+});
+
+describe("renderStack (angular)", () => {
+  it("gives every prop when it cannot tell which inputs a component has", async () => {
+    const { renderStack } = await import("./index");
+    const payloadOnly = { inputs: [{ templateName: "payload" }] };
+    const all = 8;
+    for (const [ɵcmp, reflected, expected] of [
+      [{}, payloadOnly, 1],
+      [undefined, payloadOnly, all],
+      [{}, null, all],
+      [{ hostDirectives: [{}] }, payloadOnly, all],
+    ] as const) {
+      mirror = reflected as typeof mirror;
+      const client = new LayerClient();
+      injectionRegistry.set(LAYER_CLIENT, client);
+      const component = Object.assign(class {}, ɵcmp && { ɵcmp });
+      void client.open({ key: ["k"], payload: 1, component });
+      const set = new Set<string>();
+      const ref = {
+        setInput: (name: string) => set.add(name),
+        destroy: () => {},
+      };
+      renderStack({ createComponent: () => ref } as never);
+      expect(set.size).toBe(expected);
+    }
   });
 });
 
