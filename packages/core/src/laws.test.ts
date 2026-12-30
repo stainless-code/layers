@@ -224,7 +224,8 @@ describe("the rules of Layers", () => {
         new URL(`../../../${place}`, import.meta.url),
         "utf8",
       );
-      expect(text.replace(/\s+/g, " ")).toContain(words);
+      // A sentence in a doc comment may go on after the `*` of the next line.
+      expect(text.replace(/\s+(\* )?/g, " ")).toContain(words);
     }
   });
 });
