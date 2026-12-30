@@ -2348,6 +2348,27 @@ describe("one question at a time", () => {
     expect(stack.getSnapshot()).toEqual([]);
   });
 
+  it("a blocker further up is never skipped, in one stack or in two", async () => {
+    for (const same of [true, false]) {
+      const first = new LayerStack<number, string>("s");
+      const second = same ? first : new LayerStack<number, string>("t");
+      const a = first.open({ key: ["a"], payload: 1 });
+      const b = second.open({ key: ["b"], payload: 1 });
+      a.addBlocker(() => {
+        void second.dismiss(b, "from a");
+        return false;
+      });
+      b.addBlocker(() => {
+        void first.dismiss(a, "from b");
+        return false;
+      });
+      expect(await first.dismiss(a, "first")).toBe(false);
+      await new Promise((r) => setTimeout(r));
+      expect(first.getLayer(a.id)).toBe(a);
+      expect(second.getLayer(b.id)).toBe(b);
+    }
+  });
+
   it("a blocker that closes its own layer doesn't wait for itself; the others are asked", async () => {
     for (const all of [false, true])
       for (const other of [undefined, true, false]) {

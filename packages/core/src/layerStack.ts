@@ -49,6 +49,10 @@ interface Asking {
   outer?: Asking;
 }
 
+/** While a blocker is being called: its layer, and who was asked on the way there. In one
+ * place for all stacks, as a blocker may close a layer of another one. */
+let asking: Asking | undefined;
+
 /**
  * Manages the ordered layers for one surface.
  * Snapshots retain their references across batched notifications until their contents change.
@@ -85,8 +89,6 @@ export class LayerStack<
       layer.setPartial({ phase: "dismissed", transition: "settled" }),
   });
   #blockers = new Set<StackBlockerFn>();
-  /** While a blocker is being called: its layer, and who was asked on the way there. */
-  #asking?: Asking;
   /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
   #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
@@ -436,14 +438,16 @@ export class LayerStack<
   }
 
   #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
-    // A listener that runs while a blocker is called is not the blocker. And a blocker may
-    // close another layer, whose blocker closes this one.
-    let asking = this.#asking;
-    while (asking && (asking.layer !== layer || asking.depth !== listening))
-      asking = asking.outer;
-    if (asking) {
+    // A listener that runs while a blocker is called is not the blocker.
+    if (asking?.layer === layer && asking.depth === listening) {
       // A blocker closes the layer itself. If it joined, it would wait for its own answer.
       return this.#guardedDismiss(layer, r, asking.blockers);
+    }
+    // A blocker closes a layer whose own blocker is still deciding, further up: that one is
+    // neither waited for, as it waits for this one, nor skipped, as it may say no.
+    for (let up = asking?.outer; up; up = up.outer) {
+      if (up.layer === layer && up.depth === listening)
+        return Promise.resolve(false);
     }
     if (layer.dismissPending) {
       return layer.dismissPending;
@@ -551,14 +555,14 @@ export class LayerStack<
 
   #ask(
     check: () => boolean | Promise<boolean>,
-    asking: Pick<Asking, "layer" | "blockers">,
+    question: Pick<Asking, "layer" | "blockers">,
   ): boolean | Promise<boolean> {
-    const outer = this.#asking;
-    this.#asking = { ...asking, depth: listening, outer };
+    const outer = asking;
+    asking = { ...question, depth: listening, outer };
     try {
       return check();
     } finally {
-      this.#asking = outer;
+      asking = outer;
     }
   }
 
