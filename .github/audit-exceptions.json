@@ -16,5 +16,11 @@
     "package": "parse5",
     "reason": "Only compiles the devtools panel, from our own source, through babel-preset-solid. The fix is in parse5 8, which it doesn't accept.",
     "expires": "2027-03-02"
+  },
+  {
+    "id": "GHSA-mrhx-c7xc-m3w5",
+    "package": "zod",
+    "reason": "Zod 3 is only in a type test of react-layers, which never runs it, and has no fixed version. Many apps still use it, so the types of `layerOptions` are tested with it.",
+    "expires": "2027-03-31"
   }
 ]
