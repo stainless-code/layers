@@ -684,11 +684,14 @@ export function createStackHook<HostProps extends object = object>(
         const layer = stack.open({
           ...optionsRef.current,
           payload: payloadRef.current,
+          owner: openedRef,
         });
         mine.layer = layer;
         void layer.left.promise.then((answer) => {
           // No answer, or a newer open has taken over.
           if (!answer || latestRef.current !== mine) return;
+          // Closed or unmounted here, while another one shows the layer.
+          if (!stack.owns(layer, openedRef)) return;
           openedRef.current = null;
           onResolvedRef.current?.(answer.response);
         });
@@ -701,9 +704,7 @@ export function createStackHook<HostProps extends object = object>(
         });
       } else if (!open && openedRef.current) {
         const { stack, layer } = openedRef.current;
-        if (layer) {
-          stack.dismiss(layer, undefined as R);
-        }
+        if (layer) stack.release(layer, openedRef, { final: true });
         openedRef.current = null;
       }
     }, [open]);
@@ -712,9 +713,7 @@ export function createStackHook<HostProps extends object = object>(
       () => () => {
         if (openedRef.current) {
           const { stack, layer } = openedRef.current;
-          if (layer) {
-            stack.dismiss(layer, undefined as R);
-          }
+          if (layer) stack.release(layer, openedRef);
           openedRef.current = null;
         }
       },

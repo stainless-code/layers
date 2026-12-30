@@ -1309,6 +1309,276 @@ describe("LayerStack — upsert after a failed load", () => {
   });
 });
 
+describe("LayerStack — owner and release", () => {
+  const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+  function setup(strategy: "serial" | "parallel" = "parallel") {
+    const stack = new LayerStack<number, string | undefined>("s", {
+      scope: { strategy },
+    });
+    const gate = deferred<boolean>();
+    const asked = mock(() => gate.promise);
+    const open = (owner: object | undefined, payload = 0, upsert = false) =>
+      stack.open({ key: ["k"], payload, owner, upsert });
+    return { stack, gate, asked, open };
+  }
+
+  it("only who shows it can let go; without blockers the layer leaves at once", async () => {
+    const { stack, open } = setup("serial");
+    const [a, b] = [{}, {}];
+    const mounted = open(a);
+    const waiting = open(b);
+    stack.release(waiting, a);
+    stack.release(mounted, b);
+    await tick();
+    expect(stack.getSnapshot()).toHaveLength(1);
+    stack.release(waiting, b);
+    expect(stack.getQueuedSnapshot()).toHaveLength(0);
+    stack.release(mounted, a);
+    expect(open(a)).not.toBe(mounted);
+    expect(await mounted.promise.promise).toBeUndefined();
+  });
+
+  it("opened again by an owner in the same tick: it stays and nobody is asked", async () => {
+    for (const upsert of [true, false]) {
+      const { stack, asked, open } = setup();
+      const [a, b] = [{}, {}];
+      const layer = open(a, 1);
+      layer.addBlocker(asked);
+      stack.release(layer, a);
+      expect(layer.state.dismissing).toBe(true);
+      const next = upsert ? b : a;
+      expect(open(next, 2, upsert)).toBe(layer);
+      expect(stack.owns(layer, next)).toBe(true);
+      expect(stack.owns(layer, upsert ? a : b)).toBe(false);
+      expect(layer.state).toMatchObject({ dismissing: false, payload: 2 });
+      await tick();
+      expect(asked).not.toHaveBeenCalled();
+      expect(layer.state.phase).toBe("active");
+    }
+  });
+
+  it("opened again while a blocker decides: the answer changes nothing", async () => {
+    const { stack, gate, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(asked);
+    const second = mock(() => true);
+    layer.addBlocker(second);
+    stack.release(layer, a);
+    await tick();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(open(a, 0, true)).toBe(layer);
+    await tick();
+    const { state } = layer;
+    gate.resolve(true);
+    await tick();
+    expect(layer.state).toBe(state);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("released, opened and released again in one tick: it leaves", async () => {
+    const { stack, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(() => true);
+    stack.release(layer, a);
+    open(a, 0, true);
+    stack.release(layer, a);
+    await tick();
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("released and closed by force in one tick: no blocker is asked", async () => {
+    const { stack, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(asked);
+    stack.release(layer, a);
+    void stack.dismiss(layer, "yes", { force: true });
+    await tick();
+    expect(asked).not.toHaveBeenCalled();
+    expect(await layer.promise.promise).toBe("yes");
+  });
+
+  it("the withdrawn question does not disturb the next one", async () => {
+    const { stack, gate, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(asked);
+    stack.release(layer, a);
+    open(a);
+    stack.release(layer, a);
+    await tick();
+    expect(layer.state.dismissing).toBe(true);
+    const dismissed = stack.dismiss(layer, "yes");
+    await tick();
+    expect(asked).toHaveBeenCalledTimes(1);
+    gate.resolve(true);
+    expect(await dismissed).toBe(true);
+  });
+
+  it("without upsert, an open reuses only what this owner released, with this key", async () => {
+    const { stack, gate, asked, open } = setup();
+    const a = {};
+    const openAs = (owner: object, key: string) =>
+      stack.open({ key: [key], payload: 0, owner, exitingDelay: 10_000 });
+    const layer = openAs(a, "k");
+    layer.addBlocker(asked);
+    expect(openAs(a, "k")).not.toBe(layer);
+    stack.release(layer, a);
+    expect(open({})).not.toBe(layer);
+    expect(openAs(a, "other")).not.toBe(layer);
+    gate.resolve(true);
+    await tick();
+    expect(layer.state.transition).toBe("exiting");
+    expect(openAs(a, "k")).not.toBe(layer);
+    await stack.cancelAll();
+  });
+
+  it("a waiting layer keeps its place meanwhile, and mounts when it is opened again", async () => {
+    const { stack, gate, asked, open } = setup("serial");
+    const a = {};
+    const first = stack.open({ key: ["first"], payload: 0 });
+    const layer = open(a);
+    const last = stack.open({ key: ["last"], payload: 0 });
+    layer.addBlocker(asked);
+    stack.release(layer, a);
+    await stack.dismiss(first, undefined);
+    expect(stack.getSnapshot()).toHaveLength(0);
+    open(a);
+    expect(stack.getSnapshot().map((l) => l.id)).toEqual([layer.id]);
+    expect(last.state.phase).toBe("queued");
+    gate.resolve(true);
+  });
+
+  it("a dismissal by anybody else is not taken back", async () => {
+    for (const order of ["dismiss first", "release first", "after a veto"]) {
+      const { stack, gate, asked, open } = setup();
+      const a = {};
+      const layer = open(a);
+      if (order === "after a veto") {
+        const stop = layer.addBlocker(() => false);
+        stack.release(layer, a);
+        await tick();
+        stop();
+        expect(layer.state.dismissing).toBe(false);
+      }
+      layer.addBlocker(asked);
+      if (order === "release first") stack.release(layer, a);
+      const dismissed = stack.dismiss(layer, "yes");
+      if (order === "dismiss first") stack.release(layer, a);
+      expect(open(a, 0, true)).toBe(layer);
+      expect(layer.state.dismissing).toBe(true);
+      gate.resolve(true);
+      expect(await dismissed).toBe(true);
+      expect(layer.state.phase).toBe("dismissed");
+    }
+  });
+
+  it("the layer stays until the last owner lets go, in any order and either way", async () => {
+    for (const first of [0, 1] as const)
+      for (const opts of [undefined, { final: true }]) {
+        const { stack, open } = setup("serial");
+        const owners = [{}, {}] as const;
+        const last = owners[1 - first]!;
+        const blocker = mock(() => true);
+        const layer = open(owners[0], 0, true);
+        open(owners[1], 0, true);
+        const next = stack.open({ key: ["next"], payload: 0 });
+        layer.addBlocker(blocker);
+        stack.release(layer, owners[first], opts);
+        await tick();
+        expect(blocker).not.toHaveBeenCalled();
+        expect(stack.owns(layer, owners[first])).toBe(false);
+        expect(stack.owns(layer, last)).toBe(true);
+        stack.release(layer, last, opts);
+        await tick();
+        expect(blocker).toHaveBeenCalledTimes(1);
+        expect(stack.owns(layer, last)).toBe(true);
+        expect(next.state.phase).toBe("active");
+      }
+  });
+
+  it("refused, it can be opened and closed again by the same or another owner", async () => {
+    for (const final of [true, false])
+      for (const again of ["same", "other"]) {
+        const { stack, open } = setup();
+        const a = {};
+        const b = again === "same" ? a : {};
+        let allow = false;
+        const layer = open(a);
+        layer.addBlocker(() => allow);
+        stack.release(layer, a, { final });
+        await tick();
+        expect(layer.state).toMatchObject({
+          phase: "active",
+          dismissing: false,
+        });
+        expect(open(b, 0, true)).toBe(layer);
+        allow = true;
+        stack.release(layer, b, { final });
+        await tick();
+        expect(stack.getSnapshot()).toHaveLength(0);
+      }
+  });
+
+  it("after a final release, another owner keeps the layer, the same one does not", async () => {
+    for (const again of ["same", "other"]) {
+      const { stack, asked, open } = setup();
+      const a = {};
+      const layer = open(a);
+      layer.addBlocker(() => (asked(), true));
+      stack.release(layer, a, { final: true });
+      expect(open(again === "same" ? a : {}, 0, true)).toBe(layer);
+      await tick();
+      expect(asked).toHaveBeenCalledTimes(again === "same" ? 1 : 0);
+      expect(stack.getSnapshot()).toHaveLength(again === "same" ? 0 : 1);
+    }
+  });
+
+  it("told to close and refused, a later unmount is taken back as usual", async () => {
+    const { stack, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    const stop = layer.addBlocker(() => false);
+    stack.release(layer, a, { final: true });
+    await tick();
+    stop();
+    layer.addBlocker(asked);
+    open(a, 0, true);
+    stack.release(layer, a);
+    open(a, 0, true);
+    await tick();
+    expect(asked).not.toHaveBeenCalled();
+    expect(layer.state).toMatchObject({ phase: "active", dismissing: false });
+  });
+
+  it("after a final release, the same owner opens a new layer without upsert", async () => {
+    const { stack, gate, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(asked);
+    stack.release(layer, a, { final: true });
+    expect(open(a)).not.toBe(layer);
+    gate.resolve(true);
+    await tick();
+    expect(layer.state.phase).toBe("dismissed");
+  });
+
+  it("an upsert without an owner takes nothing back", async () => {
+    const { stack, gate, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(asked);
+    stack.release(layer, a);
+    expect(open(undefined, 0, true)).toBe(layer);
+    expect(stack.owns(layer, a)).toBe(true);
+    gate.resolve(true);
+    await tick();
+    expect(layer.state.phase).toBe("dismissed");
+  });
+});
+
 describe("LayerStack — gcTime", () => {
   it("restores data on re-open without re-running loadFn", async () => {
     let loadCalls = 0;
