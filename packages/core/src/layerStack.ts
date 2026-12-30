@@ -360,15 +360,12 @@ export class LayerStack<
     owner: object,
     opts?: { final?: boolean },
   ): void {
-    const shown = [...layer.owners.keys()].at(-1);
+    this.#shareChanges(layer);
     if (!layer.owners.delete(owner)) {
       return;
     }
     if (layer.owners.size > 0) {
-      if (shown === owner) {
-        const payload = [...layer.owners.values()].at(-1) as P;
-        this.#setPayload(layer, payload);
-      }
+      this.#setPayload(layer, [...layer.owners.values()].at(-1) as P);
       return;
     }
     layer.lastOwner = owner;
@@ -387,10 +384,15 @@ export class LayerStack<
       : layer.lastOwner === owner;
   }
 
+  /** A payload that no owner has brought, like a progress, belongs to all of them. */
+  #shareChanges({ owners, state }: Layer<P, R, E, D>): void {
+    if (!Object.is([...owners.values()].at(-1), state.payload)) {
+      for (const owner of owners.keys()) owners.set(owner, state.payload);
+    }
+  }
+
   #takeOver(layer: Layer<P, R, E, D>, owner: object, payload: P): void {
-    // Keep what the one shown so far has patched, in case it is shown again.
-    const shown = [...layer.owners.keys()].at(-1);
-    if (shown) layer.owners.set(shown, layer.state.payload);
+    this.#shareChanges(layer);
     layer.owners.delete(owner);
     layer.owners.set(owner, payload);
     if (layer.released && !(layer.final && layer.lastOwner === owner)) {

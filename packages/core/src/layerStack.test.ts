@@ -1503,15 +1503,12 @@ describe("LayerStack — owner and release", () => {
     const { stack, open } = setup();
     const [a, b, c] = [{}, {}, {}];
     const layer = open(a, 1, true);
-    layer.setPartial({ payload: 11 });
     open(b, 2, true);
     open(c, 3, true);
-    layer.setPartial({ payload: 33 });
     stack.release(layer, b);
-    expect(layer.state.payload).toBe(33);
+    expect(stack.getSnapshot()[0]?.payload).toBe(3);
     stack.release(layer, c, { final: true });
-    // With what was patched while it was the only one.
-    expect(stack.getSnapshot()[0]?.payload).toBe(11);
+    expect(stack.getSnapshot()[0]?.payload).toBe(1);
     open(b, 4, true);
     open(a, 5, true);
     stack.release(layer, a);
@@ -1519,6 +1516,65 @@ describe("LayerStack — owner and release", () => {
     stack.release(layer, b);
     await tick();
     expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("a change by anybody else stays, whoever lets go afterwards", () => {
+    const upload = () => {
+      const stack = new LayerStack<{ by: string; pct: number }, void>("s");
+      const owners = { a: {}, b: {}, c: {} };
+      const show = (by: keyof typeof owners, pct: number) =>
+        stack.open({
+          key: ["k"],
+          payload: { by, pct },
+          owner: owners[by],
+          upsert: true,
+        });
+      const layer = show("a", 40);
+      const leave = (by: keyof typeof owners) => {
+        stack.release(layer, owners[by]);
+        return layer.state.payload;
+      };
+      const change = {
+        update: () => stack.update(layer, { pct: 90 }),
+        upsert: () =>
+          void stack.open({
+            key: ["k"],
+            payload: { by: "handle", pct: 90 },
+            upsert: true,
+          }),
+      };
+      return { show, leave, change };
+    };
+    for (const how of ["update", "upsert"] as const) {
+      const two = upload();
+      two.show("b", 0);
+      two.change[how]();
+      expect(two.leave("b").pct, how).toBe(90);
+
+      // Changed before the third one came: its own content goes, the change stays.
+      const three = upload();
+      three.show("b", 0);
+      three.change[how]();
+      three.show("c", 10);
+      expect(three.leave("c").pct, how).toBe(90);
+      expect(three.leave("b").pct, how).toBe(90);
+
+      // Changed while the third one is shown, and the middle one leaves first.
+      const middle = upload();
+      middle.show("b", 0);
+      middle.show("c", 10);
+      middle.change[how]();
+      expect(middle.leave("b").pct, how).toBe(90);
+      expect(middle.leave("c").pct, how).toBe(90);
+
+      // Changed, and the middle one leaves under the third one.
+      const under = upload();
+      under.show("b", 0);
+      under.change[how]();
+      under.show("c", 10);
+      expect(under.leave("b"), how).toEqual({ by: "c", pct: 10 });
+      expect(under.leave("c").pct, how).toBe(90);
+    }
   });
 
   it("refused, it can be opened and closed again by the same or another owner", async () => {
