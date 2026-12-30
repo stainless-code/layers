@@ -1,0 +1,665 @@
+/**
+ * The rules that always hold in Layers, and the judge that holds one history against them.
+ * The judge reads only facts that anybody outside Layers can see, and knows nothing of how
+ * it works. The players are `play.ts` for the core, and the React adapter's own laws test.
+ * docs/architecture.md § The rules that always hold. Test-only; not published.
+ */
+import { keySignature } from "../src/index";
+import type { LayerStack } from "../src/index";
+
+const ARCHITECTURE = "docs/architecture.md";
+const GLOSSARY = "docs/glossary.md";
+
+/** Each rule, with the words that promise it, and where they are. */
+export const LAWS = {
+  answered: [
+    "resolved by `dismiss`, or rejected by `loadFn` / validation / `cancelAll`",
+    GLOSSARY,
+  ],
+  shown: ["activate when the occupant leaves", ARCHITECTURE],
+  serial: ["one occupying layer at a time", ARCHITECTURE],
+  refused: [
+    "layer stays open; caller re-issues after confirming",
+    ARCHITECTURE,
+  ],
+  asked: ["dedupes to the in-flight promise", ARCHITECTURE],
+  forced: ["`force` wins immediately", ARCHITECTURE],
+  children: ["`cancelAll`s that layer's registered child stacks", ARCHITECTURE],
+  gone: ["a late answer changes nothing", ARCHITECTURE],
+  shared: [
+    "A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it",
+    ARCHITECTURE,
+  ],
+  reached: ["replaces its payload instead of stacking", GLOSSARY],
+  retried: ["loads again, and the call gets its own promise", GLOSSARY],
+  exiting: [
+    "goes straight to `exiting` and stays there until it is removed",
+    ARCHITECTURE,
+  ],
+  watched: ["subscribes to a stack's snapshot", ARCHITECTURE],
+} as const;
+
+export type Law = keyof typeof LAWS;
+
+/** A layer as a subscriber of its stack sees it. `v` is the number in its payload. */
+export interface Seen {
+  id: string;
+  key: string;
+  phase: string;
+  transition: string;
+  dismissing: boolean;
+  v?: number;
+}
+export interface View {
+  mounted: Seen[];
+  waiting: Seen[];
+}
+export type Views = Record<string, View>;
+
+export function viewOf(stack: LayerStack<any, any, any, any>): View {
+  const seen = (s: any): Seen => ({
+    id: s.id,
+    key: keySignature(s.key),
+    phase: s.phase,
+    transition: s.transition,
+    dismissing: s.dismissing,
+    v: s.payload?.v,
+  });
+  return {
+    mounted: stack.getSnapshot().map(seen),
+    waiting: stack.getQueuedSnapshot().map(seen),
+  };
+}
+
+export type Fact =
+  /** `advances`: a layer whose load fails is taken out. */
+  | {
+      is: "stack";
+      stack: string;
+      serial: boolean;
+      advances?: boolean;
+      parent?: string;
+    }
+  /** `open` or `upsert` has returned a promise for `layer`. */
+  | { is: "call"; call: number; layer: string; exit: number }
+  | { is: "settled"; call: number; answer?: unknown; error?: string }
+  | { is: "failed"; layer: string; error: string }
+  /**
+   * Somebody asks `layers` to close. `force` skips blockers, `cancel` rejects, and `byApp`
+   * means that an `AppLayer` has let go, not that somebody wants it closed.
+   */
+  | {
+      is: "close";
+      close: number;
+      layers: string[];
+      answer?: number;
+      force?: boolean;
+      cancel?: boolean;
+      byApp?: boolean;
+      /** `dismissAll` also takes what comes into the stack before it is done. */
+      sweeps?: string;
+    }
+  | { is: "done"; close: number; result?: boolean }
+  | { is: "asked"; ask: number; layer: string; isGone: boolean }
+  | { is: "decided"; ask: number; allow: boolean }
+  | { is: "settle"; layer: string }
+  | { is: "update"; stack: string; key: string; id?: string; v: number }
+  | { is: "upsert"; stack: string; key: string; layer: string; v: number }
+  /** Something that concerns only a layer that has left has changed a stack. */
+  | { is: "ghost"; what: string }
+  /** What a subscriber of `stack` sees. */
+  | { is: "see"; at: number; stack: string; view: View }
+  /** `now` is right after a call, `rest` once nothing is left to run, `end` the last one. */
+  | { is: "now" | "rest" | "end"; at: number; views: Views }
+  /** An `AppLayer` has opened `layer`. If it showed another one, it has let that one go. */
+  | { is: "shows"; app: number; layer: string }
+  /** `isClosed`: it got `open={false}`, and has not just unmounted. */
+  | { is: "lets go"; app: number; isClosed: boolean }
+  | { is: "told"; app: number; answer: unknown };
+
+export interface Broken {
+  law: Law;
+  why: string;
+  /** For `children`: the child was opened after its parent had gone. */
+  isLate?: boolean;
+}
+
+interface Known {
+  stack: string;
+  exit: number;
+  hasWaited: boolean;
+  isMounted: boolean;
+  isLeft: boolean;
+  leftAt?: number;
+  isSettledNow: boolean;
+  isRefused: boolean;
+  isRefusedSinceAlone: boolean;
+  isDropped: boolean;
+  isLate?: boolean;
+}
+type Close = Extract<Fact, { is: "close" }> & {
+  swept: string[];
+  isDone: boolean;
+  result?: boolean;
+};
+interface App {
+  layer: string;
+  isShowing: boolean;
+  gaveUp: Set<string>;
+  told: Set<string>;
+}
+
+/** What a history breaks, in the order in which it does. */
+export function judge(facts: readonly Fact[]): Broken[] {
+  const broken: Broken[] = [];
+  const must = (law: Law, isKept: boolean, why: string, isLate?: boolean) => {
+    if (!isKept) broken.push({ law, why, isLate });
+  };
+
+  const stacks = new Map<string, Extract<Fact, { is: "stack" }>>();
+  const layers = new Map<string, Known>();
+  const views: Views = {};
+  const watched: Views = {};
+  const calls = new Map<
+    number,
+    { layer: string; since: number; settled?: { answer?: unknown } }
+  >();
+  const failures = new Map<string, { layer: string; since: number }>();
+  const closes = new Map<number, Close>();
+  /**
+   * A question is dropped when an `AppLayer` takes the layer back. From outside, another
+   * one may follow each time an `AppLayer` shows the layer again.
+   */
+  const asks = new Map<
+    number,
+    { layer: string; isOpen: boolean; isDropped?: boolean; isOld?: boolean }
+  >();
+  const apps = new Map<number, App>();
+  /** The views of the last time somebody looked, so from before the call that is judged. */
+  let looked: Views = {};
+  let check: (() => void) | undefined;
+
+  const layer = (id: string): Known => {
+    let it = layers.get(id);
+    if (!it) {
+      it = {
+        stack: "",
+        exit: 0,
+        hasWaited: false,
+        isMounted: false,
+        isLeft: false,
+        isSettledNow: false,
+        isRefused: false,
+        isRefusedSinceAlone: false,
+        isDropped: false,
+      };
+      layers.set(id, it);
+    }
+    return it;
+  };
+  const all = (view: View | undefined) => [
+    ...(view?.mounted ?? []),
+    ...(view?.waiting ?? []),
+  ];
+  const find = (id: string) =>
+    all(views[layers.get(id)?.stack ?? ""]).find((s) => s.id === id);
+  /** On screen or waiting, and not leaving. */
+  const isOpen = (id: string) => {
+    const s = find(id);
+    return s !== undefined && s.phase !== "dismissed";
+  };
+  const closesOf = (id: string) =>
+    [...closes.values()].filter(
+      (c) => c.layers.includes(id) || c.swept.includes(id),
+    );
+  const isShownBy = (id: string) =>
+    [...apps.values()].some((a) => a.isShowing && a.layer === id);
+
+  function see(stack: string, view: View, at: number) {
+    const before = views[stack] ?? { mounted: [], waiting: [] };
+    views[stack] = view;
+    for (const s of all(view)) {
+      const it = layer(s.id);
+      if (!it.stack)
+        for (const c of closes.values())
+          if (c.sweeps === stack && !c.isDone) c.swept.push(s.id);
+      it.stack = stack;
+      must("gone", !it.isLeft, `${s.id} is back after it has left`);
+      must(
+        "gone",
+        it.leftAt === undefined || s.phase === "dismissed",
+        `${s.id} was closed, and is ${s.phase} again`,
+      );
+      if (s.phase === "dismissed") {
+        it.leftAt ??= at;
+        // A failed load under `advance` is taken out, and nobody has closed it.
+        must(
+          "exiting",
+          s.transition === "exiting" || it.isDropped,
+          `${s.id} is leaving, and its transition is ${s.transition}`,
+        );
+      }
+    }
+    for (const s of all(before)) {
+      if (all(view).some((n) => n.id === s.id)) continue;
+      const it = layer(s.id);
+      it.isLeft = true;
+      const parent = stacks.get(stack)?.parent;
+      // A child goes with its parent at once, so only the others have a time to keep.
+      const isCut =
+        it.isSettledNow ||
+        it.isDropped ||
+        parent !== undefined ||
+        closesOf(s.id).some((c) => c.cancel);
+      must(
+        "exiting",
+        it.leftAt === undefined || isCut || at - it.leftAt >= it.exit,
+        `${s.id} was removed before its ${it.exit} ms were over`,
+      );
+    }
+    for (const s of view.waiting) layer(s.id).hasWaited = true;
+    for (const s of view.mounted) layer(s.id).isMounted = true;
+    if (!stacks.get(stack)?.serial) return;
+
+    const occupying = view.mounted.filter((s) => s.phase !== "dismissed");
+    must(
+      "serial",
+      occupying.length <= 1,
+      `${occupying.map((s) => s.id).join(" and ")} are both open in ${stack}`,
+    );
+    const stillWaits = (id: string) => view.waiting.some((s) => s.id === id);
+    for (const s of view.mounted) {
+      if (before.mounted.some((b) => b.id === s.id)) continue;
+      const place = before.waiting.findIndex((b) => b.id === s.id);
+      const ahead =
+        place === -1 ? before.waiting : before.waiting.slice(0, place);
+      must(
+        "serial",
+        !ahead.some((b) => stillWaits(b.id)),
+        `${s.id} is shown before ${ahead[0]?.id}, which was opened first`,
+      );
+      must(
+        "serial",
+        place === -1 || view.mounted.length === 1,
+        `${s.id} has waited, and comes in while another one is still there`,
+      );
+    }
+    const kept = view.waiting.filter((s) =>
+      before.waiting.some((b) => b.id === s.id),
+    );
+    must(
+      "serial",
+      kept.every((s, i) => view.waiting[i] === s) &&
+        kept.map((s) => s.id).join() ===
+          before.waiting
+            .filter((b) => stillWaits(b.id))
+            .map((s) => s.id)
+            .join(),
+      `the queue of ${stack} has changed its order`,
+    );
+  }
+
+  /** An answer that somebody gave to `id`, and that no blocker has refused. */
+  function judgeAnswer(law: Law, id: string, answer: unknown, who: string) {
+    const given = closesOf(id).filter((c) => !c.cancel && c.answer === answer);
+    must(
+      law,
+      given.length > 0,
+      `${who} got ${String(answer)} from ${id}, and nobody gave that answer`,
+    );
+    must(
+      "refused",
+      given.length === 0 || given.some((c) => c.result !== false),
+      `${who} got ${String(answer)} from ${id}, and that close was refused`,
+    );
+  }
+
+  function atRest() {
+    for (const [id, { close, layers: aimed, swept, isDone }] of closes) {
+      const isAsking = [...asks.values()].some(
+        (a) =>
+          a.isOpen &&
+          (aimed.includes(a.layer) || swept.includes(a.layer)) &&
+          isOpen(a.layer),
+      );
+      must(
+        "forced",
+        isDone || isAsking,
+        `close ${close} (number ${id}) still waits, and no blocker is being asked about a layer that is open`,
+      );
+    }
+    for (const c of closes.values())
+      for (const id of c.force ? c.layers : [])
+        must(
+          "forced",
+          !isOpen(id),
+          `${id} was closed past its blockers, and is still open`,
+        );
+    for (const [id, it] of layers) {
+      const parent = stacks.get(it.stack)?.parent;
+      const isTaken =
+        it.isDropped ||
+        (parent !== undefined && !isOpen(parent)) ||
+        closesOf(id).some((c) => c.force || c.cancel);
+      must(
+        "refused",
+        !it.isRefused || isTaken || isOpen(id),
+        `a blocker has refused for ${id}, and it is gone`,
+      );
+      it.isRefused = false;
+    }
+    for (const [stack, { parent }] of stacks) {
+      const left = all(views[stack]).filter((s) => s.phase !== "dismissed");
+      must(
+        "children",
+        parent === undefined || isOpen(parent) || left.length === 0,
+        `${parent} has gone, and its child ${left[0]?.id} is still there`,
+        left.every((s) => layer(s.id).isLate),
+      );
+      const last = watched[stack] ?? { mounted: [], waiting: [] };
+      must(
+        "watched",
+        JSON.stringify(last) ===
+          JSON.stringify(views[stack] ?? { mounted: [], waiting: [] }),
+        `a subscriber of ${stack} has not heard of its last change`,
+      );
+    }
+    for (const [app, { layer: id, isShowing, gaveUp }] of apps) {
+      const isWanted = closesOf(id).some((c) => !c.byApp && c.result !== false);
+      must(
+        "shared",
+        !isShowing ||
+          isOpen(id) ||
+          isWanted ||
+          gaveUp.has(id) ||
+          layer(id).isDropped,
+        `AppLayer ${app} shows ${id}, nobody has closed it, and it is gone`,
+      );
+    }
+    for (const id of new Set([...apps.values()].map((a) => a.layer))) {
+      const isAsking = [...asks.values()].some(
+        (a) => a.isOpen && a.layer === id,
+      );
+      must(
+        "shared",
+        isShownBy(id) ||
+          !isOpen(id) ||
+          isAsking ||
+          layer(id).isRefusedSinceAlone,
+        `no AppLayer shows ${id} any more, and it stays open without a question`,
+      );
+    }
+  }
+
+  function atEnd(last: Views) {
+    for (const view of Object.values(last)) {
+      for (const s of view.waiting)
+        must(
+          "shown",
+          false,
+          `${s.id} still waits, though everything was closed`,
+        );
+      for (const s of view.mounted)
+        must(
+          s.phase === "dismissed" ? "exiting" : "refused",
+          false,
+          `${s.id} can't be closed, though every blocker agrees`,
+        );
+    }
+    for (const [id, it] of layers)
+      must(
+        "shown",
+        !it.hasWaited || it.isMounted || closesOf(id).length > 0,
+        `${id} has waited, was never shown, and nobody closed or cancelled it`,
+      );
+    for (const [call, { layer: id, settled }] of calls) {
+      must("answered", !!settled, `call ${call} for ${id} never got an answer`);
+      if (settled && "answer" in settled)
+        judgeAnswer("answered", id, settled.answer, `call ${call}`);
+    }
+  }
+
+  for (const [since, fact] of facts.entries()) {
+    switch (fact.is) {
+      case "stack": {
+        stacks.set(fact.stack, fact);
+        break;
+      }
+      case "call": {
+        calls.set(fact.call, { layer: fact.layer, since });
+        const it = layer(fact.layer);
+        const parent = stacks.get(it.stack)?.parent;
+        it.isLate ??= parent !== undefined && !isOpen(parent);
+        it.exit ||= fact.exit;
+        break;
+      }
+      case "settled": {
+        const call = calls.get(fact.call)!;
+        must("answered", !call.settled, `call ${fact.call} was answered twice`);
+        call.settled = "error" in fact ? {} : { answer: fact.answer };
+        const id = call.layer;
+        const parent = stacks.get(layer(id).stack)?.parent;
+        if (fact.error === "cancelled")
+          must(
+            "answered",
+            closesOf(id).some((c) => c.cancel) ||
+              (parent !== undefined && !isOpen(parent)),
+            `call ${fact.call} for ${id} was cancelled, and nobody cancelled it`,
+          );
+        else if (fact.error) {
+          const failure = failures.get(fact.error);
+          must(
+            "answered",
+            failure?.layer === id,
+            `call ${fact.call} for ${id} failed with ${fact.error}`,
+          );
+          must(
+            "retried",
+            !failure || failure.since > call.since,
+            `call ${fact.call} for ${id} got ${fact.error}, which had failed before the call`,
+          );
+        }
+        break;
+      }
+      case "failed": {
+        failures.set(fact.error, { layer: fact.layer, since });
+        const it = layer(fact.layer);
+        it.isDropped ||= !!stacks.get(it.stack)?.advances;
+        break;
+      }
+      case "close": {
+        closes.set(fact.close, { ...fact, swept: [], isDone: false });
+        break;
+      }
+      case "done": {
+        const close = closes.get(fact.close)!;
+        close.isDone = true;
+        close.result = fact.result;
+        break;
+      }
+      case "asked": {
+        must(
+          "forced",
+          !fact.isGone,
+          `a blocker was asked about ${fact.layer}, which has left`,
+        );
+        must(
+          "asked",
+          ![...asks.values()].some(
+            (a) =>
+              a.isOpen && !a.isOld && a.layer === fact.layer && isOpen(a.layer),
+          ),
+          `a blocker is asked about ${fact.layer} while one is already being asked`,
+        );
+        asks.set(fact.ask, { layer: fact.layer, isOpen: true });
+        // Whoever asks again may get another answer.
+        layer(fact.layer).isRefused = false;
+        break;
+      }
+      case "decided": {
+        const ask = asks.get(fact.ask)!;
+        ask.isOpen = false;
+        if (!fact.allow && !ask.isDropped && isOpen(ask.layer)) {
+          layer(ask.layer).isRefused = true;
+          layer(ask.layer).isRefusedSinceAlone = true;
+        }
+        break;
+      }
+      case "settle": {
+        const s = find(fact.layer);
+        if (s?.phase === "dismissed") layer(fact.layer).isSettledNow = true;
+        break;
+      }
+      case "update": {
+        const { stack, key, id, v } = fact;
+        const view = looked[stack] ?? { mounted: [], waiting: [] };
+        check = () => {
+          const mounted = view.mounted.filter((s) => s.key === key);
+          const target = id
+            ? all(view).find((s) => s.id === id && s.phase !== "dismissed")
+            : mounted.length > 0
+              ? mounted.findLast((s) => s.phase !== "dismissed")
+              : view.waiting.findLast((s) => s.key === key);
+          for (const s of all(views[stack])) {
+            const old = all(view).find((b) => b.id === s.id);
+            const want = s.id === target?.id ? v : old?.v;
+            must(
+              "reached",
+              s.v === want,
+              `an update${id ? ` of ${id}` : ""} to ${v} left ${s.id} at ${s.v}, not ${want}`,
+            );
+          }
+        };
+        break;
+      }
+      case "upsert": {
+        const { stack, key, layer: id, v } = fact;
+        const view = looked[stack];
+        check = () => {
+          const s = all(views[stack]).find((n) => n.id === id);
+          must(
+            "reached",
+            s !== undefined && s.phase !== "dismissed" && s.v === v,
+            `upsert of ${v} returned ${id}, which ${s ? `is ${s.phase} with ${s.v}` : "is gone"}`,
+          );
+          const open = all(view).filter(
+            (b) =>
+              b.key === key &&
+              b.phase !== "dismissed" &&
+              !closesOf(b.id).some((c) => !c.isDone),
+          );
+          must(
+            "reached",
+            open.length === 0 || all(view).some((b) => b.id === id),
+            `upsert put ${id} beside ${open[0]?.id} instead of reusing it`,
+          );
+        };
+        break;
+      }
+      case "ghost": {
+        must("gone", false, fact.what);
+        break;
+      }
+      case "see": {
+        watched[fact.stack] = fact.view;
+        see(fact.stack, fact.view, fact.at);
+        break;
+      }
+      case "now":
+      case "rest":
+      case "end": {
+        for (const [stack, view] of Object.entries(fact.views))
+          see(stack, view, fact.at);
+        looked = { ...views };
+        if (fact.is === "now") {
+          check?.();
+          check = undefined;
+        } else {
+          atRest();
+          if (fact.is === "end") atEnd(fact.views);
+        }
+        break;
+      }
+      case "shows": {
+        const old = apps.get(fact.app);
+        if (old?.isShowing && old.layer !== fact.layer) {
+          // Another one, as when StrictMode mounts twice: nothing said so from outside.
+          closes.set(-since, {
+            is: "close",
+            close: -since,
+            layers: [old.layer],
+            byApp: true,
+            swept: [],
+            isDone: true,
+          });
+          old.isShowing = false;
+          if (!isShownBy(old.layer))
+            layer(old.layer).isRefusedSinceAlone = false;
+        }
+        const app = old ?? {
+          layer: fact.layer,
+          isShowing: true,
+          gaveUp: new Set<string>(),
+          told: new Set<string>(),
+        };
+        app.layer = fact.layer;
+        app.isShowing = true;
+        apps.set(fact.app, app);
+        for (const ask of asks.values())
+          if (ask.layer === fact.layer) ask.isOld = true;
+        // Except by the one that got `open={false}`, which does not take that back.
+        if (
+          !app.gaveUp.has(fact.layer) &&
+          closesOf(fact.layer).every((c) => c.isDone || c.byApp)
+        )
+          for (const ask of asks.values())
+            if (ask.layer === fact.layer && ask.isOpen) {
+              ask.isOpen = false;
+              ask.isDropped = true;
+            }
+        break;
+      }
+      case "lets go": {
+        const app = apps.get(fact.app);
+        if (!app) break;
+        app.isShowing = false;
+        if (fact.isClosed) app.gaveUp.add(app.layer);
+        if (!isShownBy(app.layer)) layer(app.layer).isRefusedSinceAlone = false;
+        break;
+      }
+      case "told": {
+        const app = apps.get(fact.app)!;
+        must(
+          "answered",
+          !app.told.has(app.layer),
+          `AppLayer ${fact.app} was told twice about ${app.layer}`,
+        );
+        app.told.add(app.layer);
+        app.isShowing = false;
+        judgeAnswer("shared", app.layer, fact.answer, `AppLayer ${fact.app}`);
+        break;
+      }
+    }
+  }
+  return broken;
+}
+
+/** What a test prints: the rule, the words that promise it, and how to run the history again. */
+export function report(
+  { law, why }: Broken,
+  history: { setup: unknown; actions: unknown[] },
+  command: string,
+  facts?: readonly Fact[],
+): Error {
+  const [words, place] = LAWS[law];
+  return new Error(
+    [
+      `The rule "${law}" is broken: ${why}.`,
+      `${place} promises: ${words}`,
+      `Setup    ${JSON.stringify(history.setup)}`,
+      ...history.actions.map((a, i) => `Action ${i + 1} ${JSON.stringify(a)}`),
+      `Run it again, with all that happens: LAWS_HISTORY='${JSON.stringify(history)}' ${command}`,
+      ...(facts ?? []).map((fact) => JSON.stringify(fact)),
+    ].join("\n"),
+  );
+}
