@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/react-layers",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "description": "Open dialogs, drawers and toasts from any code and await the answer, in React.",
   "keywords": [
     "await",

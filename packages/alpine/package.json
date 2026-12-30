@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/alpine-layers",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "description": "Open dialogs, drawers and toasts from any code and await the answer, in Alpine.js, with or without a build.",
   "keywords": [
     "alpine",

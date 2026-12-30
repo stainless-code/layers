@@ -12,7 +12,7 @@ keywords:
   - typescript
 metadata:
   library: "@stainless-code/alpine-layers"
-  library_version: "0.2.6"
+  library_version: "0.3.0"
   framework: "alpinejs"
 sources:
   - https://stainless-code.com/layers/frameworks/alpine

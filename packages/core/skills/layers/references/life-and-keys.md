@@ -132,7 +132,7 @@ For a layer that needs nothing, the first type is `void`. Then `open()` is all, 
 - **In Svelte and Alpine,** because the options don’t know the component there.
 - **Without a `component` in the options,** because you [draw the layer yourself](https://stainless-code.com/layers/guides/draw-it-yourself.md) or [without a framework](https://stainless-code.com/layers/frameworks/your-own.md).
 
-**TypeScript says `TS7022` or `TS7023`?** Then a component uses its own handle, such as `useLayer(confirm)` inside of `ConfirmDialog`, and returns something that depends on it. Write what it returns, for example `: ReactNode`. That is needed inside of `memo`, `forwardRef` and Vue’s `defineComponent`, and up to TypeScript 5.4 for every function.
+**TypeScript says `TS7022` or `TS7023`?** Then a component uses its own handle, such as `useLayer(confirm)` inside of `ConfirmDialog`, and returns something that depends on it. Write what it returns: `: ReactNode` in React, `: VNode | null` in Preact. That is needed inside of `memo`, `forwardRef` and Vue’s `defineComponent`, and up to TypeScript 5.4 for every function.
 
 If nobody names the answer, it is `unknown`, and your editor makes you check it. Name the types in one place only: TypeScript doesn’t compare the two.
 

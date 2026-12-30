@@ -11,7 +11,7 @@ keywords:
   - typescript
 metadata:
   library: "@stainless-code/preact-layers"
-  library_version: "0.2.6"
+  library_version: "0.3.0"
   framework: "preact"
 sources:
   - https://stainless-code.com/layers/frameworks/preact
@@ -147,6 +147,8 @@ export default function App() {
 | Get the client                   | `useLayerClient()`                                                               |
 
 They have the same names as in [React](https://stainless-code.com/layers/frameworks/react.md), and what is good to know there counts here too: write the options outside of the component, and leave `call` out of the list of an effect that starts a timer.
+
+When TypeScript says `TS7022` for a component in `memo`, write that it returns `VNode | null`. [Why it asks](https://stainless-code.com/layers/concepts/keys-and-types.md).
 
 <!-- end -->
 
