@@ -219,8 +219,8 @@ export async function play(
     stacks.set(id, stack);
     const { scope } = stack.options;
     const advances = scope?.onLoadError === "advance";
-    const caches = (stack.options.gcTime ?? 0) > 0;
-    tell({ is: "stack", stack: id, serial: !!scope, advances, caches, parent });
+    const keeps = stack.options.gcTime;
+    tell({ is: "stack", stack: id, serial: !!scope, advances, keeps, parent });
     const mine = stack;
     // One that may throw, then the one that looks and acts, then one beside it.
     mine.subscribe(() => boom("subscribe"));
@@ -272,7 +272,8 @@ export async function play(
       );
     const key = ["k", a.key];
     const v = next();
-    const isJudged = a.upsert && !listener && !isNested;
+    const isAlone = !listener && !isNested;
+    const isJudged = a.upsert && isAlone;
     if (isJudged) look("now");
     // Stays empty if `open` throws: the layer is there, and nobody has it.
     const mine: { layer?: AnyLayer } = {};
@@ -284,10 +285,13 @@ export async function play(
         tell({ is: "failed", layer: mine.layer.id, error: error.message });
     };
     const failure = () => new Error(`load#${next()}`);
+    const load = a.load === undefined || a.load === "no" ? undefined : next();
+    const called = () => tell({ is: "loading", load: load! });
     const loadFn =
       a.load === "asks"
         ? ({ signal }: { signal: AbortSignal }) =>
             new Promise<string>((resolve, reject) => {
+              called();
               loads.push({
                 layer: () => mine.layer,
                 end: (ok) => {
@@ -310,6 +314,7 @@ export async function play(
             })
         : a.load === "throws"
           ? ({ signal }: { signal: AbortSignal }) => {
+              called();
               const error = failure();
               // The layer is there once `open` has returned.
               queueMicrotask(() => fail(signal, error));
@@ -341,6 +346,9 @@ export async function play(
       call,
       stack: stack.id,
       isLate,
+      load,
+      isAlone,
+      key: keySignature(key),
       layer: layer.id,
       exit: layer.exitingDelay,
       // A layer that was there keeps its load, unless that one has failed.

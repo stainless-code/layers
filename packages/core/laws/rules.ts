@@ -100,14 +100,15 @@ export type Fact =
       stack: string;
       serial: boolean;
       advances?: boolean;
-      /** A layer that has left keeps its data for the next one with its key. */
-      caches?: boolean;
+      /** For how many ms a layer that has left keeps its data for the next one with its key. */
+      keeps?: number;
       parent?: string;
     }
   /** `open` or `upsert` has returned a promise for `layer`. */
   /**
    * `loads`: its `loadFn` is one that has to run, or the cache has to stand in.
    * `isLate`: the parent of its group had gone already when it was called.
+   * `load` names its `loadFn`. `isAlone`: no subscriber acts in the middle of the call.
    */
   | {
       is: "call";
@@ -117,7 +118,13 @@ export type Fact =
       exit: number;
       loads?: boolean;
       isLate?: boolean;
+      load?: number;
+      isAlone?: boolean;
+      /** The key it was opened with, for a layer that may have left already. */
+      key?: string;
     }
+  /** A `loadFn` is called. */
+  | { is: "loading"; load: number }
   | { is: "settled"; call: number; answer?: unknown; error?: string }
   | { is: "failed"; layer: string; error: string }
   /** A load of `layer`, which has `key`, has returned `data`. */
@@ -187,9 +194,12 @@ export interface Broken {
   isDrained?: boolean;
   /** For `children`: all that stay were opened after the parent had gone. */
   isLate?: boolean;
-  /** For `asked`: a blocker of that layer has closed it, and not waited for that. */
+  /** For `asked`: a close that a blocker of that layer made and left is still on its way. */
   isUnwaited?: boolean;
-  /** At the end: a blocker still waits for a close that it made after an `await`, */
+  /**
+   * At the end, about a layer that waiting blockers hold: one of them waits for a close
+   * that it made after an `await`,
+   */
   isStuckLate?: boolean;
   /**
    * or for one of a layer that somebody else had begun to close, and whose own blockers
@@ -247,14 +257,23 @@ interface App {
 /** What a history breaks, in the order in which it does. */
 export function judge(facts: readonly Fact[]): Broken[] {
   const broken: Broken[] = [];
-  let stuck: Pick<Broken, "isStuckLate" | "isStuckEarly"> = {};
+  let heldLate = new Set<string>();
+  let heldEarly = new Set<string>();
+  /** `on`: the layers that a broken rule is about. */
   const must = (
     law: Law,
     isKept: boolean,
     why: string,
-    about?: Omit<Broken, "law" | "why">,
+    { on = [], ...about }: Omit<Broken, "law" | "why"> & { on?: string[] } = {},
   ) => {
-    if (!isKept) broken.push({ law, why, ...stuck, ...about });
+    if (isKept) return;
+    broken.push({
+      law,
+      why,
+      ...(on.some((id) => heldLate.has(id)) && { isStuckLate: true }),
+      ...(on.some((id) => heldEarly.has(id)) && { isStuckEarly: true }),
+      ...about,
+    });
   };
 
   const stacks = new Map<
@@ -278,6 +297,21 @@ export function judge(facts: readonly Fact[]): Broken[] {
   /** `told`: when a caller was first given the failure, so that it is over for sure. */
   const failures = new Map<string, { layer: string; told?: number }>();
   const closes = new Map<number, Close>();
+  /** Stack and key of the data that is kept, and since when. */
+  const kept = new Map<string, number>();
+  /** Layers with data that have left since the last rest, and what was opened since then. */
+  let gone: { slot: string; at: number }[] = [];
+  const reopened = new Set<string>();
+  /** The `loadFn`s that have been called, and those that must not be. */
+  const loading = new Set<number>();
+  const spared = new Map<number, string>();
+  let now = 0;
+  const mustNotLoad = (load: number) =>
+    must(
+      "cached",
+      !spared.has(load) || !loading.has(load),
+      `${spared.get(load)} has called \`loadFn\`, although the data of its key is kept`,
+    );
   /** A question is old once an `AppLayer` has shown its layer again, which can drop it. */
   const asks = new Map<
     number,
@@ -328,6 +362,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
   function see(stack: string, view: View, at: number) {
     const before = views[stack] ?? { mounted: [], waiting: [] };
     views[stack] = view;
+    now = at;
+    if (stacks.get(stack)?.keeps)
+      for (const s of before.mounted)
+        if (s.data !== undefined && !all(view).some((n) => n.id === s.id))
+          gone.push({ slot: `${stack} ${s.key}`, at });
     for (const s of all(view)) {
       const it = layer(s.id);
       if (!it.isSeen)
@@ -339,7 +378,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
         const from = loaded.get(s.data);
         const isItsOwn =
           from?.layer === s.id ||
-          (stacks.get(stack)?.caches &&
+          (stacks.get(stack)?.keeps &&
             from?.key === s.key &&
             layers.get(from.layer)?.stack === stack);
         must(
@@ -459,18 +498,27 @@ export function judge(facts: readonly Fact[]): Broken[] {
     );
   }
 
-  /** Which blockers still wait for a close that they make, and why that is known. */
-  function whoIsStuck() {
-    const waiting = [...closes.values()].filter((c) => c.waits && !c.isDone);
-    return {
-      // `dismissAll` comes to all but its first layer only after an `await`.
-      isStuckLate: waiting.some(
-        (c) =>
-          c.isAfterAwait ||
-          (c.sweeps !== undefined && c.layers.length + c.swept.length > 1),
-      ),
-      isStuckEarly: waiting.some((c) => c.isEarly),
-    };
+  /**
+   * The layers that waiting blockers hold, from a close that `isStart` picks: that of the
+   * blocker, those that it closes, who waits together with them, and who waits behind.
+   */
+  function heldBy(isStart: (close: Close) => boolean) {
+    const circle = [...closes.values()]
+      .filter((c) => c.waits && !c.isDone)
+      .map((c) => ({
+        isStart: isStart(c),
+        ids: [asks.get(c.from!)!.layer, ...c.layers, ...c.swept].filter(isOpen),
+      }));
+    const held = new Set(circle.flatMap((c) => (c.isStart ? c.ids : [])));
+    for (let size = -1; size !== held.size;) {
+      size = held.size;
+      for (const { ids } of circle)
+        if (ids.some((id) => held.has(id))) for (const id of ids) held.add(id);
+    }
+    for (const view of Object.values(views))
+      if (all(view).some((s) => held.has(s.id)))
+        for (const s of view.waiting) held.add(s.id);
+    return held;
   }
 
   /** Whether somebody is closing `id`, and none of its blockers is being asked yet. */
@@ -519,6 +567,17 @@ export function judge(facts: readonly Fact[]): Broken[] {
         "answered",
         !!settled || !["gone", "dismissed", "error"].includes(phase),
         `call ${call} for ${id} has no answer, and the layer is ${phase}`,
+        { on: [id] },
+      );
+    }
+    for (const [stack, { serial }] of stacks) {
+      const { mounted, waiting } = views[stack] ?? none;
+      const next = waiting[0];
+      must(
+        "shown",
+        !serial || mounted.length > 0 || !next || next.dismissing,
+        `${next?.id} waits in ${stack}, where nothing is open`,
+        { on: next && [next.id] },
       );
     }
     for (const [id, { close, layers: aimed, swept, isDone }] of closes) {
@@ -532,6 +591,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
         "over",
         isDone || isAsking,
         `close ${close} (number ${id}) still waits, and no blocker is being asked about a layer that is open`,
+        { on: [...aimed, ...swept] },
       );
     }
     for (const c of closes.values())
@@ -633,12 +693,14 @@ export function judge(facts: readonly Fact[]): Broken[] {
           "shown",
           false,
           `${s.id} still waits, though everything was closed`,
+          { on: [s.id] },
         );
       for (const s of view.mounted)
         must(
           s.phase === "dismissed" ? "exiting" : "refused",
           false,
           `${s.id} can't be closed, though every blocker agrees`,
+          { on: [s.id] },
         );
     }
     for (const [id, it] of layers)
@@ -646,9 +708,17 @@ export function judge(facts: readonly Fact[]): Broken[] {
         "shown",
         !it.hasWaited || it.isMounted || closesOf(id).length > 0,
         `${id} has waited, was never shown, and nobody closed or cancelled it`,
+        { on: [id] },
       );
     for (const [call, { layer: id, settled }] of calls) {
-      must("answered", !!settled, `call ${call} for ${id} never got an answer`);
+      must(
+        "answered",
+        !!settled,
+        `call ${call} for ${id} never got an answer`,
+        {
+          on: [id],
+        },
+      );
       if (settled && "answer" in settled)
         judgeAnswer("answered", id, settled.answer, `call ${call}`);
     }
@@ -676,7 +746,13 @@ export function judge(facts: readonly Fact[]): Broken[] {
         thrown--;
         break;
       }
+      case "loading": {
+        loading.add(fact.load);
+        mustNotLoad(fact.load);
+        break;
+      }
       case "call": {
+        const isNew = ![...calls.values()].some((c) => c.layer === fact.layer);
         calls.set(fact.call, { layer: fact.layer, since });
         const it = layer(fact.layer);
         // Also for a layer that is turned away and never shows.
@@ -691,6 +767,24 @@ export function judge(facts: readonly Fact[]): Broken[] {
         );
         it.exit ||= fact.exit;
         if (fact.loads) it.needs = it.hasFailed ? "retried" : "cached";
+        const keeps = stacks.get(it.stack)?.keeps;
+        if (isNew && keeps && fact.key) {
+          const slot = `${it.stack} ${fact.key}`;
+          const from = kept.get(slot);
+          kept.delete(slot);
+          reopened.add(slot);
+          if (fact.isAlone && from !== undefined && now < from + keeps) {
+            must(
+              "cached",
+              find(fact.layer)?.data !== undefined,
+              `${fact.layer} is opened ${now - from} ms after a layer with its key has left, and has none of its data`,
+            );
+            if (fact.load !== undefined) {
+              spared.set(fact.load, fact.layer);
+              mustNotLoad(fact.load);
+            }
+          }
+        }
         break;
       }
       case "settled": {
@@ -782,7 +876,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
                 isOpen(a.layer),
             ),
           `a blocker is asked about ${fact.layer} while one is already being asked`,
-          { isUnwaited: closedByItsOwn(fact.layer).some((c) => !c.waits) },
+          {
+            isUnwaited: closedByItsOwn(fact.layer).some(
+              (c) => !c.waits && !c.isDone,
+            ),
+          },
         );
         const { layer: about, blocker } = fact;
         asks.set(fact.ask, { layer: about, blocker, isOpen: true });
@@ -897,12 +995,26 @@ export function judge(facts: readonly Fact[]): Broken[] {
         for (const [stack, view] of Object.entries(fact.views))
           see(stack, view, fact.at);
         looked = { ...views };
-        stuck = fact.is === "end" ? whoIsStuck() : {};
+        if (fact.is === "end") {
+          // `dismissAll` comes to all but its first layer only after an `await`.
+          heldLate = heldBy(
+            (c) =>
+              !!c.isAfterAwait ||
+              (c.sweeps !== undefined && c.layers.length + c.swept.length > 1),
+          );
+          heldEarly = heldBy((c) => c.isEarly);
+        }
         if (fact.is === "now") {
           check?.();
           check = undefined;
         } else {
           atRest();
+          // Only now is it sure whether a layer left before or after a call of its key.
+          for (const { slot, at } of gone)
+            if (reopened.has(slot)) kept.delete(slot);
+            else kept.set(slot, at);
+          gone = [];
+          reopened.clear();
           for (const app of apps.values()) {
             for (const id of app.leaving) if (isShownBy(id)) app.left.add(id);
             app.leaving.clear();

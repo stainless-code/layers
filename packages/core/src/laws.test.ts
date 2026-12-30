@@ -201,7 +201,7 @@ const TICKETS: Record<string, Ticket> = {
     ],
     mayBreak: ({ isStuckLate }) => !!isStuckLate,
   },
-  "no ticket yet: a blocker that closes its own layer without waiting has the others asked twice":
+  "#154 a blocker that closes its own layer without waiting has the others asked twice":
     {
       law: "asked",
       shows: [
@@ -214,7 +214,7 @@ const TICKETS: Record<string, Ticket> = {
       ],
       mayBreak: ({ law, isUnwaited }) => law === "asked" && !!isUnwaited,
     },
-  "no ticket yet: two blockers that close each other's layer hang when a listener closes the second":
+  "#153 two blockers that close each other's layer hang when a listener closes the second":
     {
       law: "refused",
       shows: [
@@ -273,9 +273,12 @@ const playShort = (actions: object[], setup?: Partial<Setup>) =>
 
 async function check(history: History) {
   const facts = await play(history.setup, history.actions);
-  const broken = judge(facts).find(
-    (b) => LAWS_HISTORY || !Object.values(TICKETS).some((t) => t.mayBreak?.(b)),
-  );
+  const found = judge(facts);
+  const isExcused = (b: Broken) =>
+    Object.values(TICKETS).some((t) => t.mayBreak?.(b));
+  // `LAWS_HISTORY` also shows what a ticket excuses, when there is nothing else.
+  const broken =
+    found.find((b) => !isExcused(b)) ?? (LAWS_HISTORY ? found[0] : undefined);
   if (broken)
     throw report(broken, history, COMMAND, LAWS_HISTORY ? facts : undefined);
 }
