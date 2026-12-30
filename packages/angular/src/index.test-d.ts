@@ -3,7 +3,7 @@
  * never executed — bun's `*.test.ts` glob skips `*.test-d.ts`. Registered as a
  * knip entry so its exports are not flagged.
  */
-import type { Signal } from "@angular/core";
+import type { InputSignal, Signal } from "@angular/core";
 import {
   createStackHook,
   injectLayer,
@@ -330,3 +330,23 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare class WithInput {
+  call: LayerCallContext<{ title: string }, boolean>;
+}
+declare class WithSignalInput {
+  call: InputSignal<LayerCallContext<{ title: string }, boolean>>;
+}
+declare class Untyped {}
+const ofInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithInput }));
+const ofSignalInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithSignalInput }));
+const untypedClass = () =>
+  injectLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofInput>, boolean>>,
+  Expect<Equal<Answer<typeof ofSignalInput>, boolean>>,
+  Expect<Equal<Answer<typeof untypedClass>, unknown>>,
+];

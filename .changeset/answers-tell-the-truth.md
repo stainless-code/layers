@@ -10,7 +10,7 @@
 "@stainless-code/alpine-layers": minor
 ---
 
-`createLayer`, `useLayer` and `injectLayer` know the type of the answer now. Until now it was `unknown`, whatever you wrote in `layerOptions`. Only `client.open` had it right. Nothing changes at runtime.
+`createLayer`, `useLayer` and `injectLayer` know the type of the answer now. Until now it was `unknown`, whatever you wrote in `layerOptions`. Nothing changes at runtime.
 
 ```ts
 const filePicker = layerOptions<Props, File | undefined>({ key: ["file"] });
@@ -25,31 +25,34 @@ const file = await picker.open(props);
 if (file) upload(file.name);
 ```
 
-A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you such a line.
+You don't have to write the type twice. `layerOptions` takes it from the component, if its props name the answer:
 
-TypeScript may point at three kinds of lines in your app.
+```tsx
+function Confirm({ call }: LayerComponentProps<Props, boolean>) { … }
 
-**1. Lines that the `unknown` let through**
+const confirm = layerOptions({ key: ["confirm"], component: Confirm });
+const ok = await useLayer(confirm).open(props); // boolean
+```
 
-`dismiss` and `cancelQueued` need an answer, unless it may be `undefined`:
+This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. If nobody names the answer, it stays `unknown`.
 
-```ts
+A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you a line like the one above.
+
+TypeScript may point at these lines in your app:
+
+**1. `dismiss` and `cancelQueued` need an answer, unless it may be `undefined`**
+
+```tsx
 // before
 confirm.dismiss();
+<button onClick={toast.dismiss} />;
 
 // after
 confirm.dismiss(false);
+<button onClick={() => toast.dismiss()} />;
 ```
 
-And an answer whose type you never named is `void`, as it always was for `client.open`. If you cast it, name it instead:
-
-```ts
-// before
-const confirm = layerOptions<Props>({ key: ["confirm"] });
-
-// after
-const confirm = layerOptions<Props, boolean>({ key: ["confirm"] });
-```
+The second one was a bug: the click event became the answer.
 
 **2. `onResolved` of an `AppLayer` may get `undefined`** (React, Preact, Solid, Vue, Lit)
 
@@ -62,6 +65,8 @@ It always did when the layer closed without an answer, for example after `open={
 // after
 <AppLayer onResolved={(ok) => ok !== undefined && save(ok)} … />
 ```
+
+In Lit, `AppLayer` from `createStackHook` now takes typed options at all, and `onResolved` gets the type of the answer.
 
 **3. `layerOptions` takes no `rootProps`**
 
@@ -79,5 +84,9 @@ const confirm = layerOptions<Props, boolean>({
 const confirm = layerOptions<Props, boolean>({ key: ["confirm"] });
 <StackOutlet stack="confirm" rootProps={{ theme: "dark" }} />;
 ```
+
+**4. Types that you wrote by hand**
+
+The answer has to be the same in types of your own, like `LayerHandle<Props, unknown, …>` or `{ dismiss: () => … }`, in a wrapper that passes on `onResolved`, in one variable for handles of different options, and in a function that returns `client.open(…)` as `Promise<void>` although the component names an answer.
 
 If your app also installs `@stainless-code/layers` itself, update it together with the adapter. Otherwise TypeScript sees two different `LayerClient`s.

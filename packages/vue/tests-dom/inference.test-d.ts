@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * Vue adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -20,7 +24,7 @@ import {
   useMutationFlow,
   useStack,
 } from "@stainless-code/vue-layers";
-import type { Ref } from "vue";
+import type { DefineComponent, Ref } from "vue";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -286,3 +290,18 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+// A `.vue` file has the same type; `check:readmes` has one.
+declare const Typed: DefineComponent<
+  LayerComponentProps<{ title: string }, boolean>
+>;
+declare const Untyped: DefineComponent;
+const ofComponent = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const untypedComponent = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofComponent>, boolean>>,
+  Expect<Equal<Answer<typeof untypedComponent>, unknown>>,
+];

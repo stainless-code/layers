@@ -17,6 +17,7 @@ import type {
   InferDataTagError,
   InferDataTagResponse,
   LayerCallContext,
+  LayerComponentProps,
   LayerKey,
   LayerStack,
   OmitKeyof,
@@ -463,3 +464,19 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare function Typed(
+  props: LayerComponentProps<{ title: string }, boolean>,
+): null;
+const ofComponent = layerOptions({ key: ["a"], component: Typed });
+const unnamed = layerOptions({ key: ["a"] });
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<() => ReturnType<typeof handleOf>>, boolean>>,
+  Expect<Equal<Awaited<ReturnType<typeof openOfComponent>>, boolean>>,
+  // As before, if nobody has named the answer.
+  Expect<Equal<Awaited<ReturnType<typeof openUnnamed>>, void>>,
+];
+const handleOf = () => createLayer(ofComponent, client);
+const openOfComponent = () => client.open(ofComponent);
+const openUnnamed = () => client.open(unnamed);

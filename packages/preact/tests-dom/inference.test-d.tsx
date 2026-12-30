@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * Preact adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -276,3 +280,17 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare function Typed(
+  props: LayerComponentProps<{ title: string }, boolean>,
+): null;
+declare function Untyped(): null;
+const ofFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const untypedFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofFunction>, boolean>>,
+  Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
+];

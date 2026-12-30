@@ -1,5 +1,6 @@
 import type {
   LayerCallContext,
+  LayerComponentProps,
   LayerState,
   StandardSchemaV1,
 } from "@stainless-code/layers";
@@ -24,7 +25,7 @@ import type {
   MutationFlow,
   StackHandles,
 } from "@stainless-code/solid-layers";
-import type { Accessor } from "solid-js";
+import type { Accessor, Component } from "solid-js";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -305,3 +306,15 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare const Typed: Component<LayerComponentProps<{ title: string }, boolean>>;
+declare const Untyped: Component;
+const ofFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const untypedFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofFunction>, boolean>>,
+  Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
+];

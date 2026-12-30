@@ -21,11 +21,13 @@
         "publint": "0.3.23",
         "sherif": "1.13.0",
         "size-limit": "13.0.3",
+        "svelte-check": "4.7.3",
         "tsdown": "0.22.9",
         "typedoc": "0.28.20",
         "typedoc-plugin-frontmatter": "1.3.1",
         "typedoc-plugin-markdown": "4.12.0",
         "typescript": "6.0.3",
+        "vue-tsc": "3.3.7",
       },
     },
     "apps/devtools-playground": {

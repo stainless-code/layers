@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerComponentProps,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * React adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -13,6 +17,7 @@ import {
   useStack,
 } from "@stainless-code/react-layers";
 import type { AppStack } from "@stainless-code/react-layers";
+import { Component, lazy, memo } from "react";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -276,3 +281,29 @@ export async function _aCastStillCompiles() {
   void ((await inlinePlain().open(props)) as boolean);
   void ((await noAnswerType().open(props)) as boolean);
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare function Typed(
+  props: LayerComponentProps<{ title: string }, boolean>,
+): null;
+declare function Untyped(): null;
+declare class TypedClass extends Component<
+  LayerComponentProps<{ title: string }, boolean>
+> {}
+const Memo = memo(Typed);
+const Lazy = lazy(async () => ({ default: Typed }));
+const ofFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Typed }));
+const ofClass = () =>
+  useLayer(layerOptions({ key: ["a"], component: TypedClass }));
+const ofMemo = () => useLayer(layerOptions({ key: ["a"], component: Memo }));
+const ofLazy = () => useLayer(layerOptions({ key: ["a"], component: Lazy }));
+const untypedFunction = () =>
+  useLayer(layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofFunction>, boolean>>,
+  Expect<Equal<Answer<typeof ofClass>, boolean>>,
+  Expect<Equal<Answer<typeof ofMemo>, boolean>>,
+  Expect<Equal<Answer<typeof ofLazy>, boolean>>,
+  Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
+];

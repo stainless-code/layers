@@ -185,6 +185,9 @@ jobs:
       - name: Run the type tests against the built types
         run: bun run typecheck:published
 
+      - name: Compile the examples of the READMEs
+        run: bun run check:readmes
+
   size:
     name: 📏 Bundle size
     needs: [skip-ci, build]

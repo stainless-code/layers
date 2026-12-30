@@ -1,4 +1,8 @@
-import type { LayerState, StandardSchemaV1 } from "@stainless-code/layers";
+import type {
+  LayerCallContext,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 import { LayerClient, layerKey, layerOptions } from "@stainless-code/layers";
 /**
  * Lit adapter type-level inference tests. Compiled by `tsc --noEmit`
@@ -22,6 +26,7 @@ import {
   useStack,
   useStackHandles,
 } from "@stainless-code/lit-layers";
+import { LitElement } from "lit";
 import type { ReactiveControllerHost } from "lit";
 
 /** Invariant mutual-assignability check. */
@@ -328,3 +333,17 @@ export function _boundAppLayerIsTyped(
   field = new AppLayer(host, { options, open: false, payload: 1 });
   return field;
 }
+
+// `layerOptions` takes the answer from the component, if its `call` names one.
+declare class Typed extends LitElement {
+  call: LayerCallContext<{ title: string }, boolean>;
+}
+declare class Untyped extends LitElement {}
+const ofElement = () =>
+  useLayer(host, layerOptions({ key: ["a"], component: Typed }));
+const untypedElement = () =>
+  useLayer(host, layerOptions({ key: ["a"], component: Untyped }));
+export type _AnswerOfComponent = [
+  Expect<Equal<Answer<typeof ofElement>, boolean>>,
+  Expect<Equal<Answer<typeof untypedElement>, unknown>>,
+];
