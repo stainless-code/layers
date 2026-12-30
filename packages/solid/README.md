@@ -73,6 +73,8 @@ function RemoveButton() {
 }
 ```
 
+**A client in a module, as here, is only for apps that run in a browser.** On a server, all visitors would share it, and one could see the dialog of another. Give each page its own there: put `const client = new LayerClient();` inside `App`. The same goes for a client that you pass to `createStackHook`. Without one, every `StackProvider` makes its own.
+
 ## Troubleshooting
 
 **TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `JSX.Element`. This is needed only up to TypeScript 5.4.

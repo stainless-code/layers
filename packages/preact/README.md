@@ -78,6 +78,8 @@ function RemoveButton() {
 
 **TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `ComponentChildren`. Inside `memo` or `forwardRef` that is needed in every version of TypeScript, for a plain function only up to 5.4.
 
+**`Cannot read properties of undefined (reading '__H')` on a server.** Preact has one copy for `require()` and another one for `import`, and this package uses the one for `import`. If your server code is CommonJS and loads Preact with `require()`, there are two. Load Preact and `preact-render-to-string` with `import` too.
+
 ## Docs
 
 - [Preact adapter](https://stainless-code.com/layers/adapters/preact)
