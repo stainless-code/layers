@@ -38,6 +38,7 @@
     "docs:dev": "bun run --filter '@stainless-code/layers-docs' dev",
     "docs:examples": "bun run --filter '@stainless-code/layers-docs' examples",
     "docs:preview": "bun run --filter '@stainless-code/layers-docs' preview",
+    "docs:reference": "bun run --filter '@stainless-code/layers-docs' check:reference",
     "docs:validate": "bun run --filter '@stainless-code/layers-docs' validate",
     "fix": "bun run lint:fix && bun run format",
     "fix:changes": "bun run lint:fix:changes && bun run format:changes",

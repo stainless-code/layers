@@ -38,8 +38,7 @@
             event.preventDefault();
             onClose();
           },
-          // The browser can be stopped once. When it closes the dialog anyway, open it
-          // again and ask.
+          // Stopped once, the browser closes it the next time. Open it again, and ask.
           closed() {
             if (!this.$el.isConnected || this.$el.open) return;
             this.$el.showModal();

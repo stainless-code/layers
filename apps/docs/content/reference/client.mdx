@@ -2,9 +2,93 @@
 title: Client, stacks and handles
 description: Every function to open, change, close, cancel and watch, on the handle, the stack and the client.
 search:
-  keywords: ["LayerClient", "LayerStack", "LayerHandle"]
+  boost: 2
+  keywords: ["LayerClient", "LayerStack", "LayerHandle", "createLayer", "useLayer", "open", "upsert", "update", "dismiss", "dismissAll", "cancelAll", "getSnapshot", "subscribe", "useStack"]
+related:
+  - /reference/options
+  - /reference/call
+  - /reference/api/core
+  - /reference/imports
 ---
 
-{/* stub */}
+There are three places to stand. The **handle** knows one kind of layer and is what you use most. The **stack** knows everything on one pile. The **client** knows all stacks.
 
-This page isn’t written yet.
+## Handle
+
+From `useLayer(options)` in a component, or [`createLayer(options, client)`](/guides/open-from-anywhere) anywhere else.
+
+| Function | What it does |
+| --- | --- |
+| `open(payload)` | Opens a layer and returns the promise of its answer |
+| `upsert(payload)` | [Changes the open one, or opens one](/guides/change-what-is-open) |
+| `update(patch, { id })` | [Changes some fields](/guides/change-what-is-open) of the open one |
+| `dismiss(answer, { id, force })` | Closes the one on top with this key, and answers for it. Returns a promise: `false` when a blocker said no, or when none is open |
+| `cancelQueued(answer, { id })` | [Takes one out of the line](/guides/one-at-a-time). Returns whether there was one |
+
+| Value | What it is |
+| --- | --- |
+| `current` | The layer that this handle has opened last, or `null` when it is gone. `current.state` has [all that it receives](/reference/call) |
+| `stack` | The stack below |
+| `client` | The client below |
+| `options` | The options that you gave |
+
+`useLayer` adds three that follow every change: `state` is the list of open layers with this key, `queued` the list of those that wait, and `top` the one on top, or `null`. [How to read them](/frameworks#what-differs) differs a little between frameworks.
+
+## Stack
+
+From `handle.stack`, or `client.getStack("toasts")`.
+
+| Function | What it does |
+| --- | --- |
+| `getSnapshot()` | What is open, from the bottom to the top |
+| `getQueuedSnapshot()` | What waits, the next one first |
+| `subscribe(listener)` | Calls you after each change. Returns the function that ends it |
+| `dismissAll(answer, { mode })` | [Closes everything](/guides/close-everything), and answers with this |
+| `cancelAll({ reason })` | [Cancels everything](/guides/close-everything). Everybody who waits gets an error |
+| `addBlocker(ask)` | [Asks before any of its layers closes](/guides/ask-before-closing#the-same-rule-for-every-dialog) |
+| `find(key)` | The layer on top with this key, or `undefined` |
+| `getLayer(id)` | The layer with this `id`, or `undefined` |
+
+`id` is the name of the stack, and `options` are [its options](/reference/options#a-stack). `size` is how many listen to it.
+
+A stack can also do for one layer what a handle does: `open(options)`, `dismiss(layer, answer, { force })`, `update(layer, patch)`, `cancelQueued(key, answer, { id })`, `setRunning(layer, isRunning)` and `settle(layer)`. `open` returns the layer here, and not the promise.
+
+## Client
+
+```ts
+const client = new LayerClient();
+```
+
+| Function | What it does |
+| --- | --- |
+| `open(options)` | Opens a layer without a handle: `client.open({ ...confirm, payload })` |
+| `dismissAll(stack, answer, { mode })` | As above, for the stack with this name |
+| `cancelAll(stack, { reason })` | As above, for the stack with this name |
+| `getStack(name)` | The stack with this name. If there is none, it is made |
+| `ensureStack(name, options)` | The same, with [options](/reference/options#a-stack). They count only when it is made |
+| `getStackIds()` | The names of all stacks |
+
+Without a name, it is the stack `"default"`.
+
+**For tools,** such as [the panel](/guides/inspect):
+
+| Function | What it does |
+| --- | --- |
+| `subscribeNotify(listener)` | Calls you after each change on any stack, with what happened |
+| `seedNotify(stack)` | Sends the present state once, for somebody who came late |
+| `subscribeStacks(listener)` | Calls you when a new stack is made |
+| `bindChildStack(layerId, stack)` | Cancels a stack when a layer goes. [`useLayerGroup`](/guides/one-inside-another) uses it |
+
+## Entries of the lists
+
+`getSnapshot`, `useStack` and the others give you a `LayerState` for each layer: `id`, `key`, `payload`, `data`, `error`, `response`, `phase`, `transition`, `dismissing`, `actionStatus`, `ended`, `index` and `stackSize`. They are [what a component receives](/reference/call), and `response` is the answer once there is one. Don’t change them. A change makes a new entry.
+
+## The other functions
+
+| Function | What it does |
+| --- | --- |
+| `layerOptions(options)` | Gives them back, with [their types](/concepts/keys-and-types) |
+| `layerKey<R>()(key)` | [A key that knows its answer](/concepts/keys-and-types#without-options) |
+| `createLayerGroup(client, call, options)` | [A group](/guides/one-inside-another) without a framework |
+| `createCallContext(stack, layer, state, rootProps)` | The `call` for [an outlet of your own](/frameworks/your-own) |
+| `notifyManager.batch(run)` | [Several changes, one notice](/concepts/life-of-a-layer#who-hears-of-a-change) |

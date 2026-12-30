@@ -2,11 +2,56 @@
 title: You draw, Layers waits
 description: The rules behind Layers, each with what it means for your app, and what to expect from versions before 1.0.
 sidebar:
-  label: Principles
+  label: What Layers decides
 search:
-  keywords: ["stability", "semver", "versioning", "1.0"]
+  boost: 2
+  keywords: ["philosophy", "tenets", "headless", "stability", "semver", "version 1.0", "breaking changes", "why", "production ready"]
 ---
 
-{/* stub */}
+A dialog is a question. Code asks it, somebody answers, and the code goes on. Layers was made so that code can be written in that order. These rules decide what goes into it. They grew out of [the tenets of TanStack](https://tanstack.com/tenets).
 
-This page isn’t written yet.
+## Asking is one line
+
+```ts
+const ok = await dialog.open({ title: "Delete it?", action: "Delete" });
+```
+
+No flag in a parent, no callback, no context to pass through. Everything else in Layers, from the line of waiting messages to the question before closing, keeps this line as it is.
+
+## It draws nothing
+
+Layers has no component that you can see. So it has no look to work around, it goes with [the UI library you have](/ui), and [your markup decides](/ui/dialog-element) what a screen reader says. That is also your part of the work.
+
+## The browser and your framework do theirs
+
+The `<dialog>` element holds the focus. CSS moves things. Your framework draws, and hands values down. Layers doesn’t do these again. That is why it has no focus trap, no animation and no portal.
+
+## Every framework is a guest
+
+The core knows none of them. Each package is a thin layer around it that speaks the language of its framework: hooks, refs, signals, runes, controllers. So your React app and somebody’s Vue app behave alike, and [a framework of your own](/frameworks/your-own) needs four functions.
+
+## The answer is never guessed
+
+- `open` ends with the answer that somebody gave, and with the type that you wrote.
+- A layer that goes away without an answer isn’t a no. The code hears [an error that says so](/guides/errors).
+- When [a blocker](/guides/ask-before-closing) fails, the dialog stays. Losing a click is better than losing a text.
+
+## Nothing happens behind your back
+
+- No code runs when you import it. A client exists because you or your provider made it.
+- Layers pile up until you ask for [one at a time](/guides/one-at-a-time). Data isn’t kept until you [say for how long](/guides/load-data).
+- Nothing leaves the browser. There is no tracking and no request.
+
+## One step down is always open
+
+`useLayer` is `createLayer` with the client of your app. `StackOutlet` is [a list that you can draw yourself](/guides/draw-it-yourself). If the short way doesn’t fit, take the part below.
+
+## Before version 1.0
+
+Layers is young: the first version is from July 2026. Until 1.0:
+
+- **A patch, such as 0.2.6,** fixes something and breaks nothing on purpose.
+- **A minor version, such as 0.3.0,** can change a name or a behaviour. The [changelog](/changelog) says what to look at.
+- **Set the version** with `~0.2.5` if you want patches only.
+
+The packages have numbers of their own and don’t always change together. Update them together, and each one brings the core that it was tested with. What is planned is on the [roadmap](/roadmap).

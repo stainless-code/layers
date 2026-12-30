@@ -232,6 +232,8 @@ jobs:
         run: bun run docs:check -- --isolated
       - name: Build docs site
         run: bun run docs:build
+      - name: Check that the reference names everything in the source
+        run: bun run docs:reference
       - name: Check the addresses of the built site
         run: bun run docs:addresses
       # Post-build; skips live in apps/docs `audit` script (+ lessons).

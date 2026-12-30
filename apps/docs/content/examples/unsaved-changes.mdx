@@ -150,7 +150,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      // Stopped once, the browser closes it the next time. Open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -279,7 +279,7 @@ function cancel(event: Event) {
   emit("close");
 }
 
-// The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+// Stopped once, the browser closes it the next time. Open it again, and ask.
 function closed() {
   if (!dialog.value || dialog.value.open) return;
   dialog.value.showModal();
@@ -407,7 +407,7 @@ export const leave = layerOptions<undefined, Answer>({
     onclose();
   }
 
-  // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+  // Stopped once, the browser closes it the next time. Open it again, and ask.
   function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
     if (!currentTarget.isConnected || currentTarget.open) return;
     currentTarget.showModal();
@@ -545,7 +545,7 @@ export function Modal(
         event.preventDefault();
         props.onClose();
       }}
-      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      // Stopped once, the browser closes it the next time. Open it again, and ask.
       onClose={() => {
         if (!dialog.isConnected || dialog.open) return;
         dialog.showModal();
@@ -689,7 +689,7 @@ export class Modal implements AfterViewInit, OnDestroy {
     this.closed.emit();
   }
 
-  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
   reopen() {
     const dialog = this.dialog().nativeElement;
     if (!dialog.isConnected || dialog.open) return;
@@ -844,7 +844,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      // Stopped once, the browser closes it the next time. Open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();
@@ -1008,7 +1008,7 @@ export class Modal extends LitElement {
     this.dispatchEvent(new Event("closed"));
   }
 
-  /** The browser can be stopped once. When it closes the dialog anyway, open it again and ask. */
+  /** Stopped once, the browser closes it the next time. Open it again, and ask. */
   reopen() {
     if (!this.isConnected || this.dialog.open) return;
     this.dialog.showModal();

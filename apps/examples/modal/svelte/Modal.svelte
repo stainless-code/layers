@@ -23,7 +23,7 @@
     onclose();
   }
 
-  // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+  // Stopped once, the browser closes it the next time. Open it again, and ask.
   function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
     if (!currentTarget.isConnected || currentTarget.open) return;
     currentTarget.showModal();

@@ -2,9 +2,85 @@
 title: Stacks, keys and types
 description: What a key identifies, when two layers are the same, and how the types get from the options to the answer.
 search:
-  keywords: ["identity", "typescript", "generics", "inference"]
+  boost: 2
+  keywords: ["key", "query key", "identity", "typescript", "generics", "inference", "DataTag", "layerKey", "Register", "defaultError", "type safety"]
+related:
+  - /guides/change-what-is-open
+  - /guides/check-the-input
+  - /reference/options
+  - /reference/client
 ---
 
-{/* stub */}
+## Three names for three things
 
-This page isn’t written yet.
+| Name | Example | It says |
+| --- | --- | --- |
+| `stack` | `"toasts"` | **Where** it lies. Layers on one stack pile up or wait for each other |
+| `key` | `["upload", "photo.jpg"]` | **What** it is. Two layers with the same key are of the same kind |
+| `id` | made by Layers | **Which one** it is. Every opened layer has its own |
+
+Most of the time you only choose a key. The stack is `"default"`, and you use an `id` when several of the same kind are open and you mean one of them.
+
+## When are two keys the same?
+
+When they contain the same. `["person", { id: 1, tab: "a" }]` and `["person", { tab: "a", id: 1 }]` are equal, and `["person", 1]` and `["person", "1"]` aren’t.
+
+A key may contain texts, finite numbers, `true`, `false`, `null`, and lists and plain objects of these. Anything else, such as a date, a function or `undefined`, throws a [`LayerKeyError`](/guides/errors) at once.
+
+**What does the key decide?**
+
+- `open` doesn’t look at it. Two calls open two layers, with the same key too.
+- [`upsert`](/guides/change-what-is-open) and `update` find the open layer with it.
+- `dismiss` and `cancelQueued` on a handle mean the layers with its key.
+- [Kept data](/guides/load-data) belongs to it. So if the data depends on an id, put the id into the key.
+
+## From the options to the answer
+
+```ts
+export const askName = layerOptions<{ start: string }, string | undefined>({
+  key: ["ask-name"],
+  component: AskName,
+});
+
+const name = await dialog.open({ start: "Ada" });
+//    string | undefined
+```
+
+The first type is the payload, the second is the answer. You write them once. From then on:
+
+- `open` asks for the right payload, and gives back the right answer.
+- `call.end` in the component takes only that answer.
+- `client.open({ ...askName, payload })` knows them too, because they travel with the key.
+
+The third type is the error of `loadFn`, the fourth its data. `LayerComponentProps<P, R, E, D>` for your component has the same order.
+
+## When may I leave something out?
+
+When the type allows `undefined`. With `string | undefined`, `call.end()` is fine. With `boolean`, you have to pass one, and your editor says so. Without a second type, there is no answer, and `call.end()` is all.
+
+`open` always takes one argument. For a layer that needs nothing, write `open(undefined)`.
+
+## Why do I write the types out?
+
+A component and its options are two places, and TypeScript can’t read what a component wants from a value without a type. One line with both types is the place where they meet.
+
+## Without options
+
+`layerKey` gives a key its answer when you don’t want options for it:
+
+```ts
+const key = layerKey<boolean>()(["confirm"]);
+const ok = await client.open({ key, payload: { title: "Delete it?" }, component });
+```
+
+## One type for all errors
+
+`error` in your components is an `Error`. If your app has a class of its own, say it once:
+
+```ts
+declare module "@stainless-code/layers" {
+  interface Register {
+    defaultError: AppError;
+  }
+}
+```

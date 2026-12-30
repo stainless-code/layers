@@ -2,9 +2,33 @@
 title: Words
 description: The words of Layers in one sentence each, from blocker and group to payload and stack, with a link to the page that uses them.
 search:
-  keywords: ["glossary", "terms"]
+  boost: 2
+  keywords: ["glossary", "terms", "definitions", "vocabulary", "blocker", "stack", "payload", "handle", "outlet", "upsert"]
 ---
 
-{/* stub */}
-
-This page isn’t written yet.
+| Word | What it means |
+| --- | --- |
+| **Answer** | What [`call.end`](/reference/call) sends back to the code that asked. In the types it is called `R` or `response` |
+| **Blocker** | A function that is asked [before a layer closes](/guides/ask-before-closing), and can say no |
+| **Call** | What your component [closes, answers and changes itself with](/reference/call) |
+| **Cancel** | Take a layer away [without an answer](/guides/close-everything). The code that waits gets an error |
+| **Client** | [Holds all stacks](/concepts/how-it-fits) of your app. The provider makes one, or you do |
+| **Data** | What [`loadFn`](/guides/load-data) has loaded for a layer |
+| **Dismiss** | Close a layer, with an answer for the code that waits. Blockers are asked |
+| **Force** | Close without asking a blocker |
+| **Group** | A stack that belongs to one layer, for [dialogs inside of it](/guides/one-inside-another) |
+| **Handle** | [One kind of layer](/reference/client#handle) together with its client: `open`, `update`, `dismiss` |
+| **Headless** | Without a look. You [draw the layers](/ui), Layers keeps track of them |
+| **Key** | [What a layer is](/concepts/keys-and-types), such as `["upload", id]`. Same key, same kind |
+| **Layer** | Anything that appears on top of the page and can answer: a dialog, a drawer, a toast, a sheet |
+| **Mode** | What [`dismissAll`](/guides/close-everything) does with a layer that says no |
+| **Outlet** | Draws the layers of a stack, where you put it |
+| **Payload** | What you pass to `open`, and what your component gets |
+| **Phase** | [How far a layer is](/concepts/life-of-a-layer#phase): waiting, loading, open, failed or closed |
+| **Provider** | Gives the client to all components inside of it |
+| **Queue** | The line of layers that [wait for their turn](/guides/one-at-a-time) |
+| **Serial** | The strategy of a stack that shows one at a time. The other one is **parallel** |
+| **Settle** | End [an animation](/guides/animate), before or when its time is over |
+| **Stack** | A pile of layers with a name, such as `toasts` |
+| **Transition** | [How a layer moves](/concepts/life-of-a-layer#transition): entering, settled or exiting |
+| **Upsert** | Change the open layer, or [open one if there is none](/guides/change-what-is-open) |

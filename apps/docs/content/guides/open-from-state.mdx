@@ -130,7 +130,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
         event.preventDefault();
         onClose();
       }}
-      // The browser can be stopped once. When it closes the dialog anyway, open it again and ask.
+      // Stopped once, the browser closes it the next time. Open it again, and ask.
       onClose={({ currentTarget }) => {
         if (!currentTarget.isConnected || currentTarget.open) return;
         currentTarget.showModal();

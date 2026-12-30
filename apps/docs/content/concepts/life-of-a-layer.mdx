@@ -2,9 +2,74 @@
 title: The life of a layer
 description: "From open to gone: waiting, loading, entering, settled, leaving. When your code gets the answer, and when the screen is empty."
 search:
-  keywords: ["lifecycle", "phase", "transition", "batch"]
+  boost: 2
+  keywords: ["lifecycle", "phase", "transition", "pending", "active", "exiting", "entering", "queued", "dismissed", "state machine", "batch", "notifyManager"]
+related:
+  - /guides/animate
+  - /guides/load-data
+  - /guides/one-at-a-time
+  - /reference/call
 ---
 
-{/* stub */}
+A layer tells your component two things about itself, and they change separately: `phase` is about the question, `transition` is about the movement.
 
-This page isn’t written yet.
+```text
+open()                                     call.end(answer)
+  │                                               │
+  ├─▶ queued ─▶ pending ─▶ active ────────────────┼─▶ dismissed ─▶ gone
+  │   (waits    (loads)      │                    │   (the answer
+  │   in line)     └──▶ error│                    │    is there)
+  │                          │                    │
+  └────────────▶ entering ─▶ settled ─────────────┴─▶ exiting ──▶ gone
+```
+
+## Phase
+
+| `phase` | What it means | Is it drawn? |
+| --- | --- | --- |
+| `"queued"` | It [waits in line](/guides/one-at-a-time) | No |
+| `"pending"` | [`loadFn`](/guides/load-data) is at work | Yes |
+| `"active"` | It is open. Without `loadFn`, it starts here | Yes |
+| `"error"` | `loadFn` has failed | Yes, so that you can say so |
+| `"dismissed"` | It has its answer and is on its way out | Yes, until the animation is over |
+
+## Transition
+
+| `transition` | What it means |
+| --- | --- |
+| `"entering"` | The first `enteringDelay` milliseconds |
+| `"settled"` | It stands still. Without `enteringDelay`, it starts here |
+| `"exiting"` | The last `exitingDelay` milliseconds |
+
+`call.settle()` ends the movement early, for example [when your animation says that it is done](/guides/animate).
+
+## When does my code go on?
+
+**With the answer, not with the empty screen.** `await open()` returns the moment `call.end` is accepted. With `exitingDelay: 250`, the dialog slides out while your code already deletes the project.
+
+`call.end` itself returns a promise too, with `true` when the layer closes and `false` when [a blocker](/guides/ask-before-closing) said no.
+
+## From closing to closed
+
+1. `call.end(answer)` is called.
+2. If there are blockers, `dismissing` is `true` while they decide. After a no, everything is as before.
+3. The answer goes to the code that waits. A load that still runs is stopped. [Layers inside](/guides/one-inside-another) are cancelled.
+4. `phase` is `"dismissed"`, `transition` is `"exiting"`.
+5. The layer leaves the stack, and the next one in line appears.
+
+## Who hears of a change
+
+Everybody who listens to the stack: the outlet, `useStack`, your own `stack.subscribe`. One call to Layers makes one change, however much happens inside.
+
+To make several calls look like one, put them together:
+
+```ts
+import { notifyManager } from "@stainless-code/react-layers";
+
+notifyManager.batch(() => {
+  void toast.open({ text: "Saved" });
+  void toast.open({ text: "Sent" });
+});
+```
+
+Then your components draw once, with both.

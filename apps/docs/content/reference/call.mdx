@@ -2,9 +2,69 @@
 title: What a layer receives
 description: "Everything that Layers gives your component: call, payload, data, error, phase and transition, with each function of call."
 search:
-  keywords: ["call.end", "props", "LayerComponentProps"]
+  boost: 2
+  keywords: ["LayerComponentProps", "LayerCallContext", "call.end", "call.dismiss", "addBlocker", "settle", "payload", "props", "actionStatus", "dismissing", "root"]
+related:
+  - /reference/options
+  - /concepts/life-of-a-layer
+  - /reference/client
+  - /frameworks
 ---
 
-{/* stub */}
+```tsx
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+```
 
-This page isn’t written yet.
+`LayerComponentProps<P, R, E, D>` has the payload, the answer, the error and the data. In Angular these are inputs, in Lit properties, and in Alpine they are at `$layer`.
+
+## What it is told
+
+| Name | What it is |
+| --- | --- |
+| `payload` | What `open` got. It changes with [`update`](/guides/change-what-is-open) |
+| `data` | What [`loadFn`](/guides/load-data) has loaded, or `undefined` |
+| `error` | Why loading failed, or `undefined` |
+| `phase` | [How far it is](/concepts/life-of-a-layer#phase): `"pending"`, `"active"`, `"error"` or `"dismissed"` |
+| `transition` | [How it moves](/concepts/life-of-a-layer#transition): `"entering"`, `"settled"` or `"exiting"` |
+| `dismissing` | `true` while [a blocker](/guides/ask-before-closing) decides |
+| `actionStatus` | `"running"` while [it saves](/guides/save-before-closing), otherwise `"idle"` |
+| `call` | Everything below |
+
+## What it can do
+
+| Function | What it does |
+| --- | --- |
+| `call.end(answer, { force })` | Closes the layer, and gives the answer to the code that waits. Returns a promise: `true` when it closes, `false` after a no from a blocker |
+| `call.dismiss(answer, { force })` | The same function under another name |
+| `call.update(patch)` | [Changes its own payload](/guides/change-what-is-open#from-inside) |
+| `call.addBlocker(ask)` | [Asks before closing](/guides/ask-before-closing). Returns the function that removes it |
+| `call.settle()` | [Ends the animation](/guides/animate#let-the-animation-say-when-it-is-done), in or out |
+| `call.setRunning(isRunning)` | Sets `actionStatus`. [`useMutationFlow`](/guides/save-before-closing) does it for you |
+
+The answer can be left out when [its type allows `undefined`](/concepts/keys-and-types#when-may-i-leave-something-out). To force without an answer, write `call.end(undefined, { force: true })`.
+
+## What it knows about itself
+
+| Value | What it is |
+| --- | --- |
+| `call.index` | Its place in the stack, from 0 at the bottom |
+| `call.stackSize` | How many are on the stack. The one on top has `index === stackSize - 1` |
+| `call.ended` | `true` once it has its answer |
+| `call.layerId` | Its own `id`, for `{ id }` on a handle |
+| `call.stackId` | The name of its stack |
+| `call.root` | What you gave the outlet as `rootProps`, the same for all layers there |
+
+## Values for all layers of an outlet
+
+```tsx
+<StackOutlet rootProps={{ locale: "de" }} />
+```
+
+Each layer finds it in `call.root`. Usually the context of your framework is simpler. It helps where the outlet stands far away from the code that knows the value.
+
+## `call` is new each time
+
+With every change, your component gets a new `call` object for the same layer. All of them do the same, so an old one still works. Don’t start timers again because of it: [the toast](/examples/toast) shows how.
