@@ -1,5 +1,15 @@
 # @stainless-code/layers-devtools
 
+## 0.3.1
+
+### Patch Changes
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`c4d36d4`](https://github.com/stainless-code/layers/commit/c4d36d473e3c647e976d119b4139d2c16ebf4d28) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - The Layers panel shows what is open as soon as it appears. Before, it was empty until the next layer opened or closed, because the client was attached before the content of the panel had loaded.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`defaff3`](https://github.com/stainless-code/layers/commit/defaff3b2c36d97eeb29167d465e91b0f932e53a) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `require()` and Jest find the packages. They get the same file as `import`. Jest has to compile ES modules in `node_modules`; the README of the React adapter shows the setting.
+- Updated dependencies [[`43b9fe0`](https://github.com/stainless-code/layers/commit/43b9fe0160d7cdb982842d6700e8f83e3b23e3ec), [`defaff3`](https://github.com/stainless-code/layers/commit/defaff3b2c36d97eeb29167d465e91b0f932e53a), [`85d1aa8`](https://github.com/stainless-code/layers/commit/85d1aa85adbd2d47d8076ddd1e8d12d812b601aa), [`b5f9e80`](https://github.com/stainless-code/layers/commit/b5f9e8014144383195d300f4e65d013178578434), [`3174d4e`](https://github.com/stainless-code/layers/commit/3174d4e16802e851e0886ed70ae7f3bd98dd6cda), [`b506178`](https://github.com/stainless-code/layers/commit/b5061780bca9159d1cd1979e934b690a80930186), [`312eafc`](https://github.com/stainless-code/layers/commit/312eafca07f7c74a11646c50536c5413dab0c775)]:
+  - @stainless-code/layers@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes

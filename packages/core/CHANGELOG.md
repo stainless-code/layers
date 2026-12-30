@@ -1,5 +1,31 @@
 # @stainless-code/layers
 
+## 0.3.1
+
+### Patch Changes
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`43b9fe0`](https://github.com/stainless-code/layers/commit/43b9fe0160d7cdb982842d6700e8f83e3b23e3ec) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - An `async` function for `validate` is refused like an async schema: `open` rejects with an error that says so. Before, the dialog appeared unchecked, with a Promise as its payload, and a rejected check ended up as an unhandled rejection.
+
+  With arktype, a wrong payload is refused now. Its schemas are functions, and Layers took them for a plain function, so `validate` checked nothing.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`defaff3`](https://github.com/stainless-code/layers/commit/defaff3b2c36d97eeb29167d465e91b0f932e53a) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `require()` and Jest find the packages. They get the same file as `import`. Jest has to compile ES modules in `node_modules`; the README of the React adapter shows the setting.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`85d1aa8`](https://github.com/stainless-code/layers/commit/85d1aa85adbd2d47d8076ddd1e8d12d812b601aa) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - `group.open` after the parent layer has gone ends at once with a `LayerCancelledError` (`parentDismiss`), like a child whose parent goes. Before, nothing drew the new layer and its promise never ended, for example when a handler waited for something while the outer dialog was closed.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`b5f9e80`](https://github.com/stainless-code/layers/commit/b5f9e8014144383195d300f4e65d013178578434) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A listener of `stack.subscribe` or `subscribeStacks` that throws no longer breaks Layers for everybody else. `open`, `update`, `dismiss` and `cancelQueued` do their work, and every other listener is called. Before, `open` threw although the layer was there, and the layer could no longer be answered. A page reports the error like any uncaught one, for example to `window.onerror`. Elsewhere it goes to `console.error`, so it never ends a server, also if the listener is `async`.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`3174d4e`](https://github.com/stainless-code/layers/commit/3174d4e16802e851e0886ed70ae7f3bd98dd6cda) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - During development, a warning says when nothing shows a stack, for example because the outlet is missing or its name is mistyped. Before, `open()` waited without a word.
+
+  ```text
+  [layers] Nothing shows the stack "confirm", so nobody can answer the layer ["confirm"]. Is an outlet for this stack on the page? Other stacks in use: "confrim". If an outlet comes later, or you draw it yourself without its `call`, ignore this.
+  ```
+
+  It comes once per stack, a second after the layer was opened, and never for a stack that has shown a layer before or that somebody reads as a whole, for example with `useStack()`. Nothing else changes, and nothing of it is left in a production build. An app with its own core and an adapter up to 0.3.0 can get it although an outlet is there; update both together.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`b506178`](https://github.com/stainless-code/layers/commit/b5061780bca9159d1cd1979e934b690a80930186) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - A blocker is asked once, also if a listener of `stack.subscribe` or `subscribeNotify` closes the layer while it is told of `dismissing`. Before, that started a second question, and a "yes" to one closed the layer although the other got a "no". A blocker that closes its layer itself is not asked again for that.
+
+- [#147](https://github.com/stainless-code/layers/pull/147) [`312eafc`](https://github.com/stainless-code/layers/commit/312eafca07f7c74a11646c50536c5413dab0c775) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - An `AppLayer` that unmounts and mounts again while a blocker still decides about an answer gets the same layer back, and hears that answer. That happens when React hides and shows it, or when a Lit host moves in the page. Before, a second layer opened next to the first one, and the answer went unheard.
+
 ## 0.3.0
 
 ### Minor Changes
