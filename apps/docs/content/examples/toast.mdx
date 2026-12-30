@@ -64,6 +64,8 @@ function Toast({
       className="toast"
       onPointerEnter={() => setIsHeld(true)}
       onPointerLeave={() => setIsHeld(false)}
+      onFocus={() => setIsHeld(true)}
+      onBlur={() => setIsHeld(false)}
     >
       {payload.text}
       <button onClick={() => void call.end(true)}>Undo</button>
@@ -154,6 +156,8 @@ watchEffect((onCleanup) => {
     class="toast"
     @pointerenter="isHeld = true"
     @pointerleave="isHeld = false"
+    @focusin="isHeld = true"
+    @focusout="isHeld = false"
   >
     {{ payload.text }}
     <button @click="call.end(true)">Undo</button>
@@ -252,6 +256,8 @@ npm i @stainless-code/svelte-layers
   role="group"
   onpointerenter={() => (isHeld = true)}
   onpointerleave={() => (isHeld = false)}
+  onfocusin={() => (isHeld = true)}
+  onfocusout={() => (isHeld = false)}
 >
   {payload.text}
   <button onclick={() => call.end(true)}>Undo</button>
@@ -345,6 +351,8 @@ function Toast(props: LayerComponentProps<{ text: string }, boolean>) {
       class="toast"
       onPointerEnter={() => setIsHeld(true)}
       onPointerLeave={() => setIsHeld(false)}
+      onFocusIn={() => setIsHeld(true)}
+      onFocusOut={() => setIsHeld(false)}
     >
       {props.payload.text}
       <button onClick={() => void props.call.end(true)}>Undo</button>
@@ -428,6 +436,8 @@ import type { LayerCallContext } from "@stainless-code/angular-layers";
       class="toast"
       (pointerenter)="isHeld.set(true)"
       (pointerleave)="isHeld.set(false)"
+      (focusin)="isHeld.set(true)"
+      (focusout)="isHeld.set(false)"
     >
       {{ payload().text }}
       <button (click)="call().end(true)">Undo</button>
@@ -554,6 +564,8 @@ function Toast({
       class="toast"
       onPointerEnter={() => setIsHeld(true)}
       onPointerLeave={() => setIsHeld(false)}
+      onFocusIn={() => setIsHeld(true)}
+      onFocusOut={() => setIsHeld(false)}
     >
       {payload.text}
       <button onClick={() => void call.end(true)}>Undo</button>
@@ -657,7 +669,13 @@ class AppToast extends LitElement {
 
   render() {
     return html`
-      <div class="toast" @pointerenter=${this.hold} @pointerleave=${this.start}>
+      <div
+        class="toast"
+        @pointerenter=${this.hold}
+        @pointerleave=${this.start}
+        @focusin=${this.hold}
+        @focusout=${this.start}
+      >
         ${this.payload.text}
         <button @click=${() => this.call.end(true)}>Undo</button>
       </div>
@@ -790,6 +808,8 @@ With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFi
           class="toast"
           @pointerenter="hold"
           @pointerleave="start"
+          @focusin="hold"
+          @focusout="start"
         >
           <span x-text="$layer.payload.text"></span>
           <button @click="$layer.call.end(true)">Undo</button>

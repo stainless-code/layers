@@ -32,7 +32,13 @@ class AppToast extends LitElement {
 
   render() {
     return html`
-      <div class="toast" @pointerenter=${this.hold} @pointerleave=${this.start}>
+      <div
+        class="toast"
+        @pointerenter=${this.hold}
+        @pointerleave=${this.start}
+        @focusin=${this.hold}
+        @focusout=${this.start}
+      >
         ${this.payload.text}
         <button @click=${() => this.call.end(true)}>Undo</button>
       </div>

@@ -16,3 +16,17 @@ test("one toast follows the upload", async ({ open, page }) => {
   await expect(page.getByRole("status")).toHaveText("The photo is there.");
   await expect(bar).toHaveCount(0);
 });
+
+test("with the keyboard, the focus stays where it is", async ({
+  open,
+  page,
+}) => {
+  await open("progress");
+  const upload = page.getByRole("button", { name: "Upload a photo" });
+  await upload.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("progressbar")).toHaveCount(1);
+  await expect(upload).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("The photo is there.");
+  await expect(upload).toBeFocused();
+});

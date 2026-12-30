@@ -656,10 +656,11 @@ class FilterDrawer implements AfterViewInit, OnDestroy {
     input.required<LayerCallContext<{ filter: Filter }, Filter>>();
   readonly payload = input.required<{ filter: Filter }>();
   readonly transition = input<LayerTransition>();
-  readonly opener = document.activeElement as HTMLElement | null;
+  opener: HTMLElement | null = null;
   readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>("drawer");
 
   ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
     this.drawer().nativeElement.showModal();
   }
 

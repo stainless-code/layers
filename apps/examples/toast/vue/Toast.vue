@@ -19,6 +19,8 @@ watchEffect((onCleanup) => {
     class="toast"
     @pointerenter="isHeld = true"
     @pointerleave="isHeld = false"
+    @focusin="isHeld = true"
+    @focusout="isHeld = false"
   >
     {{ payload.text }}
     <button @click="call.end(true)">Undo</button>

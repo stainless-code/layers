@@ -672,9 +672,10 @@ export class Modal implements AfterViewInit, OnDestroy {
   readonly heading = input.required<string>();
   readonly closed = output<void>();
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
-  readonly opener = document.activeElement as HTMLElement | null;
+  opener: HTMLElement | null = null;
 
   ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
     this.dialog().nativeElement.showModal();
   }
 

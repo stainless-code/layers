@@ -21,6 +21,8 @@ function Toast({
       className="toast"
       onPointerEnter={() => setIsHeld(true)}
       onPointerLeave={() => setIsHeld(false)}
+      onFocus={() => setIsHeld(true)}
+      onBlur={() => setIsHeld(false)}
     >
       {payload.text}
       <button onClick={() => void call.end(true)}>Undo</button>

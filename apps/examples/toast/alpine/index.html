@@ -53,6 +53,8 @@
           class="toast"
           @pointerenter="hold"
           @pointerleave="start"
+          @focusin="hold"
+          @focusout="start"
         >
           <span x-text="$layer.payload.text"></span>
           <button @click="$layer.call.end(true)">Undo</button>

@@ -9,6 +9,8 @@ import type { LayerCallContext } from "@stainless-code/angular-layers";
       class="toast"
       (pointerenter)="isHeld.set(true)"
       (pointerleave)="isHeld.set(false)"
+      (focusin)="isHeld.set(true)"
+      (focusout)="isHeld.set(false)"
     >
       {{ payload().text }}
       <button (click)="call().end(true)">Undo</button>

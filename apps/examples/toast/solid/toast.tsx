@@ -16,6 +16,8 @@ function Toast(props: LayerComponentProps<{ text: string }, boolean>) {
       class="toast"
       onPointerEnter={() => setIsHeld(true)}
       onPointerLeave={() => setIsHeld(false)}
+      onFocusIn={() => setIsHeld(true)}
+      onFocusOut={() => setIsHeld(false)}
     >
       {props.payload.text}
       <button onClick={() => void props.call.end(true)}>Undo</button>

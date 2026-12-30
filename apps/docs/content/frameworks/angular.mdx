@@ -53,10 +53,11 @@ interface Question {
 class ConfirmDialog implements AfterViewInit, OnDestroy {
   readonly call = input.required<LayerCallContext<Question, boolean>>();
   readonly payload = input.required<Question>();
-  readonly opener = document.activeElement as HTMLElement | null;
+  opener: HTMLElement | null = null;
   readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
 
   ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
     this.dialog().nativeElement.showModal();
   }
 

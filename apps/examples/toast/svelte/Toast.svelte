@@ -24,6 +24,8 @@
   role="group"
   onpointerenter={() => (isHeld = true)}
   onpointerleave={() => (isHeld = false)}
+  onfocusin={() => (isHeld = true)}
+  onfocusout={() => (isHeld = false)}
 >
   {payload.text}
   <button onclick={() => call.end(true)}>Undo</button>
