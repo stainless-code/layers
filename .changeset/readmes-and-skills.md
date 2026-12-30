@@ -12,4 +12,4 @@
 "@stainless-code/react-layers-devtools": patch
 ---
 
-The READMEs, the agent skills and the links on npm lead to the new documentation. Their examples are the tested ones from there, with the same names everywhere.
+The READMEs, the agent skills and the links on npm lead to the new documentation, and the descriptions on npm say what each package does. Their examples are the tested ones from there, with the same names everywhere.

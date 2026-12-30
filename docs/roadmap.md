@@ -17,7 +17,8 @@ Forward-looking work only — not a mirror of `src/`. Shipped features live in [
 ## Adapters
 
 - **Qwik** + **Marko** + **Angular SSR** bindings if demand materializes.
-- A **`HostAdapter`** contract is deliberately **not** planned — `StackOutlet` renders inline; consumers wrap it in their own `createPortal` / RN `Modal` / root host if they need a different target. Keeping the core agnostic means no host/portal abstraction baked in. React Native uses `@stainless-code/react-layers` (no separate package); nothing on the site covers it yet.
+- **React Native**: untested. `@stainless-code/react-layers` imports no `react-dom`, but nobody has shown it in an app yet. Try it on a simulator, then it gets a section on the React page.
+- A **`HostAdapter`** contract is deliberately **not** planned — `StackOutlet` renders inline; consumers wrap it in their own `createPortal` / root host if they need a different target. Keeping the core agnostic means no host/portal abstraction baked in.
 
 ## Docs site (`apps/docs/`)
 

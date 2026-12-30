@@ -1,16 +1,15 @@
 {
   "name": "@stainless-code/layers-devtools",
   "version": "0.2.7",
-  "description": "TanStack Devtools panel for @stainless-code/layers — stack picker and layer state inspector.",
+  "description": "See every open dialog, drawer and toast of Layers, and what waits, in a panel for TanStack Devtools.",
   "keywords": [
+    "debug",
     "devtools",
     "dialog",
     "drawer",
-    "headless",
-    "layer",
     "modal",
-    "stack",
-    "tanstack-intent",
+    "tanstack-devtools",
+    "toast",
     "typescript"
   ],
   "homepage": "https://stainless-code.com/layers/guides/inspect",
