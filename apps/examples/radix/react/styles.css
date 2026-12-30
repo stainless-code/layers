@@ -1,0 +1,56 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  animation: fade 200ms;
+}
+
+.popup {
+  position: fixed;
+  inset: 0;
+  width: min(24rem, 100vw);
+  height: fit-content;
+  margin: auto;
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+  animation: fade 200ms;
+}
+
+.drawer {
+  height: 100dvh;
+  margin-right: 0;
+  animation-name: slide;
+}
+
+:is(.backdrop, .popup)[data-state="closed"] {
+  animation-name: fade-out;
+}
+
+.drawer[data-state="closed"] {
+  animation-name: slide-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes slide-out {
+  to {
+    translate: 100% 0;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "files": [
+    "use-opener.ts",
+    "confirm.tsx",
+    "settings.tsx",
+    "App.tsx",
+    "styles.css"
+  ]
+}

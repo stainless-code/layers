@@ -1,0 +1,35 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  transition: opacity 200ms;
+}
+
+.popup {
+  position: fixed;
+  inset: 0;
+  width: min(24rem, 100vw);
+  height: fit-content;
+  margin: auto;
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+  transition:
+    opacity 200ms,
+    translate 200ms;
+}
+
+.drawer {
+  height: 100dvh;
+  margin-right: 0;
+}
+
+:is(.backdrop, .popup)[data-starting-style],
+:is(.backdrop, .popup)[data-ending-style] {
+  opacity: 0;
+}
+
+.drawer[data-starting-style],
+.drawer[data-ending-style] {
+  translate: 100% 0;
+}
