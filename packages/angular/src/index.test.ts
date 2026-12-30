@@ -17,6 +17,7 @@ mock.module("@angular/core", () => ({
   DestroyRef,
   ViewContainerRef,
   untracked: <T>(fn: () => T): T => fn(),
+  reflectComponentType: () => null,
   inject: <T>(token: InjectionToken<T>): T => {
     if ((token as unknown) === DestroyRef) {
       return { onDestroy: (fn: () => void) => cleanups.push(fn) } as T;
