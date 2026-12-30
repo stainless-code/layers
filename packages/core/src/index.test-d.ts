@@ -50,6 +50,10 @@ const confirmOpts = layerOptions<{ title: string }, number>({
 function openViaOptions() {
   return client.open({ ...confirmOpts, payload: { title: "n" } });
 }
+// Root props belong to the outlet or the app host, not to a single layer.
+// @ts-expect-error `rootProps` was never read here
+void layerOptions({ key: ["root"], rootProps: { theme: "dark" } });
+
 export type _LayerOptionsInfersResponse = Expect<
   Equal<Awaited<ReturnType<typeof openViaOptions>>, number>
 >;

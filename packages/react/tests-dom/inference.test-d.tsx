@@ -64,7 +64,10 @@ function _appLayerInfersResponse() {
     open: true,
     payload: { title: "x" },
     onResolved: (r) => {
-      const response: boolean = r; // errors if `R` widened to `void`
+      const response: boolean | undefined = r; // errors if `R` widened to `void`
+      // @ts-expect-error nobody may have answered
+      const answered: boolean = r;
+      void answered;
       void response;
     },
   });

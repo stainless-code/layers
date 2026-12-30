@@ -1453,11 +1453,11 @@ export interface AppLayerProps<P, R = unknown> {
   payload: P;
   /**
    * Called when the layer closes: with the answer, or with `undefined` if something
-   * else closed it without one, like `dismissAll()`. The type does not say so.
+   * else closed it without one, like `dismissAll()`.
    * Not called when this controller closes the layer itself, after `cancelAll()`, or
    * after a failed load that nobody tries again.
    */
-  onResolved?: (response: R) => void;
+  onResolved?: (response: R | undefined) => void;
 }
 
 /** One open of an `AppLayer`; `layer` is set once `stack.open` returns. */
@@ -1486,7 +1486,7 @@ export class AppLayerController<
   options: OmitKeyof<LayerOptions<P, R>, "stack">;
   #open: boolean;
   payload: P;
-  onResolved?: (response: R) => void;
+  onResolved?: (response: R | undefined) => void;
 
   constructor(
     host: ReactiveControllerHost,

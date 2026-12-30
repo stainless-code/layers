@@ -218,7 +218,10 @@ export type _AppLayerPropsPayload = Expect<
   Equal<_AppLayerP["payload"], { title: string }>
 >;
 export type _AppLayerPropsOnResolved = Expect<
-  Equal<_AppLayerP["onResolved"], ((response: boolean) => void) | undefined>
+  Equal<
+    _AppLayerP["onResolved"],
+    ((response: boolean | undefined) => void) | undefined
+  >
 >;
 
 void client;
