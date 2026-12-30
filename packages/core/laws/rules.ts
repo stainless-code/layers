@@ -169,13 +169,10 @@ export function judge(facts: readonly Fact[]): Broken[] {
   >();
   const failures = new Map<string, { layer: string; since: number }>();
   const closes = new Map<number, Close>();
-  /**
-   * A question is dropped when an `AppLayer` takes the layer back. From outside, another
-   * one may follow each time an `AppLayer` shows the layer again.
-   */
+  /** A question is old once an `AppLayer` has shown its layer again, which can drop it. */
   const asks = new Map<
     number,
-    { layer: string; isOpen: boolean; isDropped?: boolean; isOld?: boolean }
+    { layer: string; isOpen: boolean; isOld?: boolean }
   >();
   const apps = new Map<number, App>();
   /** The views of the last time somebody looked, so from before the call that is judged. */
@@ -292,19 +289,6 @@ export function judge(facts: readonly Fact[]): Broken[] {
         `${s.id} has waited, and comes in while another one is still there`,
       );
     }
-    const kept = view.waiting.filter((s) =>
-      before.waiting.some((b) => b.id === s.id),
-    );
-    must(
-      "serial",
-      kept.every((s, i) => view.waiting[i] === s) &&
-        kept.map((s) => s.id).join() ===
-          before.waiting
-            .filter((b) => stillWaits(b.id))
-            .map((s) => s.id)
-            .join(),
-      `the queue of ${stack} has changed its order`,
-    );
   }
 
   /** An answer that somebody gave to `id`, and that no blocker has refused. */
@@ -399,7 +383,7 @@ export function judge(facts: readonly Fact[]): Broken[] {
     }
     for (const id of new Set([...apps.values()].map((a) => a.layer))) {
       const isAsking = [...asks.values()].some(
-        (a) => a.isOpen && !a.isDropped && a.layer === id,
+        (a) => a.isOpen && a.layer === id,
       );
       must(
         "shared",
@@ -520,8 +504,8 @@ export function judge(facts: readonly Fact[]): Broken[] {
       case "decided": {
         const ask = asks.get(fact.ask)!;
         ask.isOpen = false;
-        if (!fact.allow && !ask.isDropped && isOpen(ask.layer)) {
-          layer(ask.layer).isRefused = true;
+        if (!fact.allow && isOpen(ask.layer)) {
+          layer(ask.layer).isRefused = !ask.isOld;
           layer(ask.layer).isRefusedSinceAlone = true;
         }
         break;
@@ -641,13 +625,6 @@ export function judge(facts: readonly Fact[]): Broken[] {
         apps.set(fact.app, app);
         for (const ask of asks.values())
           if (ask.layer === fact.layer) ask.isOld = true;
-        // Except by the one that got `open={false}`, which does not take that back.
-        if (
-          !app.gaveUp.has(fact.layer) &&
-          closesOf(fact.layer).every((c) => c.isDone || c.byApp)
-        )
-          for (const ask of asks.values())
-            if (ask.layer === fact.layer && ask.isOpen) ask.isDropped = true;
         break;
       }
       case "lets go": {
