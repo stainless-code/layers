@@ -30,6 +30,10 @@ export const LAWS = {
     "A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it",
     ARCHITECTURE,
   ],
+  silent: [
+    "when this component lets go while another `AppLayer` still shows the layer",
+    "packages/react/src/index.tsx",
+  ],
   latest: ["it has the payload of the one that opened it last", ARCHITECTURE],
   reached: ["replaces its payload instead of stacking", GLOSSARY],
   retried: ["loads again, and the call gets its own promise", GLOSSARY],
@@ -150,6 +154,13 @@ interface App {
   isShowing: boolean;
   gaveUp: Set<string>;
   told: Set<string>;
+  /**
+   * Layers that it has let go while another one showed them. That counts from the next
+   * rest, if one still does: in one render, the order of letting go can't be seen, and an
+   * answer of the same tick comes first.
+   */
+  leaving: Set<string>;
+  left: Set<string>;
 }
 
 /** What a history breaks, in the order in which it does. */
@@ -594,6 +605,10 @@ export function judge(facts: readonly Fact[]): Broken[] {
           check = undefined;
         } else {
           atRest();
+          for (const app of apps.values()) {
+            for (const id of app.leaving) if (isShownBy(id)) app.left.add(id);
+            app.leaving.clear();
+          }
           if (fact.is === "end") atEnd(fact.views);
         }
         break;
@@ -620,8 +635,12 @@ export function judge(facts: readonly Fact[]): Broken[] {
           isShowing: true,
           gaveUp: new Set<string>(),
           told: new Set<string>(),
+          leaving: new Set<string>(),
+          left: new Set<string>(),
         };
         app.layer = fact.layer;
+        app.leaving.delete(fact.layer);
+        app.left.delete(fact.layer);
         app.since = since;
         app.isShowing = true;
         apps.set(fact.app, app);
@@ -634,7 +653,8 @@ export function judge(facts: readonly Fact[]): Broken[] {
         if (!app) break;
         app.isShowing = false;
         if (fact.isClosed) app.gaveUp.add(app.layer);
-        if (!isShownBy(app.layer)) layer(app.layer).isRefusedSinceAlone = false;
+        if (isShownBy(app.layer)) app.leaving.add(app.layer);
+        else layer(app.layer).isRefusedSinceAlone = false;
         break;
       }
       case "told": {
@@ -643,6 +663,11 @@ export function judge(facts: readonly Fact[]): Broken[] {
           "answered",
           !app.told.has(app.layer),
           `AppLayer ${fact.app} was told twice about ${app.layer}`,
+        );
+        must(
+          "silent",
+          !app.left.has(app.layer),
+          `AppLayer ${fact.app} has let ${app.layer} go to another one, and is told about it`,
         );
         app.told.add(app.layer);
         app.isShowing = false;
