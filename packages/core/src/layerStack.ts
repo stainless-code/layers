@@ -58,6 +58,11 @@ export class LayerStack<
 
   /** @internal Fan-out hook for {@link LayerClient#subscribeNotify}. */
   onNotify?: (event: StackNotifyEvent) => void;
+  /**
+   * @internal For the stack of a group: `left` of the layer it belongs to. The layer itself
+   * would stay in memory as long as the client.
+   */
+  parent?: Layer["left"];
 
   #layers: Layer<P, R, E, D>[] = [];
   #snapshot: LayerState<P, R, E, D>[] = [];
@@ -165,20 +170,30 @@ export class LayerStack<
 
   open(opts: OpenOpts<P, D>): Layer<P, R, E, D> {
     return notifyManager.batch(() => {
+      const unopened = () =>
+        new Layer<P, R, E, D>({
+          key: opts.key,
+          payload: opts.payload,
+          index: this.#layers.length,
+          stackSize: this.#layers.length,
+          component: opts.component,
+          enteringDelay: opts.enteringDelay,
+          exitingDelay: opts.exitingDelay,
+        });
+
+      if (this.parent?.settled) {
+        // Nothing draws this stack any more, so nobody could answer.
+        const layer = unopened();
+        this.#rejectCancel(layer, new LayerCancelledError("parentDismiss"));
+        return layer;
+      }
+
       let payload = opts.payload;
       if (opts.validate) {
         try {
           payload = validatePayload(opts.validate, opts.payload);
         } catch (error) {
-          const layer = new Layer<P, R, E, D>({
-            key: opts.key,
-            payload: opts.payload,
-            index: this.#layers.length,
-            stackSize: this.#layers.length,
-            component: opts.component,
-            enteringDelay: opts.enteringDelay,
-            exitingDelay: opts.exitingDelay,
-          });
+          const layer = unopened();
           layer.reject(error as E);
           return layer;
         }
