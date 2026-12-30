@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/layers",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "Headless, UI-agnostic layer/stack manager for modal/dialog/drawer/popover/toast UI. Call a layer like an async function and await its response.",
   "keywords": [
     "dialog",
@@ -54,6 +54,11 @@
     "test": "bun test --isolate ./src",
     "test:coverage": "bun test ./src --coverage --coverage-threshold=0.75",
     "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "layers-0.2.4": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz",
+    "layers-0.2.5": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz",
+    "vitest": "4.1.12"
   },
   "engines": {
     "bun": ">=1.0.0",

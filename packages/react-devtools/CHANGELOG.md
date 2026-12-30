@@ -1,5 +1,13 @@
 # @stainless-code/react-layers-devtools
 
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [[`9b6e7b5`](https://github.com/stainless-code/layers/commit/9b6e7b5e9e3c086ca189210aed0a652397c4b851), [`3178561`](https://github.com/stainless-code/layers/commit/3178561daa2db380725769c5d412bfab517ea224), [`0ff1a26`](https://github.com/stainless-code/layers/commit/0ff1a267a2803c5c43bf3ace333d3ade11aabb46)]:
+  - @stainless-code/react-layers@0.2.6
+  - @stainless-code/layers-devtools@0.2.7
+
 ## 0.2.6
 
 ### Patch Changes

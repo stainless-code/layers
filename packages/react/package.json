@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/react-layers",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "React adapter for @stainless-code/layers — call a layer like an async function and await its response.",
   "keywords": [
     "dialog",
@@ -68,6 +68,7 @@
     "jsdom": "29.1.1",
     "react": "19.2.7",
     "react-dom": "19.2.7",
+    "react-layers-0.2.5": "https://registry.npmjs.org/@stainless-code/react-layers/-/react-layers-0.2.5.tgz",
     "vitest": "4.1.12"
   },
   "peerDependencies": {
