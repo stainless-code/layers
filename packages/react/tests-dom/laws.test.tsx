@@ -3,13 +3,13 @@
  * with and without StrictMode. docs/architecture.md § The rules that always hold.
  * The adapter and the core are the built ones, so build before this runs.
  */
-import { LayerClient } from "@stainless-code/layers";
+import { keySignature, LayerClient } from "@stainless-code/layers";
 import type { LayerStack, StackOptions } from "@stainless-code/layers";
 import { createStackHook } from "@stainless-code/react-layers";
 import { act, cleanup, render } from "@testing-library/react";
 import fc from "fast-check";
 import { Activity, StrictMode } from "react";
-import { afterAll, beforeAll, describe, it } from "vitest";
+import { afterAll, beforeAll, describe, it, vi } from "vitest";
 
 import { judge, report, viewOf } from "../../core/laws/rules";
 import type { Fact } from "../../core/laws/rules";
@@ -27,14 +27,16 @@ type Action = { rest: boolean } & (
       open: boolean;
       upsert: boolean;
       load: boolean;
+      exit: 0 | 10;
       at: number;
     }
   | { do: "toggle" | "unmount" | "hide"; of: number }
   /** Another component takes its place, in the same render. */
   | { do: "replace"; of: number; key: 0 | 1; upsert: boolean }
   | { do: "reorder" }
-  /** Somebody closes what is on screen. */
-  | { do: "end"; of: number }
+  /** Somebody closes what is on screen, with an answer unless `silent`. */
+  | { do: "end"; of: number; silent?: boolean }
+  | { do: "pass" }
   | { do: "dismissAll" | "cancelAll" }
   | { do: "block"; says: "asks" | "yes" | "no" }
   | { do: "answer"; of: number; says: "yes" | "no" }
@@ -53,6 +55,7 @@ interface Item {
   hidden: boolean;
   upsert: boolean;
   load: boolean;
+  exit: 0 | 10;
 }
 
 const SCOPE: Record<Setup["scope"], StackOptions> = {
@@ -75,10 +78,17 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
   const asks: ((allow: boolean) => void)[] = [];
   const loads: ((ok: boolean) => void)[] = [];
   const layerOf = new Map<number, string>();
+  // A load belongs to the layer whose signal it got.
+  const signals = new WeakMap<AbortSignal, string>();
   let items: Item[] = [];
   let apps = 0;
   let numbers = 0;
+  let now = 0;
   let isWinding = false;
+  const pass = () => {
+    now += 10;
+    vi.advanceTimersByTime(10);
+  };
 
   tell({
     is: "stack",
@@ -86,25 +96,45 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
     serial: setup.scope !== "parallel",
     advances: setup.scope === "advance",
   });
-  stack.subscribe(() =>
-    tell({ is: "see", at: 0, stack: "modal", view: viewOf(stack) }),
-  );
+  // The one that the judge looks with, and one beside it.
+  for (const second of [false, true])
+    stack.subscribe(() =>
+      tell({
+        is: "see",
+        at: now,
+        stack: "modal",
+        view: viewOf(stack),
+        second,
+      }),
+    );
   // Which layer each AppLayer gets, by the number it puts into its payload.
   const open = stack.open.bind(stack);
   stack.open = (opts) => {
     const layer = open(opts);
     layerOf.set(opts.payload.by, layer.id);
-    tell({ is: "shows", app: opts.payload.by, layer: layer.id });
+    signals.set(layer.abortController.signal, layer.id);
+    tell({
+      is: "shows",
+      app: opts.payload.by,
+      layer: layer.id,
+      exit: layer.exitingDelay,
+    });
     return layer;
   };
 
-  const loadFn = () =>
+  const loadFn = ({ signal }: { signal: AbortSignal }) =>
     new Promise<string>((resolve, reject) => {
-      if (isWinding) return resolve("data");
-      const layer = stack.getSnapshot().find((s) => s.phase === "pending")!.id;
       loads.push((ok) => {
-        if (ok) return resolve("data");
-        const error = `load#${++numbers}`;
+        const layer = signals.get(signal)!;
+        const data = `data#${++numbers}`;
+        if (ok) {
+          const key = stack.getLayer(layer)?.key;
+          if (key) {
+            tell({ is: "loaded", layer, key: keySignature(key), data });
+          }
+          return resolve(data);
+        }
+        const error = `load#${numbers}`;
         tell({ is: "failed", layer, error });
         reject(new Error(error));
       });
@@ -119,6 +149,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
                 key: ["k", item.key],
                 upsert: item.upsert,
                 loadFn: item.load ? loadFn : undefined,
+                exitingDelay: item.exit,
               }}
               open={item.open}
               payload={{ by: item.app, v: item.app }}
@@ -144,8 +175,8 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
     stack.getSnapshot().filter((s) => s.phase !== "dismissed");
   const everything = () =>
     [...stack.getSnapshot(), ...stack.getQueuedSnapshot()].map((s) => s.id);
-  const dismiss = (id: string) => {
-    const answer = ++numbers;
+  const dismiss = (id: string, silent?: boolean) => {
+    const answer = silent ? undefined : ++numbers;
     const done = closing({ layers: [id], answer });
     void stack.dismiss(stack.getLayer(id)!, answer).then(done);
   };
@@ -165,6 +196,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
           hidden: false,
           upsert,
           load,
+          exit: action.exit,
         });
         return;
       }
@@ -193,7 +225,10 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
       case "end": {
         const shown = onScreen();
         const picked = shown[action.of % shown.length];
-        return picked && dismiss(picked.id);
+        return picked && dismiss(picked.id, action.silent);
+      }
+      case "pass": {
+        return pass();
       }
       case "cancelAll": {
         const done = closing({ layers: everything(), cancel: true });
@@ -254,7 +289,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
       rerender(tree());
       await new Promise((resolve) => void setImmediate(resolve));
     });
-    tell({ is, at: 0, views: { modal: viewOf(stack) } });
+    tell({ is, at: now, views: { modal: viewOf(stack) } });
   };
 
   let batch: Action[] = [];
@@ -273,6 +308,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
       for (const load of loads.splice(0)) load(true);
       for (const ask of asks.splice(0)) ask(true);
       items = [];
+      pass();
     }, "rest");
     if (everything().length === 0) break;
     await step(() => onScreen().forEach((s) => dismiss(s.id)), "rest");
@@ -307,6 +343,7 @@ const HISTORIES: fc.Arbitrary<History> = fc.record({
         do: one("mount"),
         open: one(true, true, false),
         load: one(false, false, false, true),
+        exit: one(0, 0, 10),
         at: of,
         ...shared,
       }),
@@ -314,7 +351,8 @@ const HISTORIES: fc.Arbitrary<History> = fc.record({
       act_(3, { do: one("unmount"), of }),
       act_(2, { do: one("replace"), of, ...shared }),
       act_(1, { do: one("reorder", "hide"), of }),
-      act_(3, { do: one("end"), of }),
+      act_(3, { do: one("end"), of, silent: one(false, false, false, true) }),
+      act_(2, { do: one("pass") }),
       act_(1, { do: one("dismissAll", "cancelAll") }),
       act_(3, { do: one("block"), says: one("asks", "asks", "yes", "no") }),
       act_(4, { do: one("answer"), of, says: one("yes", "yes", "no") }),
@@ -328,7 +366,8 @@ const { LAWS_RUNS, LAWS_HISTORY, LAWS_SEED } = process.env;
 const COMMAND = "bun run --cwd packages/react test:dom laws";
 
 async function check(history: History) {
-  const facts = await play(history);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const facts = await play(history).finally(() => vi.useRealTimers());
   const [broken] = judge(facts);
   if (broken)
     throw report(broken, history, COMMAND, LAWS_HISTORY ? facts : undefined);

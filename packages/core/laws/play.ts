@@ -10,6 +10,7 @@ import {
   isLayerCancelledError,
   keySignature,
   LayerClient,
+  notifyManager,
 } from "../src/index";
 import type {
   DismissAllMode,
@@ -34,7 +35,7 @@ export type Action = { rest: boolean } & (
       stack: 0 | 1;
       key: 0 | 1;
       upsert: boolean;
-      load: boolean;
+      load: Load;
       enter: 0 | 10;
       exit: 0 | 10;
     }
@@ -44,11 +45,18 @@ export type Action = { rest: boolean } & (
       of: number;
       key: 0 | 1;
       upsert: boolean;
-      load: boolean;
+      load: Load;
       exit: 0 | 10;
     }
   | { do: "update"; of: number; by: "layer" | "key" | "id" }
-  | { do: "dismiss"; of: number; by: "layer" | "key" | "id"; force: boolean }
+  /** `silent`: without an answer. */
+  | {
+      do: "dismiss";
+      of: number;
+      by: "layer" | "key" | "id";
+      force: boolean;
+      silent?: boolean;
+    }
   | { do: "cancelQueued"; of: number; byId: boolean }
   | { do: "dismissAll"; stack: number; mode: DismissAllMode }
   | { do: "cancelAll"; stack: number }
@@ -58,6 +66,7 @@ export type Action = { rest: boolean } & (
       where: "layer" | "stack";
       says: "asks" | "yes" | "no" | "throws";
     }
+  | { do: "unblock"; of: number }
   /** Answers one blocker that asks. */
   | { do: "answer"; of: number; says: "yes" | "no" | "throws" }
   | { do: "load"; of: number; ok: boolean }
@@ -65,7 +74,12 @@ export type Action = { rest: boolean } & (
   | { do: "pass" }
   /** A subscriber does this when it next hears of a change. */
   | { do: "listen"; does: Action }
+  /** A listener throws when it next hears of a change. */
+  | { do: "throws"; from: "subscribe" | "notify" }
 );
+
+/** `asks` waits for the history, and `throws` fails at once. */
+export type Load = "no" | "asks" | "throws";
 
 type AnyStack = LayerStack<any, number | undefined, Error, unknown>;
 type AnyLayer = Layer<any, number | undefined, Error, unknown>;
@@ -76,9 +90,20 @@ const STRATEGY: Record<Setup["one"], StackOptions> = {
   parallel: {},
 };
 
+const BOOM = "listener boom";
+
+/** An error of a listener that comes up by itself is where it belongs. */
+function reported(work: () => void) {
+  try {
+    work();
+  } catch (error) {
+    if ((error as Error).message !== BOOM) throw error;
+  }
+}
+
 /** `setTimeout` goes on only with `pass`. */
 function takeClock() {
-  const real = { setTimeout, clearTimeout };
+  const real = { setTimeout, clearTimeout, queueMicrotask };
   const timers = new Map<number, { at: number; ring: () => void }>();
   let last = 0;
   const clock = {
@@ -86,7 +111,7 @@ function takeClock() {
     pass(ms: number) {
       clock.now += ms;
       for (const [id, { at, ring }] of timers)
-        if (at <= clock.now && timers.delete(id)) ring();
+        if (at <= clock.now && timers.delete(id)) reported(ring);
     },
     giveBack: () => void Object.assign(globalThis, real),
   };
@@ -95,6 +120,8 @@ function takeClock() {
     return last;
   }) as never;
   globalThis.clearTimeout = ((id: number) => void timers.delete(id)) as never;
+  globalThis.queueMicrotask = (work) =>
+    real.queueMicrotask(() => reported(work));
   return clock;
 }
 
@@ -109,12 +136,22 @@ export async function play(
   console.warn = () => {};
 
   const gcTime = setup.gc ? 15 : 0;
+  // Only while a call of the history is on the stack. An error that leaves one of the
+  // async paths of Layers itself would fail the whole run, past any handler.
+  let isInCall = false;
+  const boom = (from: "subscribe" | "notify") => {
+    if (isThrowing !== from || !isInCall) return;
+    isThrowing = undefined;
+    if (from === "subscribe") tell({ is: "threw" });
+    throw new Error(BOOM);
+  };
   const client = new LayerClient({
     defaultStackOptions: {
       one: { ...STRATEGY[setup.one], gcTime },
       two: { ...STRATEGY[setup.two], gcTime },
     },
   });
+  client.subscribeNotify(() => boom("notify"));
   const stacks = new Map<string, AnyStack>();
   const layers: { layer: AnyLayer; stack: AnyStack; key: unknown[] }[] = [];
   const asks: {
@@ -122,7 +159,14 @@ export async function play(
     say: (says: "yes" | "no" | "throws") => void;
     layer: AnyLayer;
   }[] = [];
-  const loads: { layer: () => AnyLayer; end: (ok: boolean) => void }[] = [];
+  const loads: {
+    layer: () => AnyLayer | undefined;
+    end: (ok: boolean) => void;
+  }[] = [];
+  const unblocks: (() => void)[] = [];
+  let isThrowing: "subscribe" | "notify" | undefined;
+  /** The layers of a stack that are told to be `dismissing` for the first time right now. */
+  let announced = new Set<string>();
   const parents = new Map<string, AnyStack>();
   const shown = new Set<string>();
   let listener: Action | undefined;
@@ -148,18 +192,42 @@ export async function play(
     stacks.set(id, stack);
     const { scope } = stack.options;
     const advances = scope?.onLoadError === "advance";
-    tell({ is: "stack", stack: id, serial: !!scope, advances, parent });
+    const caches = (stack.options.gcTime ?? 0) > 0;
+    tell({ is: "stack", stack: id, serial: !!scope, advances, caches, parent });
     const mine = stack;
+    // One that may throw, then the one that looks and acts, then one beside it.
+    mine.subscribe(() => boom("subscribe"));
+    let last = viewOf(mine);
     mine.subscribe(() => {
       for (const s of mine.getSnapshot()) shown.add(s.id);
-      tell({ is: "see", at: clock.now, stack: id, view: viewOf(mine) });
+      const view = viewOf(mine);
+      const before = [...last.mounted, ...last.waiting];
+      const fresh = [...view.mounted, ...view.waiting].filter(
+        (s) => s.dismissing && !before.find((b) => b.id === s.id)?.dismissing,
+      );
+      last = view;
+      tell({ is: "see", at: clock.now, stack: id, view });
       const does = listener;
       listener = undefined;
       if (!does) return;
+      const [wasNested, was] = [isNested, announced];
       isNested = true;
-      act(does);
-      isNested = false;
+      announced = new Set(fresh.map((s) => s.id));
+      try {
+        act(does);
+      } finally {
+        [isNested, announced] = [wasNested, was];
+      }
     });
+    mine.subscribe(() =>
+      tell({
+        is: "see",
+        at: clock.now,
+        stack: id,
+        view: viewOf(mine),
+        second: true,
+      }),
+    );
     return mine;
   };
   stackOf("one");
@@ -170,7 +238,7 @@ export async function play(
     a: {
       key: 0 | 1;
       upsert: boolean;
-      load: boolean;
+      load?: Load;
       enter?: number;
       exit: number;
     },
@@ -179,37 +247,77 @@ export async function play(
     const v = next();
     const isJudged = a.upsert && !listener && !isNested;
     if (isJudged) look("now");
-    const layer = stack.open({
+    // Stays empty if `open` throws: the layer is there, and nobody has it.
+    const mine: { layer?: AnyLayer } = {};
+    const fail = (signal: AbortSignal, error: Error) => {
+      // If `open` has thrown, nobody waits for this layer, and its end is not stray.
+      for (const s of stack.getSnapshot())
+        void stack.getLayer(s.id)!.promise.promise.catch(() => {});
+      if (mine.layer && !signal.aborted)
+        tell({ is: "failed", layer: mine.layer.id, error: error.message });
+    };
+    const failure = () => new Error(`load#${next()}`);
+    const loadFn =
+      a.load === "asks"
+        ? ({ signal }: { signal: AbortSignal }) =>
+            new Promise<string>((resolve, reject) => {
+              loads.push({
+                layer: () => mine.layer,
+                end: (ok) => {
+                  if (!ok) {
+                    const error = failure();
+                    fail(signal, error);
+                    return reject(error);
+                  }
+                  if (!mine.layer) return resolve(undefined as never);
+                  const data = `data#${next()}`;
+                  tell({
+                    is: "loaded",
+                    layer: mine.layer.id,
+                    key: keySignature(key),
+                    data,
+                  });
+                  resolve(data);
+                },
+              });
+            })
+        : a.load === "throws"
+          ? ({ signal }: { signal: AbortSignal }) => {
+              const error = failure();
+              // The layer is there once `open` has returned.
+              queueMicrotask(() => fail(signal, error));
+              throw error;
+            }
+          : undefined;
+    const phases = () =>
+      new Map(
+        [...viewOf(stack).mounted, ...viewOf(stack).waiting].map((s) => [
+          s.id,
+          s.phase,
+        ]),
+      );
+    const before = phases();
+    const layer: AnyLayer = stack.open({
       key,
       payload: { v },
       upsert: a.upsert,
       enteringDelay: a.enter,
       exitingDelay: a.exit,
-      loadFn: a.load
-        ? ({ signal }) =>
-            new Promise((resolve, reject) => {
-              if (isWinding) return resolve("data");
-              loads.push({
-                layer: () => layer,
-                end: (ok) => {
-                  if (ok) return resolve("data");
-                  const error = new Error(`load#${next()}`);
-                  if (!signal.aborted)
-                    tell({
-                      is: "failed",
-                      layer: layer.id,
-                      error: error.message,
-                    });
-                  reject(error);
-                },
-              });
-            })
-        : undefined,
+      loadFn,
     });
+    mine.layer = layer;
     if (!layers.some((l) => l.layer === layer))
       layers.push({ layer, stack, key });
     const call = next();
-    tell({ is: "call", call, layer: layer.id, exit: layer.exitingDelay });
+    tell({
+      is: "call",
+      call,
+      layer: layer.id,
+      exit: layer.exitingDelay,
+      // A layer that was there keeps its load, unless that one has failed.
+      loads:
+        loadFn !== undefined && (before.get(layer.id) ?? "error") === "error",
+    });
     layer.promise.promise.then(
       (answer) => tell({ is: "settled", call, answer }),
       (error: Error) =>
@@ -238,6 +346,16 @@ export async function play(
     const close = next();
     tell({ is: "close", close, ...what });
     return (result?: boolean) => tell({ is: "done", close, result });
+  };
+
+  /** A call that has thrown the error of a listener, or whose promise has rejected with it. */
+  const escaped = (by: string) => (error: Error) => {
+    if (error.message !== BOOM) throw error;
+    tell({ is: "escaped", by });
+  };
+  /** Whether this close comes from a subscriber that is told of `dismissing`. */
+  const reenters = (id: string | undefined) => {
+    if (id && announced.has(id)) tell({ is: "reentered", layer: id });
   };
 
   /** A key means what is on screen: the topmost mounted layer that isn't leaving. */
@@ -272,7 +390,11 @@ export async function play(
     const isGone =
       !isHere(layer.id) && (!isLater || isQuiet) && !listener && !isNested;
     const before = all();
-    work();
+    try {
+      work();
+    } catch (error) {
+      escaped(what)(error as Error);
+    }
     if (!isGone) return;
     if (isLater) await new Promise((resolve) => void setImmediate(resolve));
     const isSame = all().every((s, i) =>
@@ -319,15 +441,18 @@ export async function play(
         }),
       );
     };
-    if (where === "layer") layer.addBlocker(() => ask(layer));
-    else
-      stack.addBlocker((state) =>
-        // `getLayer` misses a waiting layer, `layers` one that is just being opened.
-        ask(
-          stack.getLayer(state.id) ??
-            layers.find((l) => l.layer.id === state.id)!.layer,
-        ),
-      );
+    unblocks.push(
+      where === "layer"
+        ? layer.addBlocker(() => ask(layer))
+        : stack.addBlocker((state) =>
+            // `getLayer` misses a waiting layer, `layers` one that is just being opened.
+            ask(
+              stack.getLayer(state.id) ??
+                layers.find((l) => l.layer.id === state.id)?.layer ??
+                layer,
+            ),
+          ),
+    );
   };
 
   function act(action: Action): Promise<void> | void {
@@ -338,6 +463,12 @@ export async function play(
       return;
     }
     if (action.do === "pass") return clock.pass(10);
+    if (action.do === "throws") {
+      isThrowing = action.from;
+      return;
+    }
+    if (action.do === "unblock")
+      return void unblocks.splice(action.of % (unblocks.length || 1), 1)[0]?.();
     if (action.do === "cancelAll" || action.do === "dismissAll") {
       const stack = [...stacks.values()][action.stack % stacks.size]!;
       const { mounted, waiting } = openIn(stack);
@@ -346,7 +477,7 @@ export async function play(
           layers: [...mounted, ...waiting],
           cancel: true,
         });
-        void stack.cancelAll();
+        void stack.cancelAll().catch(escaped("cancelAll"));
         return done();
       }
       const answer = next();
@@ -359,7 +490,10 @@ export async function play(
         force: isForced,
         sweeps: stack.id,
       });
-      void stack.dismissAll(answer, { mode: action.mode }).then(() => done());
+      if (!isForced) reenters(mounted[0]);
+      void stack
+        .dismissAll(answer, { mode: action.mode })
+        .then(() => done(), escaped("dismissAll"));
       return drained();
     }
     if (action.do === "answer") {
@@ -375,12 +509,9 @@ export async function play(
     if (action.do === "load") {
       const [load] = loads.splice(action.of % (loads.length || 1), 1);
       if (!load) return;
-      return onLayer(
-        load.layer(),
-        "a late load",
-        () => load.end(action.ok),
-        true,
-      );
+      const loading = load.layer();
+      if (!loading) return load.end(action.ok);
+      return onLayer(loading, "a late load", () => load.end(action.ok), true);
     }
     // Mostly one that is still there, and for `cancelQueued` one that waits.
     const here = layers.filter(({ layer, stack }) =>
@@ -436,8 +567,9 @@ export async function play(
       }
       case "dismiss": {
         const { by, force } = action;
-        const answer = next();
+        const answer = action.silent ? undefined : next();
         const aimed = by === "key" ? onScreen(stack, key) : layer.id;
+        if (!force) reenters(aimed);
         const done = closing({
           layers: aimed ? [aimed] : [],
           answer,
@@ -450,7 +582,7 @@ export async function play(
                 force,
                 ...(by === "id" && { id: layer.id }),
               });
-        return void closed.then(done);
+        return void closed.then(done, escaped("dismiss"));
       }
       case "cancelQueued": {
         const { waiting } = viewOf(stack);
@@ -490,6 +622,7 @@ export async function play(
   const windDown = async () => {
     isWinding = true;
     listener = undefined;
+    isThrowing = undefined;
     for (let round = 0; round < 40; round++) {
       for (const load of loads.splice(0)) load.end(true);
       for (const ask of asks.splice(0)) ask.say("yes");
@@ -506,7 +639,7 @@ export async function play(
       for (const { stack, layer } of open) {
         const answer = next();
         const done = closing({ layers: [layer.id], answer });
-        void stack.dismiss(layer, answer).then(done);
+        void stack.dismiss(layer, answer).then(done, escaped("dismiss"));
       }
       await rest();
     }
@@ -516,8 +649,15 @@ export async function play(
   try {
     for (const action of actions) {
       // Without a `rest`, the next action is in the same tick.
-      const wait = act(action);
-      if (wait) await wait;
+      try {
+        isInCall = true;
+        const wait = act(action);
+        isInCall = false;
+        if (wait) await wait;
+      } catch (error) {
+        isInCall = false;
+        escaped(action.do)(error as Error);
+      }
       look("now");
       if (action.rest) await rest();
       isQuiet = action.rest;
@@ -525,6 +665,9 @@ export async function play(
     await windDown();
     return facts;
   } finally {
+    // A listener that threw leaves others in line, for the next batch of anybody.
+    isThrowing = undefined;
+    notifyManager.batch(() => {});
     clock.giveBack();
     console.warn = warn;
   }
