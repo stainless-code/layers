@@ -1,6 +1,7 @@
 import type { DataTag } from "./dataTag";
 import type { LayerCancelReason } from "./errors";
 import { LayerStack } from "./layerStack";
+import { callListener } from "./notifyManager";
 import type {
   DefaultLayerError,
   DismissAllOptions,
@@ -63,7 +64,7 @@ export class LayerClient {
       };
       this.#stacks.set(id, stack);
       stack.emitRegisterNotify();
-      this.#stackListeners.forEach((l) => l(id));
+      this.#stackListeners.forEach((l) => callListener(() => l(id)));
     }
     return stack;
   }
