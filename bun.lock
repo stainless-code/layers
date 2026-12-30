@@ -130,6 +130,11 @@
     "packages/core": {
       "name": "@stainless-code/layers",
       "version": "0.2.5",
+      "devDependencies": {
+        "layers-0.2.4": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz",
+        "layers-0.2.5": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz",
+        "vitest": "4.1.12",
+      },
     },
     "packages/devtools": {
       "name": "@stainless-code/layers-devtools",
@@ -192,6 +197,7 @@
         "jsdom": "29.1.1",
         "react": "19.2.7",
         "react-dom": "19.2.7",
+        "react-layers-0.2.5": "https://registry.npmjs.org/@stainless-code/react-layers/-/react-layers-0.2.5.tgz",
         "vitest": "4.1.12",
       },
       "peerDependencies": {
@@ -2352,6 +2358,10 @@
 
     "launch-editor": ["launch-editor@2.14.2", "", { "dependencies": { "picocolors": "^1.1.1", "shell-quote": "^1.10.0" } }, "sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ=="],
 
+    "layers-0.2.4": ["@stainless-code/layers@https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz", {}, "sha512-DQcuKBKrIhgwD7pIWYaC0/k7uUwtcqNBxPTXxp2+0UQeI/v11Iy3nOb7Dj9xXwWD2TsCpOTIiVCZ1BhQRIBCuQ=="],
+
+    "layers-0.2.5": ["@stainless-code/layers@https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz", {}, "sha512-BG1NjccDHuEjw5DatdH8jQAiJ2kWd7QABSBMuUNhUXspb5Jo0HwyRp2KPJ0y/3v2LO+9B5ZGzY19bU2KP2mI/Q=="],
+
     "layout-base": ["layout-base@1.0.2", "", {}, "sha512-8h2oVEZNktL4BH2JCOI90iD1yXwL6iNW7KcCKT2QZgQJR2vbqDsldCTPRU9NifTCqHZci57XvQQ15YTu+sTYPg=="],
 
     "lie": ["lie@3.3.0", "", { "dependencies": { "immediate": "~3.0.5" } }, "sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ=="],
@@ -2765,6 +2775,8 @@
     "react-dom": ["react-dom@19.2.7", "", { "dependencies": { "scheduler": "^0.27.0" }, "peerDependencies": { "react": "^19.2.7" } }, "sha512-t0BRVXvbiE/o20Hfw669rLbMCDWtYZLvmJigy2f0MxsXF+71pxhR3xOkspmsO8h3ZlNzyibAmtCa3l4lYKk6gQ=="],
 
     "react-is": ["react-is@17.0.2", "", {}, "sha512-w2GsyukL62IJnlaff/nRegPQR94C/XXamvMWmSHRJ4y7Ts/4ocGRmTHvOs8PSE6pB3dWOrD/nueuU5sduBsQ4w=="],
+
+    "react-layers-0.2.5": ["@stainless-code/react-layers@https://registry.npmjs.org/@stainless-code/react-layers/-/react-layers-0.2.5.tgz", { "dependencies": { "@stainless-code/layers": "0.2.5" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0" } }, "sha512-PWuZosOsyXistv27OUrnJoGUMneEZJmkRZ41jnY3aYNUiCAuGaW7Y0u641FFjBeeewujwp6OqoL6x14vXD55Jg=="],
 
     "react-stately": ["react-stately@3.48.0", "", { "dependencies": { "@internationalized/date": "^3.12.2", "@internationalized/number": "^3.6.7", "@internationalized/string": "^3.2.9", "@react-types/shared": "^3.36.0", "@swc/helpers": "^0.5.0", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "react": "^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1" } }, "sha512-ImicSAG+lTotAe5izcs1fz49Zk48w7pDusqYg04WaPhCoej8BJ24soMu3iLXIrsi273s4P1gZrYGrqReMfgEEA=="],
 

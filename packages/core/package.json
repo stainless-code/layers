@@ -55,6 +55,11 @@
     "test:coverage": "bun test ./src --coverage --coverage-threshold=0.75",
     "typecheck": "tsc --noEmit"
   },
+  "devDependencies": {
+    "layers-0.2.4": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.4.tgz",
+    "layers-0.2.5": "https://registry.npmjs.org/@stainless-code/layers/-/layers-0.2.5.tgz",
+    "vitest": "4.1.12"
+  },
   "engines": {
     "bun": ">=1.0.0",
     "node": "^20.19.0 || >=22.12.0"

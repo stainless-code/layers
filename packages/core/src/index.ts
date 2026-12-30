@@ -11,6 +11,8 @@ export { ControlledPromise } from "./controlledPromise";
 export type { Resolve, Reject } from "./controlledPromise";
 export { Layer } from "./layer";
 export { LayerStack } from "./layerStack";
+export { ownerStack } from "./ownerStack";
+export type { OwnerStack } from "./ownerStack";
 export { LayerClient } from "./layerClient";
 export { layerOptions } from "./layerOptions";
 export { createLayer } from "./createLayer";

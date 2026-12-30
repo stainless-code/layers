@@ -1002,14 +1002,15 @@ describe("AppLayer — an open counts once", () => {
   });
 
   it("an answered layer that is still leaving when the host moves is not opened again", async () => {
-    const t = setup({ exitingDelay: 20 });
+    const t = setup({ exitingDelay: 60_000 });
     await t.setOpen(true);
+    const layer = t.top();
     void t.answer("yes");
     await wait(5);
     t.move();
     await t.render();
     expect(t.stack.getSnapshot().map((l) => l.phase)).toEqual(["dismissed"]);
-    await wait(20);
+    t.stack.settle(layer);
     expect(t.count()).toBe(0);
     expect(t.onResolved.mock.calls).toEqual([["yes"]]);
     t.host.remove();
