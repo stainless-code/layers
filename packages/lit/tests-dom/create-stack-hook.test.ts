@@ -702,6 +702,178 @@ describe("AppLayer — open() rejects", () => {
     expect(stack.getSnapshot()).toHaveLength(0);
   });
 
+  it("two show the same layer: it stays until the last one lets go", async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (const first of ["a", "b"] as const) {
+      const last = first === "a" ? "b" : "a";
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      let dirty = false;
+      const blocker = vi.fn(() => !dirty);
+      stack.addBlocker(blocker);
+      const onResolved = vi.fn();
+      const options = { key: ["k"], upsert: true };
+      const { AppLayer } = createStackHook({ client, stack: "modal" });
+      class Host extends LitElement {
+        a = this.show("a");
+        b = this.show("b");
+        show(id: string) {
+          return new AppLayer(this, {
+            options,
+            open: true,
+            payload: id,
+            onResolved: (r) => onResolved(id, r),
+          });
+        }
+      }
+      const tag = `test-lit-share-${++hostCount}`;
+      customElements.define(tag, Host);
+      const host = document.createElement(tag) as Host;
+      document.body.append(host);
+      await wait(30);
+      dirty = true;
+      host[first].open = false;
+      await wait(30);
+      expect(stack.getSnapshot(), first).toHaveLength(1);
+      expect(blocker, first).not.toHaveBeenCalled();
+      dirty = false;
+      host[last].open = false;
+      await wait(30);
+      expect(stack.getSnapshot(), first).toHaveLength(0);
+      expect(onResolved.mock.calls, first).toEqual([]);
+      host.remove();
+    }
+  });
+
+  it("a new host that takes the place of the old one keeps its layer", async () => {
+    for (const newFirst of [true, false])
+      for (const answer of [undefined, () => true, () => false]) {
+        const client = new LayerClient();
+        const stack = client.getStack("modal");
+        const blocker = vi.fn(answer);
+        if (answer) stack.addBlocker(blocker);
+        const { AppLayer } = createStackHook({ client, stack: "modal" });
+        const seen: unknown[] = [];
+        class Host extends LitElement {
+          name = "old";
+          layer = new AppLayer(this, {
+            options: { key: ["k"], upsert: true },
+            open: true,
+            payload: 1,
+            onResolved: (r) => seen.push([this.name, r]),
+          });
+        }
+        const tag = `test-lit-swap-${++hostCount}`;
+        customElements.define(tag, Host);
+        const [old, next] = [0, 1].map(
+          () => document.createElement(tag) as Host,
+        ) as [Host, Host];
+        next.name = "new";
+        document.body.append(old);
+        await updateComplete(old);
+        if (newFirst) document.body.append(next);
+        old.remove();
+        if (!newFirst) document.body.append(next);
+        await new Promise((r) => setTimeout(r, 5));
+        expect(blocker).not.toHaveBeenCalled();
+        const live = stack.getSnapshot();
+        expect(live).toHaveLength(1);
+        const layer = stack.getLayer(live[0]!.id)!;
+        await stack.dismiss(layer, "yes" as never, { force: true });
+        await new Promise((r) => setTimeout(r, 0));
+        expect(seen).toEqual([["new", "yes"]]);
+        next.remove();
+      }
+  });
+
+  it("moving the host asks no blocker, and a waiting layer still appears", async () => {
+    for (const removeFirst of [true, false])
+      for (const upsert of [true, false])
+        for (const answer of [
+          () => true,
+          () => new Promise<boolean>((r) => setTimeout(() => r(true), 5)),
+        ]) {
+          const { client, host, stack, onResolved, setOpen } = setup(
+            { upsert },
+            { scope: { strategy: "serial" } },
+          );
+          void client.open({ stack: "modal", key: ["first"], payload: 0 });
+          await setOpen(true);
+          const blocker = vi.fn(answer);
+          const stop = stack.addBlocker(blocker);
+          const target = document.createElement("div");
+          document.body.appendChild(target);
+          if (removeFirst) host.remove();
+          target.append(host);
+          await new Promise((r) => setTimeout(r, 10));
+          expect(blocker).not.toHaveBeenCalled();
+          stop();
+          await stack.dismiss(stack.find(["first"])!, undefined);
+          expect(stack.getSnapshot().map((l) => l.key)).toEqual([
+            ["modal", "rejects"],
+          ]);
+          expect(onResolved).not.toHaveBeenCalled();
+
+          host.remove();
+          await new Promise((r) => setTimeout(r, 0));
+          expect(stack.getSnapshot()).toHaveLength(0);
+        }
+  });
+
+  it("moving the host under another provider moves the layer to that client", async () => {
+    const { AppLayer } = createStackHook({ stack: "modal" });
+    class Host extends LitElement {
+      layer = new AppLayer(this, {
+        options: { key: ["moves"], upsert: true },
+        open: true,
+        payload: 1,
+      });
+    }
+    customElements.define("test-lit-moves", Host);
+    const host = document.createElement("test-lit-moves");
+    const clients = [new LayerClient(), new LayerClient()];
+    const providers = clients.map((client) => {
+      const provider = document.createElement(
+        "stack-provider",
+      ) as StackProvider;
+      provider.client = client;
+      document.body.appendChild(provider);
+      return provider;
+    });
+    const open = () =>
+      clients.map((c) => c.getStack("modal").getSnapshot().length);
+    for (const [to, expected] of [
+      [0, [1, 0]],
+      [1, [0, 1]],
+      [1, [0, 1]],
+    ] as const) {
+      providers[to]!.append(host);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(open()).toEqual(expected);
+    }
+    host.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(open()).toEqual([0, 0]);
+  });
+
+  it("a changed payload counts the next time it opens; closed from outside, onResolved gets undefined", async () => {
+    const { client, host, stack, onResolved, setOpen } = setup({});
+    await setOpen(true);
+    host.layer.payload = { title: "Next" };
+    await new Promise((r) => setTimeout(r, 0));
+    const title = () =>
+      stack.getSnapshot().map((l) => (l.payload as { title: string }).title);
+    expect(title()).toEqual(["Controlled"]);
+    await client.dismissAll("modal");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onResolved.mock.calls).toEqual([[undefined]]);
+
+    await setOpen(false);
+    await setOpen(true);
+    expect(title()).toEqual(["Next"]);
+    host.remove();
+  });
+
   it("moving the host keeps the layer it opens on reconnect", async () => {
     const { host, stack, setOpen } = setup({ exitingDelay: 0 });
     await setOpen(true);

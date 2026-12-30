@@ -116,6 +116,9 @@ jobs:
       - name: Run upgrade-packages tests
         run: bun test --isolate scripts/upgrade-packages
 
+      - name: Check that all adapters export the names of the core
+        run: bun test scripts/check-exports
+
   test-dom:
     name: 🌐 Test (DOM)
     needs: skip-ci

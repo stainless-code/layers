@@ -588,7 +588,12 @@ export interface AppLayerProps<P, R = void> {
   /** Controlled visibility. `true` opens the layer; `false` dismisses it. */
   open: boolean;
   payload: P;
-  /** Called when the layer resolves. */
+  /**
+   * Called when the layer closes: with the answer, or with `undefined` if nobody
+   * answered, for example after `open={false}` or `dismissAll()`. The type does not
+   * say so. Not called after `cancelAll()`, after a failed load that nobody tries
+   * again, or when this component lets go while another `AppLayer` still shows the layer.
+   */
   onResolved?: (response: R) => void;
 }
 
@@ -684,11 +689,14 @@ export function createStackHook<HostProps extends object = object>(
         const layer = stack.open({
           ...optionsRef.current,
           payload: payloadRef.current,
+          owner: openedRef,
         });
         mine.layer = layer;
         void layer.left.promise.then((answer) => {
           // No answer, or a newer open has taken over.
           if (!answer || latestRef.current !== mine) return;
+          // Closed or unmounted here, while another one shows the layer.
+          if (!stack.owns(layer, openedRef)) return;
           openedRef.current = null;
           onResolvedRef.current?.(answer.response);
         });
@@ -701,9 +709,7 @@ export function createStackHook<HostProps extends object = object>(
         });
       } else if (!open && openedRef.current) {
         const { stack, layer } = openedRef.current;
-        if (layer) {
-          stack.dismiss(layer, undefined as R);
-        }
+        if (layer) stack.release(layer, openedRef, { final: true });
         openedRef.current = null;
       }
     }, [open]);
@@ -712,9 +718,7 @@ export function createStackHook<HostProps extends object = object>(
       () => () => {
         if (openedRef.current) {
           const { stack, layer } = openedRef.current;
-          if (layer) {
-            stack.dismiss(layer, undefined as R);
-          }
+          if (layer) stack.release(layer, openedRef);
           openedRef.current = null;
         }
       },

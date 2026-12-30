@@ -26,6 +26,14 @@ export class Layer<P = unknown, R = void, E = DefaultLayerError, D = unknown> {
 
   aborted = false;
   dismissPending?: Promise<boolean>;
+  /** @internal The components that show this layer, see `LayerStack.release`. */
+  readonly owners = new Set<object>();
+  /** @internal The one that let go last, once nobody shows the layer any more. */
+  lastOwner?: object;
+  /** @internal Set when the last owner lets go; resolves when an owner takes the layer back. */
+  released?: ControlledPromise<void>;
+  /** @internal The last owner was told to close, so it does not take the layer back itself. */
+  final?: boolean;
   /**
    * Resolves once, when the layer leaves: with the response if it was answered, also
    * after a failed load was tried again; with `undefined` if it was cancelled or had failed.

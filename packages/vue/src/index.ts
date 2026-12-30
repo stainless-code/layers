@@ -588,7 +588,12 @@ export interface AppLayerProps<P, R = void> {
   /** Controlled visibility. `true` opens the layer; `false` dismisses it. */
   open: boolean;
   payload: P;
-  /** Called when the layer resolves. */
+  /**
+   * Called when the layer closes: with the answer, or with `undefined` if nobody
+   * answered, for example after `open={false}` or `dismissAll()`. The type does not
+   * say so. Not called after `cancelAll()`, after a failed load that nobody tries
+   * again, or when this component lets go while another `AppLayer` still shows the layer.
+   */
   onResolved?: (response: R) => void;
 }
 
@@ -684,6 +689,7 @@ export function createStackHook<HostProps extends object = object>(
       const client = useLayerClient();
       let opened: Opened<unknown, unknown> | null = null;
       let latest: Opened<unknown, unknown> | null = null;
+      const owner = {};
 
       watch(
         () => props.open,
@@ -699,13 +705,16 @@ export function createStackHook<HostProps extends object = object>(
             const layer = stack.open({
               ...props.options,
               payload: props.payload,
+              owner,
             });
             mine.layer = layer;
             // Closed while it opened, before `mine.layer` was set.
-            if (opened !== mine) stack.dismiss(layer, undefined);
+            if (opened !== mine) stack.release(layer, owner, { final: true });
             void layer.left.promise.then((answer) => {
               // No answer, or a newer open has taken over.
               if (!answer || latest !== mine) return;
+              // Closed or unmounted here, while another one shows the layer.
+              if (!stack.owns(layer, owner)) return;
               opened = null;
               props.onResolved?.(answer.response);
             });
@@ -717,9 +726,7 @@ export function createStackHook<HostProps extends object = object>(
             });
           } else if (!isOpen && opened) {
             const { stack, layer } = opened;
-            if (layer) {
-              stack.dismiss(layer, undefined);
-            }
+            if (layer) stack.release(layer, owner, { final: true });
             opened = null;
           }
         },
@@ -729,9 +736,7 @@ export function createStackHook<HostProps extends object = object>(
       onScopeDispose(() => {
         if (opened) {
           const { stack, layer } = opened;
-          if (layer) {
-            stack.dismiss(layer, undefined);
-          }
+          if (layer) stack.release(layer, owner);
           opened = null;
         }
       });

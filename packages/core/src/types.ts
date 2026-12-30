@@ -135,7 +135,10 @@ export interface LayerOptions<
   loadFn?: (ctx: { payload: P; signal: AbortSignal }) => Promise<D> | D;
   /** Validates payload before opening; the parsed output becomes the payload. */
   validate?: Validator<P>;
-  /** Props passed to every layer in the stack via `call.root`. */
+  /**
+   * Not read: a value here has no effect. `call.root` comes from the place that renders
+   * the stack, so pass root props to the outlet or the app host.
+   */
   rootProps?: RootProps;
   /**
    * Phantom fields preserve payload/response/error inference without runtime values.
