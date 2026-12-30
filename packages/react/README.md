@@ -78,15 +78,25 @@ function RemoveButton() {
 
 **TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `ReactNode`. Inside `memo` or `forwardRef` that is needed in every version of TypeScript, for a plain function only up to 5.4.
 
-**Jest: "Cannot find module" or "Cannot use import statement outside a module".** The packages are ES modules, and Jest leaves those in `node_modules` as they are. Tell it to compile them, here with React Native:
+**Jest: "Must use import to load ES Module", "Cannot use import statement outside a module" or "Unexpected token 'export'".** The packages are ES modules, and Jest has to compile them. It needs a `babel.config.js` with `@babel/preset-env`, and these two lines:
 
 ```js
 // jest.config.js
 module.exports = {
-  preset: "react-native",
+  transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
+  transformIgnorePatterns: ["node_modules/(?!(\\.pnpm|@stainless-code)/)"],
+};
+```
+
+With React Native, it is this. With pnpm, install `babel-jest` too.
+
+```js
+// jest.config.js
+module.exports = {
+  preset: "@react-native/jest-preset", // up to React Native 0.84: "react-native"
   transform: { "\\.mjs$": "babel-jest" },
   transformIgnorePatterns: [
-    "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
+    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|@stainless-code)/)",
   ],
 };
 ```
