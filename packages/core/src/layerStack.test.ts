@@ -2210,6 +2210,34 @@ describe("one question at a time", () => {
     }
   });
 
+  it("a blocker that closes its own layer doesn't wait for itself; the others are asked", async () => {
+    for (const all of [false, true])
+      for (const other of [undefined, true, false]) {
+        const stack = new LayerStack<number, string>("s");
+        const layer = stack.open({ key: ["a"], payload: 1 });
+        let asked = 0;
+        layer.addBlocker(async () => {
+          asked++;
+          await (all ? stack.dismissAll("own") : stack.dismiss(layer, "own"));
+          return true;
+        });
+        if (other !== undefined) stack.addBlocker(async () => other);
+        const closed = await Promise.race([
+          stack.dismiss(layer, "first"),
+          new Promise((r) => setTimeout(r, 50, "hangs")),
+        ]);
+        expect(closed).toBe(other !== false);
+        expect(asked).toBe(1);
+        if (other !== false) expect(await layer.promise.promise).toBe("own");
+        // It is over, and the next close asks again.
+        else {
+          expect(layer.state.dismissing).toBe(false);
+          expect(await stack.dismiss(layer, "again")).toBe(false);
+          expect(asked).toBe(2);
+        }
+      }
+  });
+
   it("an owner that lets go meanwhile asks no second question", async () => {
     const { stack, questions, whileDismissing } = setup();
     const owner = {};
