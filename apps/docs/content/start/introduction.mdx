@@ -26,7 +26,7 @@ A **layer** is anything that appears on top of your page: a dialog, a drawer, a 
 
 | You choose | For example | Find yours |
 | --- | --- | --- |
-| **What you show** | A question, a form, a drawer, a toast, progress, several steps | [Pick an example](/examples) |
+| **What you show** | A question, a form, a drawer, a menu, a toast, progress, several steps | [Pick an example](/examples) |
 | **Your framework** | React, Vue, Svelte, Solid, Angular, Preact, Lit, Alpine or none | [Find your framework](/frameworks) |
 | **What you draw it with** | The dialog element of the browser, Base UI, React Aria, Radix, or your own markup | [See how they meet](/ui) |
 
@@ -61,7 +61,7 @@ Your editor knows both ends: a missing title is an error where you ask, a wrong 
 ## What else it takes care of
 
 - [Three questions at once](/guides/one-at-a-time): show one, keep the others in line
-- [Unsaved work](/guides/ask-before-closing): ask before something closes, however it was closed
+- [Unsaved work](/guides/ask-before-closing): ask before Escape or a button closes the dialog
 - [Data that has to load first](/guides/load-data), with an error and a second try
 - [Staying open while saving](/guides/save-before-closing), and closing when it worked
 - [A dialog inside a dialog](/guides/one-inside-another): when the outer one goes, the inner one goes
@@ -75,7 +75,17 @@ Markup, look, focus, keyboard and what a screen reader says. Layers draws nothin
 
 ## What it costs
 
-Nothing. Layers is open source under the MIT licence, also for use at work. The core has no dependencies.
+No money: Layers is open source under the MIT licence, also for use at work.
+
+In your bundle, everything for one confirm dialog in React is **6.1 kB**, minified and compressed. All of the core is 5.7 kB, and all of the package for React 1.9 kB on top. The core has no dependencies.
+
+## When you don’t need it
+
+Your app has a handful of dialogs, and each one opens from its own button? Then `useState`, or what your framework has for it, is enough. Layers is worth it when one of these is true:
+
+- Code outside of a component has to ask.
+- Several dialogs can be open, or have to wait for each other.
+- Nobody may lose a half-written text.
 
 You solve this in another way today? [See what differs](/compare). What comes next is on the [roadmap](/roadmap).
 

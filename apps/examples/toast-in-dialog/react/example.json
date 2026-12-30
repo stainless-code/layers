@@ -1,1 +1,4 @@
-{ "files": ["on-top.ts", "Toasts.tsx", "App.tsx"] }
+{
+  "files": ["on-top.ts", "Toasts.tsx"],
+  "elsewhere": ["App.tsx", "Modal.tsx", "toast.tsx"]
+}

@@ -156,7 +156,7 @@ dialog.queued; // those that wait in line
 - **Write the options outside of the component.** Inside, they are a new object with every render, and `dialog.current` forgets which layer you opened.
 - **`call` is a new object with every render, but the layer is the same.** Leave it out of the list of an effect that starts a timer. The [toast](https://stainless-code.com/layers/examples/toast/react.md) shows how.
 - **A dialog stays open when the component that asked goes away.** It belongs to the provider. To tie it to a component, [open it from state](https://stainless-code.com/layers/guides/open-from-state.md).
-- **StrictMode opens nothing twice.** The examples here run in it.
+- **An effect runs twice in StrictMode.** So `open` in an effect opens two dialogs while you develop. With `upsert: true` in the options, [it is one](https://stainless-code.com/layers/guides/server.md). A click opens one anyway.
 - **With server components**, the files that use a hook, the provider or the outlet start with `"use client"`. On the server, [each request needs a client of its own](https://stainless-code.com/layers/guides/server.md).
 
 <!-- end -->
@@ -240,7 +240,7 @@ The types come from the component. [In some cases](https://stainless-code.com/la
 | `validate`      | Checks the payload before anything appears: a schema, or a function               | No check                          |
 | `upsert`        | With `true`, `open` changes an open layer with the same key instead of adding one | `false`                           |
 
-To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md).
+To give something to all layers of a stack, pass it to the outlet: [`call.root`](https://stainless-code.com/layers/reference/call.md). The outlet of Alpine doesn’t take anything.
 
 <!-- end -->
 
@@ -325,7 +325,7 @@ From `useLayer(options)` in a component, or [`createLayer(options, client)`](htt
 <!-- questions: 10 -->
 
 **Why does nothing appear when I open a dialog?**
-Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](https://stainless-code.com/layers/frameworks.md). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. On a stack that [shows one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md), it may still wait for the one before.
+Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](https://stainless-code.com/layers/frameworks.md). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. While you develop, the console says `Nothing shows the stack …` and names the other stacks. On a stack that [shows one at a time](https://stainless-code.com/layers/guides/one-at-a-time.md), the layer may still wait for the one before.
 
 **What do “No StackProvider found” and “No LayerClient” mean?**
 The code that asks is outside of the part that holds what is open. Put the provider around your whole app. In [Vue](https://stainless-code.com/layers/frameworks/vue.md), a component can’t ask with the client that it provides itself, so ask one component below.
@@ -336,23 +336,23 @@ The outlet found an open layer and doesn’t know how to draw it. Give the optio
 **Why does the answer never come?**
 The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](https://stainless-code.com/layers/ui/dialog-element/react.md). Or a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no.
 
+**Why won’t it close?**
+Often a [blocker](https://stainless-code.com/layers/guides/ask-before-closing.md) said no, or it still waits for its own answer. `dismiss` closes the one on top with this key: opened twice, the same dialog lies below. A layer that waits in line needs its `id`, or [`cancelQueued`](https://stainless-code.com/layers/guides/one-at-a-time.md). `dismissAll` closes one stack, so [give it the name](https://stainless-code.com/layers/guides/close-everything.md).
+
 **Why is the answer undefined?**
-Someone closed the dialog without one: `call.end()` sends `undefined`. Allow it in the type, such as `string | undefined`, and check for it where you ask.
+Someone closed the dialog without one: `call.end()` sends `undefined`, and so does `dismissAll()`. Allow it in the type, such as `string | undefined`, and check for it where you ask.
 
 **Why does the same dialog open twice?**
-Each `open` opens one more, for example with a double click. `upsert` changes the open one instead: [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md).
+Each `open` opens one more, for example after a double click. They lie exactly on top of each other, so it looks as if a button had to be clicked twice. `upsert` changes the open one instead: [Change what is already open](https://stainless-code.com/layers/guides/change-what-is-open.md).
 
 **What is a LayerCancelledError?**
-The layer went away without an answer, because `cancelAll` was called or because the dialog around it closed. It isn’t a failure. [See how to tell them apart](https://stainless-code.com/layers/guides/errors.md).
+The layer went away without an answer, because `cancelAll` was called, or because the dialog or the component that it belongs to went away. It isn’t a failure. [See how to tell them apart](https://stainless-code.com/layers/guides/errors.md).
 
 **Why is the focus gone after the dialog closes?**
 The browser gives it back when `close()` runs on the `<dialog>` before it leaves the page. [The example shows where](https://stainless-code.com/layers/ui/dialog-element/react.md). UI libraries have their own way, and [Layers with your UI library](https://stainless-code.com/layers/ui.md) names it.
 
 **Why does a toast stay longer when another one comes?**
 Its timer starts again with every render. `call` is a new object each time, so leave it out of the list of the effect. [The toast example](https://stainless-code.com/layers/examples/toast/react.md) does that.
-
-**Can I ask from code that isn’t a component?**
-Yes: from a store, a route or a request. Create the client in a file of its own, and [open from any code](https://stainless-code.com/layers/guides/open-from-anywhere.md). On a server, each request needs its own client.
 
 <!-- end -->
 
@@ -365,6 +365,7 @@ Open the one that fits before you write it yourself. Their programs are tested. 
 - [Ask before you delete](https://stainless-code.com/layers/examples/confirm-dialog/react.md): A confirm dialog that any function can call. The answer is true or false, and Escape counts as a no. For React, Vue, Svelte and five more.
 - [A form that gives you its values](https://stainless-code.com/layers/examples/form-dialog/react.md): Open a small form in a dialog and get the values back as a typed object, or undefined when it was closed. In eight frameworks.
 - [A drawer that slides in and out](https://stainless-code.com/layers/examples/drawer/react.md): Open a drawer from the side and let it slide out before it goes. Your code gets the answer at once, not after the animation.
+- [Open a menu at its button](https://stainless-code.com/layers/examples/menu/react.md): A menu at the button that opened it, with arrow keys, Escape and a click outside. It gives back what somebody chose, in eight frameworks.
 - [Show a toast](https://stainless-code.com/layers/examples/toast/react.md): Show toasts from any code, several at once or one by one. They leave on their own, wait while you point at them, and can undo.
 - [Show progress](https://stainless-code.com/layers/examples/progress/react.md): One toast or dialog that follows an upload: 10 percent, 60 percent, done. It is updated, not opened again. In eight frameworks.
 - [Several steps in a row](https://stainless-code.com/layers/examples/several-steps/react.md): Open three steps at once and let them appear one after another. Go on, skip one, or skip the rest. In eight frameworks.
@@ -391,7 +392,7 @@ Open the one that fits before you write it yourself. Their programs are tested. 
 - [Layers with server rendering](https://stainless-code.com/layers/guides/server.md): Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
 - [Layers in React Native](https://stainless-code.com/layers/guides/react-native.md): Ask a question in a React Native app and await the answer. One Modal draws every layer, so that a dialog can stand on another one on iOS.
 - [Test code that opens a dialog](https://stainless-code.com/layers/guides/test.md): Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
-- [See what is open](https://stainless-code.com/layers/guides/inspect.md): A panel for TanStack Devtools shows every stack, what waits and why, and closes layers for you.
+- [See what is open](https://stainless-code.com/layers/guides/inspect.md): A panel for TanStack Devtools shows every stack and what waits, and closes layers for you.
 - [How Layers fits together](https://stainless-code.com/layers/concepts/how-it-fits.md): A client holds stacks, a stack holds layers, and an outlet draws them. What each one knows, and where your code begins.
 - [The life of a layer](https://stainless-code.com/layers/concepts/life-of-a-layer.md): From open to gone: waiting, loading, entering, settled, leaving. When your code gets the answer, and when the screen is empty.
 - [Stacks, keys and types](https://stainless-code.com/layers/concepts/keys-and-types.md): What a key identifies, when two layers are the same, and how the types get from the component to the code that asks.

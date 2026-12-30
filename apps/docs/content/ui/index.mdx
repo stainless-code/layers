@@ -17,6 +17,10 @@ Your UI library knows how a dialog looks, where the focus goes and what Escape d
 | Knows what is open and what waits | Escape, click outside, the button to close |
 | Asks before closing, and waits for the way out | What a screen reader says |
 
+## When your library is enough
+
+A dialog that opens from its own button, and has nothing to say to other code, needs no Layers. The `open` of your library does that. It gets worth it when a function has to wait for the answer, when code outside of a component asks, or when several dialogs meet.
+
 ## Four lines
 
 Almost every library has a dialog that you control with two props. They are called `open` and `onOpenChange`, or something close to it. In React:

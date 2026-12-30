@@ -22,6 +22,7 @@ export const sidebar = [
       "/examples/confirm-dialog",
       "/examples/form-dialog",
       "/examples/drawer",
+      "/examples/menu",
       "/examples/toast",
       "/examples/progress",
       "/examples/several-steps",

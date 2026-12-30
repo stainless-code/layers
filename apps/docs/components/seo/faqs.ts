@@ -3,7 +3,7 @@ export const FAQS = [
   {
     question: "Why does nothing appear when I open a dialog?",
     answer:
-      'Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](/frameworks#what-differs). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. On a stack that [shows one at a time](/guides/one-at-a-time), it may still wait for the one before.',
+      'Something has to draw it. Put a `StackOutlet` into your app, [or what your framework has instead](/frameworks#what-differs). If your options name a `stack`, the outlet needs the same name: `<StackOutlet stack="toasts" />`. While you develop, the console says `Nothing shows the stack …` and names the other stacks. On a stack that [shows one at a time](/guides/one-at-a-time), the layer may still wait for the one before.',
   },
   {
     question: "What do “No StackProvider found” and “No LayerClient” mean?",
@@ -21,19 +21,24 @@ export const FAQS = [
       "The line waits until `call.end` is called. Often Escape has closed the `<dialog>` in the browser, but your component didn’t answer: handle its `cancel` event, [as in this example](/ui/dialog-element). Or a [blocker](/guides/ask-before-closing) said no.",
   },
   {
+    question: "Why won’t it close?",
+    answer:
+      "Often a [blocker](/guides/ask-before-closing) said no, or it still waits for its own answer. `dismiss` closes the one on top with this key: opened twice, the same dialog lies below. A layer that waits in line needs its `id`, or [`cancelQueued`](/guides/one-at-a-time). `dismissAll` closes one stack, so [give it the name](/guides/close-everything).",
+  },
+  {
     question: "Why is the answer undefined?",
     answer:
-      "Someone closed the dialog without one: `call.end()` sends `undefined`. Allow it in the type, such as `string | undefined`, and check for it where you ask.",
+      "Someone closed the dialog without one: `call.end()` sends `undefined`, and so does `dismissAll()`. Allow it in the type, such as `string | undefined`, and check for it where you ask.",
   },
   {
     question: "Why does the same dialog open twice?",
     answer:
-      "Each `open` opens one more, for example with a double click. `upsert` changes the open one instead: [Change what is already open](/guides/change-what-is-open).",
+      "Each `open` opens one more, for example after a double click. They lie exactly on top of each other, so it looks as if a button had to be clicked twice. `upsert` changes the open one instead: [Change what is already open](/guides/change-what-is-open).",
   },
   {
     question: "What is a LayerCancelledError?",
     answer:
-      "The layer went away without an answer, because `cancelAll` was called or because the dialog around it closed. It isn’t a failure. [See how to tell them apart](/guides/errors).",
+      "The layer went away without an answer, because `cancelAll` was called, or because the dialog or the component that it belongs to went away. It isn’t a failure. [See how to tell them apart](/guides/errors).",
   },
   {
     question: "Why is the focus gone after the dialog closes?",
@@ -54,6 +59,11 @@ export const FAQS = [
     question: "Does Layers bring dialogs that look good?",
     answer:
       "No, it draws nothing. It opens, waits and answers. The look comes from you or from your [UI library](/ui), and the [examples](/examples) have markup to start with.",
+  },
+  {
+    question: "How big is it?",
+    answer:
+      "Everything for one confirm dialog in React is 6.1 kB, minified and compressed. All of the core is 5.7 kB, and the package for React 1.9 kB. The core has no dependencies. [Next to other packages](/compare#size).",
   },
   {
     question: "Is it accessible?",

@@ -145,4 +145,10 @@ Without a build, `https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/+es
 
 The functions are in the package and in the `+esm` address, not in the script tag of the first example.
 
+## Good to know
+
+- **One element in the template.** Only the first element of the `<template>` is drawn. Put everything else inside of it.
+- **A group ends when you say so.** `useLayerGroup` doesn’t notice that your component has gone. Call `group.dispose()` in its `destroy()`. When the dialog around it closes, the group ends by itself.
+- **The outlet takes no `rootProps`.** What all dialogs need can stand in an `Alpine.store`.
+
 With TypeScript, the options name the types, because a template has none: `layerOptions<Question, boolean>({ key: ["confirm"] })`. The first is what the layer gets, the second is what it answers.

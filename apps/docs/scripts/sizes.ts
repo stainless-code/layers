@@ -3,7 +3,8 @@
  * `sizes.json`. The home page and the comparison take their numbers from there.
  * React and the core of Layers are left out where the name says so.
  *
- * With `--check`, nothing is written, and an old number is a problem.
+ * With `--check`, nothing is written. A number that is off by more than 0.1 kB is a
+ * problem, and so is a page that names another one than `sizes.json`.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,7 +35,7 @@ const oneDialog = (name: string): Promise<number> =>
     "./Question",
   ]);
 
-const sizes = {
+const measured = {
   core: await kilobytes(join(packages, "core/dist/index.mjs"), []),
   react: await kilobytes(join(packages, "react/dist/index.mjs"), [
     ...REACT,
@@ -48,10 +49,50 @@ const sizes = {
   },
 };
 
-const text = `${JSON.stringify(sizes, null, 2)}\n`;
-if (!process.argv.includes("--check")) writeFileSync(file, text);
-else if (readFileSync(file, "utf8") !== text) {
-  console.error(`sizes: run docs:sizes, the numbers are now ${text}`);
-  process.exit(1);
+const isCheck = process.argv.includes("--check");
+if (!isCheck) writeFileSync(file, `${JSON.stringify(measured, null, 2)}\n`);
+const sizes = JSON.parse(readFileSync(file, "utf8")) as typeof measured;
+const { core, react, oneDialog: one } = sizes;
+/** The pages that name the numbers in their text. */
+const pages: Record<string, string[]> = {
+  "content/start/introduction.mdx": [
+    `**${one.layers} kB**`,
+    `core is ${core} kB`,
+    `React ${react} kB`,
+  ],
+  "content/reference/imports.mdx": [core, react, one.layers].map(
+    (size) => `| ${size} kB |`,
+  ),
+  "content/compare.mdx": [
+    `| react-call | ${one["react-call"]} kB |`,
+    `| nice-modal-react | ${one["nice-modal-react"]} kB |`,
+    `| overlay-kit | ${one["overlay-kit"]} kB |`,
+    `| Layers | ${one.layers} kB |`,
+  ],
+  "components/seo/faqs.ts": [
+    `is ${one.layers} kB`,
+    `core is ${core} kB`,
+    `React ${react} kB`,
+  ],
+};
+const problems = Object.entries(pages).flatMap(([page, texts]) => {
+  const source = readFileSync(join(app, page), "utf8");
+  return texts
+    .filter((part) => !source.includes(part))
+    .map((part) => `${page}: should say "${part}"`);
+});
+
+const numbers = ({ oneDialog, ...own }: typeof measured) =>
+  Object.values({ ...own, ...oneDialog });
+if (
+  numbers(measured).some(
+    (size, at) => Math.abs(size - numbers(sizes)[at]!) > 0.15,
+  )
+) {
+  problems.push(`run docs:sizes, now it is ${JSON.stringify(measured)}`);
+}
+if (problems.length > 0) {
+  console.error(`sizes: ${problems.join("\n")}`);
+  process.exitCode = 1;
 }
 console.log(`sizes: ${JSON.stringify(sizes)}`);

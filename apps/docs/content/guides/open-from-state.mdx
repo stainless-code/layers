@@ -146,12 +146,12 @@ export function Modal({ title, onClose, children }: ModalProps) {
 
 {/* end */}
 
-`createStackHook` gives you a provider, a place to draw (`AppHost`) and `AppLayer`, all for one stack. Call it once, outside of your components. It takes `stack` and `client`.
+`createStackHook` gives you a provider, a place to draw (`AppHost`) and `AppLayer`, all for one stack. Call it once, outside of your components. It takes `stack`, and `client` if you have one. In React, Preact, Vue and Solid also `Host`, a component of yours around everything that it draws.
 
 ## What happens when
 
 - **Somebody closes the dialog.** `onResolved` runs. Set your value back there, or `open` stays `true` while the dialog is gone. It opens again when `open` was `false` in between.
-- **The value goes away.** The dialog closes and answers with `undefined`. `onResolved` runs too, so check whether the address still is the one that you mean.
+- **The value goes away.** The dialog closes and answers with `undefined`. `onResolved` runs too, so check whether the address still is the one that you mean. In Lit, it runs only when somebody has answered.
 - **Another photo while one is open.** A new `payload` alone doesn’t reach an open dialog. The `key` on `AppLayer` makes a new one for each photo.
 - **Unsaved work.** [A blocker](/guides/ask-before-closing) is asked here as well, also when the component with the `AppLayer` goes away. After a no, the dialog stays although `open` is `false`.
 - **Two parts of your app show the same one.** With `upsert: true` in the options, they share it. It stays until the last one lets go.

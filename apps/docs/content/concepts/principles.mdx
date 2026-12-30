@@ -33,12 +33,13 @@ The core knows none of them. Each package is a thin layer around it that speaks 
 ## The answer is never guessed
 
 - `open` ends with the answer that somebody gave, and with the type that you wrote.
-- A layer that goes away without an answer isn’t a no. The code hears [an error that says so](/guides/errors).
+- A cancelled layer isn’t a no. The code hears [an error that says so](/guides/errors).
+- One case is up to you: `dismissAll()` without an answer gives `undefined`, also where the type says `boolean`. So [give it one](/guides/close-everything).
 - When [a blocker](/guides/ask-before-closing) fails, the dialog stays. Losing a click is better than losing a text.
 
 ## Nothing happens behind your back
 
-- No code runs when you import it. A client exists because you or your provider made it.
+- No code runs when you import it, and a client exists because you or your provider made it. In Alpine it is easier: the script tag adds Layers to the page, and the first use makes the client.
 - Layers pile up until you ask for [one at a time](/guides/one-at-a-time). Data isn’t kept until you [say for how long](/guides/load-data).
 - Nothing leaves the browser. There is no tracking and no request.
 
@@ -52,6 +53,6 @@ Layers is young: the first version is from July 2026. Until 1.0:
 
 - **A patch, such as 0.2.6,** fixes something and breaks nothing on purpose.
 - **A minor version, such as 0.3.0,** can change a name or a behaviour. The [changelog](/changelog) says what to look at.
-- **Set the version** with `~0.2.5` if you want patches only.
+- **Set the version** with `~0.3.0` if you want patches only.
 
 The packages have numbers of their own and don’t always change together. Update them together, and each one brings the core that it was tested with. What is planned is on the [roadmap](/roadmap).

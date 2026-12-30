@@ -64,6 +64,6 @@ Two calls share one dialog, and both get its answer.
 
 ## Good to know
 
-- **After an answer, nothing comes back.** A late `update` on a layer that is on its way out does nothing, and it doesn’t touch the next one either.
+- **After an answer, nothing comes back.** A late `update` on the handle does nothing when the layer is on its way out, and it doesn’t touch the next one either.
 - **`upsert` doesn’t load again,** unless the load has failed. Then it is [the second try](/guides/load-data).
 - **[Your check](/guides/check-the-input) runs for `open` and `upsert`,** not for `update`.

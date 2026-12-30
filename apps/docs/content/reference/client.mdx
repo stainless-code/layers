@@ -43,8 +43,8 @@ From `handle.stack`, or `client.getStack("toasts")`.
 | `getSnapshot()` | What is open, from the bottom to the top |
 | `getQueuedSnapshot()` | What waits, the next one first |
 | `subscribe(listener)` | Calls you after each change. Returns the function that ends it |
-| `dismissAll(answer, { mode })` | [Closes everything](/guides/close-everything), and answers with this |
-| `cancelAll({ reason })` | [Cancels everything](/guides/close-everything). Everybody who waits gets an error |
+| `dismissAll(answer, { mode })` | [Closes the whole stack](/guides/close-everything), and answers with this. Without an answer, it is `undefined` |
+| `cancelAll({ reason })` | [Cancels the whole stack](/guides/close-everything). Everybody who waits gets an error |
 | `addBlocker(ask)` | [Asks before any of its layers closes](/guides/ask-before-closing#the-same-rule-for-every-dialog) |
 | `find(key)` | The layer on top with this key, or `undefined` |
 | `getLayer(id)` | The layer with this `id`, or `undefined` |

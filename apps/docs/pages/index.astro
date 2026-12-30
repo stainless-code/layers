@@ -1,7 +1,4 @@
 ---
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 
 import { Code } from "astro:components";
 import data from "blume:data";
@@ -11,6 +8,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 import byHand from "../../examples/home/react/by-hand.tsx?raw";
 import withLayers from "../../examples/home/react/with-layers.tsx?raw";
 import { product } from "../product.ts";
+import sizes from "../sizes.json";
 import PageLayout from "../components/blume/PageLayout.astro";
 import { asks, choices, facts, steps, ways } from "./_home/content.ts";
 import Install from "./_home/Install.astro";
@@ -30,15 +28,6 @@ const to = (href: string) => (href.startsWith("/") ? contentHref(href) : href);
 /** The part of a tested file that is shown. */
 const shown = (source: string) =>
   /\/\/ #region code\n([\s\S]*?)\n\/\/ #endregion/u.exec(source)![1]!;
-const kilobytes = (path: string) =>
-  Math.round(
-    gzipSync(readFileSync(join(process.cwd(), "../../packages", path))).length /
-      1000,
-  );
-const size = {
-  core: kilobytes("core/dist/index.mjs"),
-  react: kilobytes("react/dist/index.mjs"),
-};
 const codeThemes = {
   light: "github-light-high-contrast",
   dark: "github-dark-default",
@@ -153,7 +142,7 @@ const codeThemes = {
       <h2>Good to know</h2>
       <dl class="sc-plate">
         {
-          facts(size).map(({ title: fact, text, href, link }) => (
+          facts(sizes).map(({ title: fact, text, href, link }) => (
             <div>
               <dt>{fact}</dt>
               <dd>
@@ -398,6 +387,7 @@ const codeThemes = {
   }
 
   .steps code {
+    white-space: pre-line;
     margin-top: auto;
     padding-top: 0.9375rem;
     border-top: 1px solid var(--sc-rule);

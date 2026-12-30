@@ -171,3 +171,8 @@ The client comes from above in the page as well: `open` works as soon as your el
 | Get the client | `useLayerClient(this)`, then `.current` |
 
 They are reactive controllers, so your element draws again when something changes. Read them with `.current`: `this.dialog.state.current` is the list of open dialogs. `this.dialog.top` is the one on top, or `null`.
+
+## Good to know
+
+- **Don’t move an element that has a group.** When it leaves the page, even for a moment, the dialogs of its group are cancelled. The code that waits gets an error with the reason `stackDisconnect`.
+- **`onResolved` runs only when somebody has answered.** It says nothing when `open` turns `false` or when the element goes away.

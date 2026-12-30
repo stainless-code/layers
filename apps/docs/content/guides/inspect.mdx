@@ -2,7 +2,7 @@
 title: See what is open
 seo:
   title: Devtools for dialogs and toasts
-description: A panel for TanStack Devtools shows every stack, what waits and why, and closes layers for you.
+description: A panel for TanStack Devtools shows every stack and what waits, and closes layers for you.
 search:
   boost: 2
   keywords: ["devtools", "debug", "tanstack devtools", "inspector", "panel", "subscribeNotify", "logging", "layersDevtoolsPlugin"]
@@ -93,8 +93,8 @@ Call it once in the browser, with the client that [you give to your app](/guides
 | Soft dismiss | Closes the layer on top. [Blockers](/guides/ask-before-closing) are asked |
 | Force dismiss | Closes it without asking |
 | Cancel queued | Takes the first one out of the [line](/guides/one-at-a-time) |
-| Dismiss all | [Closes everything](/guides/close-everything), in one of the three modes |
-| Force clear | Cancels everything. The code that waits gets an error |
+| Dismiss all | [Closes this stack](/guides/close-everything), in one of the three modes |
+| Force clear | Cancels this stack. The code that waits gets an error |
 
 They act on your running app.
 

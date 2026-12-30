@@ -146,5 +146,5 @@ dialog.queued; // those that wait in line
 - **Write the options outside of the component.** Inside, they are a new object with every render, and `dialog.current` forgets which layer you opened.
 - **`call` is a new object with every render, but the layer is the same.** Leave it out of the list of an effect that starts a timer. The [toast](/examples/toast) shows how.
 - **A dialog stays open when the component that asked goes away.** It belongs to the provider. To tie it to a component, [open it from state](/guides/open-from-state).
-- **StrictMode opens nothing twice.** The examples here run in it.
+- **An effect runs twice in StrictMode.** So `open` in an effect opens two dialogs while you develop. With `upsert: true` in the options, [it is one](/guides/server#right-after-the-page-has-loaded). A click opens one anyway.
 - **With server components**, the files that use a hook, the provider or the outlet start with `"use client"`. On the server, [each request needs a client of its own](/guides/server).

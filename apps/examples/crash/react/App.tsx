@@ -5,7 +5,8 @@ import {
 } from "@stainless-code/react-layers";
 import { useState } from "react";
 
-import { person, unprotected } from "./person";
+import { person } from "./person";
+import { unprotected } from "./unprotected";
 
 // What a server sends when nobody has checked it.
 const broken = {} as { name: string };

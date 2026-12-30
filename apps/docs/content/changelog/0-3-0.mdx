@@ -14,7 +14,7 @@ changelog:
 
 - **The answer has its type.** Until 0.2.6, the answer of `createLayer`, `useLayer` and `injectLayer` was `unknown`, whatever you wrote. From 0.3.0 on, it is what you named. ([#113](https://github.com/stainless-code/layers/pull/113))
 - **The component names the types, once.** `layerOptions` takes the payload and the answer from it, in React, Preact, Solid, Vue, Lit and Angular. ([#113](https://github.com/stainless-code/layers/pull/113))
-- **`onResolved` says that nobody may have answered.** It always got `undefined` then, and the type didn’t say so. ([#113](https://github.com/stainless-code/layers/pull/113))
+- **`onResolved` says that nobody may have answered.** It got `undefined` then, and the type didn’t say so. In Lit, it isn’t called. ([#113](https://github.com/stainless-code/layers/pull/113))
 
 ```tsx
 function FilePicker({ call }: LayerComponentProps<Folder, File | undefined>) {
@@ -33,7 +33,7 @@ Only types have changed. While your app runs, everything is as before.
 
 ## Look at this before you update
 
-TypeScript may point at some lines of your app. Your casts still compile. Take them out one after another, because only without them does your editor show you a missing check.
+Run your type check after the update, for example `npx tsc --noEmit`. It points at the lines below, and nothing else has to change. Your casts still compile. Take them out one after another, because only without them does your editor show you a missing check.
 
 **`dismiss` and `cancelQueued` ask for an answer,** unless its type allows `undefined`:
 
@@ -46,7 +46,7 @@ The second one was a fault: the click event became the answer.
 
 **`open` and `update` check what you pass** when only the component names it. A field that is missing, misspelled or too much is an error, and so is `undefined` for a text.
 
-**`onResolved` of an `AppLayer` may get `undefined`,** for example after `open={false}`:
+**`onResolved` of an `AppLayer` may get `undefined`,** for example after `open={false}`. `AppLayer` is the component that `createStackHook()` gives you:
 
 | Before | From 0.3.0 on |
 | --- | --- |
@@ -57,6 +57,14 @@ The second one was a fault: the click event became the answer.
 | Before | From 0.3.0 on |
 | --- | --- |
 | `layerOptions({ rootProps, … })` | `<StackOutlet rootProps={…} />` |
+
+You draw with the `<AppHost />` of `createStackHook()`? There is no `rootProps` to pass, because its own props arrive as `call.root`. Name their type once:
+
+```tsx
+const { AppHost } = createStackHook<{ user: User }>({});
+
+<AppHost user={user} />;
+```
 
 **Types that you wrote by hand** need the same answer, such as `LayerHandle<Props, unknown>` or a wrapper that passes on `onResolved`.
 

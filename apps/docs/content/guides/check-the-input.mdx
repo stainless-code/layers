@@ -74,6 +74,6 @@ try {
 
 ## Good to know
 
-- **The check can’t wait.** A schema that asks a server, or anything else with `await`, makes `open` reject.
+- **The check can’t wait.** A schema that asks a server, or an `async` function, makes `open` reject. Ask the server first, and open then.
 - **`upsert` is checked too, `update` isn’t.** `update` gets a part, and a schema describes the whole.
 - **This checks what goes in.** What somebody types into a form in the dialog is checked by the form, as always.

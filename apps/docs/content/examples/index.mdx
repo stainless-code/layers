@@ -2,12 +2,12 @@
 title: What do you want to show?
 seo:
   title: Dialog, drawer and toast examples
-description: A question, a form, a drawer, a toast, progress or several steps. Pick one, copy it for your framework, and change it.
+description: A question, a form, a drawer, a menu, a toast, progress or several steps. Pick one, copy it for your framework, and change it.
 sidebar:
   label: Overview
 search:
   boost: 2
-  keywords: ["modal", "popup", "recipes", "example", "dialog", "sheet", "snackbar", "wizard", "copy paste"]
+  keywords: ["modal", "popup", "recipes", "example", "dialog", "sheet", "snackbar", "wizard", "menu", "dropdown", "copy paste"]
 related:
   - /start/quickstart
   - /ui
@@ -22,6 +22,7 @@ Each example is a whole program in React, Vue, Svelte, Solid, Angular, Preact, L
 | **Ask before you delete** | `true` or `false` | [Confirm dialog](/examples/confirm-dialog) |
 | **Ask for something in a form** | the values, or `undefined` | [Form dialog](/examples/form-dialog) |
 | **Slide something in from the side** | what somebody picked | [Drawer](/examples/drawer) |
+| **Offer a few things to do at a button** | what somebody chose, or `undefined` | [Menu](/examples/menu) |
 | **Say that something happened,** and let them undo it | `true` after a click on Undo | [Toast](/examples/toast) |
 | **Show how far an upload is** | nothing, it only shows | [Progress](/examples/progress) |
 | **Show a few steps, one after another** | an answer for each step | [Several steps](/examples/several-steps) |
@@ -37,4 +38,4 @@ The dialogs are drawn with the `<dialog>` element of the browser and have no sty
 
 ## Something else?
 
-A menu, a command palette, a picture viewer: whatever lies on top of the page and may give an answer works in the same way. Describe it with [`layerOptions`](/reference/options), draw it, and answer with `call.end`.
+A command palette, a picture viewer, a date picker: whatever lies on top of the page and may give an answer works in the same way. Describe it with [`layerOptions`](/reference/options), draw it, and answer with `call.end`.

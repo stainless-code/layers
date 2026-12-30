@@ -13,7 +13,7 @@ export const ways = {
 export const choices = [
   {
     title: "What you show",
-    text: "A confirm dialog, a form, a drawer, a toast, progress or several steps.",
+    text: "A confirm dialog, a form, a drawer, a menu, a toast, progress or several steps.",
     href: "/examples",
     link: "Pick an example",
   },
@@ -41,7 +41,7 @@ export const asks = [
   {
     question: "What if there is unsaved work?",
     code: "addBlocker",
-    text: "asks before a dialog closes, however it was closed.",
+    text: "asks before Escape or a button closes the dialog.",
     href: "/guides/ask-before-closing",
   },
   {
@@ -71,7 +71,7 @@ export const asks = [
   {
     question: "What happens at logout?",
     code: "dismissAll",
-    text: "closes everything, and can stop at a dialog that isn’t saved.",
+    text: "closes all dialogs of a stack, and can stop at one that isn’t saved.",
     href: "/guides/close-everything",
   },
   {
@@ -85,22 +85,22 @@ export const asks = [
 export const steps = [
   {
     title: "Describe it",
-    text: "What it gets, what it answers, and the component that draws it.",
-    code: 'layerOptions({ key: ["confirm"], component })',
+    text: "What you show is a layer. Its options have a name for it, and the component that draws it.",
+    code: 'const confirm = layerOptions({ key: ["confirm"], component })',
   },
   {
     title: "Place it",
-    text: "One outlet near the root of your app. It draws whatever is open.",
+    text: "An outlet near the root of your app draws the open layers, one on top of the other. In Svelte, it is a short loop.",
     code: "<StackOutlet />",
   },
   {
     title: "Ask",
     text: "From a button, a route, a store or a request. The line waits.",
-    code: "const ok = await dialog.open({ title })",
+    code: "const dialog = useLayer(confirm)\nconst ok = await dialog.open({ title })",
   },
 ];
 
-/** `size` is measured while the page is built. */
+/** `size` comes from `sizes.json`, which `bun run docs:sizes` measures. */
 export const facts = (size: { core: number; react: number }) => [
   {
     title: "Typed from end to end",
@@ -116,7 +116,7 @@ export const facts = (size: { core: number; react: number }) => [
   },
   {
     title: "Small",
-    text: `${size.core} kB for the core and ${size.react} kB for React, compressed. No other packages come along.`,
+    text: `${size.core} kB for the core and ${size.react} kB for React, minified and compressed. No other packages come along.`,
     href: "/reference/imports",
     link: "All imports",
   },

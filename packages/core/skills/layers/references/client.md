@@ -6,16 +6,16 @@
 
 From `handle.stack`, or `client.getStack("toasts")`.
 
-| Function                       | What it does                                                   |
-| ------------------------------ | -------------------------------------------------------------- |
-| `getSnapshot()`                | What is open, from the bottom to the top                       |
-| `getQueuedSnapshot()`          | What waits, the next one first                                 |
-| `subscribe(listener)`          | Calls you after each change. Returns the function that ends it |
-| `dismissAll(answer, { mode })` | Closes everything, and answers with this                       |
-| `cancelAll({ reason })`        | Cancels everything. Everybody who waits gets an error          |
-| `addBlocker(ask)`              | Asks before any of its layers closes                           |
-| `find(key)`                    | The layer on top with this key, or `undefined`                 |
-| `getLayer(id)`                 | The layer with this `id`, or `undefined`                       |
+| Function                       | What it does                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------- |
+| `getSnapshot()`                | What is open, from the bottom to the top                                            |
+| `getQueuedSnapshot()`          | What waits, the next one first                                                      |
+| `subscribe(listener)`          | Calls you after each change. Returns the function that ends it                      |
+| `dismissAll(answer, { mode })` | Closes the whole stack, and answers with this. Without an answer, it is `undefined` |
+| `cancelAll({ reason })`        | Cancels the whole stack. Everybody who waits gets an error                          |
+| `addBlocker(ask)`              | Asks before any of its layers closes                                                |
+| `find(key)`                    | The layer on top with this key, or `undefined`                                      |
+| `getLayer(id)`                 | The layer with this `id`, or `undefined`                                            |
 
 `id` is the name of the stack, and `options` are [its options](https://stainless-code.com/layers/reference/options.md). `size` is how many listen to it.
 

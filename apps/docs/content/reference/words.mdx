@@ -3,12 +3,13 @@ title: Words
 description: The words of Layers in one sentence each, from blocker and group to payload and stack, with a link to the page that uses them.
 search:
   boost: 2
-  keywords: ["glossary", "terms", "definitions", "vocabulary", "blocker", "stack", "payload", "handle", "outlet", "upsert"]
+  keywords: ["glossary", "terms", "definitions", "vocabulary", "blocker", "stack", "payload", "handle", "outlet", "upsert", "veto", "scope", "strategy", "serial", "parallel", "host", "AppHost", "AppLayer", "createStackHook", "Register", "module augmentation"]
 ---
 
 | Word | What it means |
 | --- | --- |
 | **Answer** | What [`call.end`](/reference/call) sends back to the code that asked. In the types it is called `R` or `response` |
+| **AppHost, AppLayer** | From [`createStackHook`](/guides/open-from-state): the outlet of a stack, and a layer that is open while a value is `true` |
 | **Blocker** | A function that is asked [before a layer closes](/guides/ask-before-closing), and can say no |
 | **Call** | What your component [closes, answers and changes itself with](/reference/call) |
 | **Cancel** | Take a layer away [without an answer](/guides/close-everything). The code that waits gets an error |
@@ -19,6 +20,7 @@ search:
 | **Group** | A stack that belongs to one layer, for [dialogs inside of it](/guides/one-inside-another) |
 | **Handle** | [One kind of layer](/reference/client#handle) together with its client: `open`, `update`, `dismiss` |
 | **Headless** | Without a look. You [draw the layers](/ui), Layers keeps track of them |
+| **Host** | The component or the element that something belongs to. When it goes away, that goes too |
 | **Key** | [What a layer is](/concepts/keys-and-types), such as `["upload", id]`. Same key, same kind |
 | **Layer** | Anything that appears on top of the page and can answer: a dialog, a drawer, a toast, a sheet |
 | **Mode** | What [`dismissAll`](/guides/close-everything) does with a layer that says no |
@@ -27,8 +29,10 @@ search:
 | **Phase** | [How far a layer is](/concepts/life-of-a-layer#phase): waiting, loading, open, failed or closed |
 | **Provider** | Gives the client to all components inside of it |
 | **Queue** | The line of layers that [wait for their turn](/guides/one-at-a-time) |
-| **Serial** | The strategy of a stack that shows one at a time. The other one is **parallel** |
+| **Register** | [A type of TypeScript](/concepts/keys-and-types#one-type-for-all-errors) that your app extends (“augments”) to name its own class of errors |
+| **Scope** | [The option of a stack](/reference/options#a-stack) with its **strategy**: `serial` shows one at a time, `parallel` shows all |
 | **Settle** | End [an animation](/guides/animate), before or when its time is over |
 | **Stack** | A pile of layers with a name, such as `toasts` |
 | **Transition** | [How a layer moves](/concepts/life-of-a-layer#transition): entering, settled or exiting |
 | **Upsert** | Change the open layer, or [open one if there is none](/guides/change-what-is-open) |
+| **Veto** | The no of a blocker. The layer stays |

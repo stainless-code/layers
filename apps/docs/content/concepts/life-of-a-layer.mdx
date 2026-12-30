@@ -63,7 +63,7 @@ A [cancelled](/guides/close-everything) layer skips all of this. It is gone at o
 
 ## Who hears of a change
 
-Everybody who listens to the stack: the outlet, `useStack`, your own `stack.subscribe`. One call to Layers makes one change, however much happens inside.
+Everybody who listens to the stack: the outlet, `useStack`, your own `stack.subscribe`. One `open` or `update` makes one change. Closing makes up to three: it is asked, it is on its way out, it is gone.
 
 To make several calls look like one, put them together:
 

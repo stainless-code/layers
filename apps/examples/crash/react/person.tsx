@@ -7,7 +7,10 @@ interface Person {
   name: string;
 }
 
-function PersonCard({ call, payload }: LayerComponentProps<Person, boolean>) {
+export function PersonCard({
+  call,
+  payload,
+}: LayerComponentProps<Person, boolean>) {
   return (
     <dialog open aria-label="Person">
       <p>{payload.name.toUpperCase()}</p>
@@ -23,10 +26,4 @@ export const person = layerOptions({
       <PersonCard {...props} />
     </CloseOnError>
   ),
-});
-
-/** The same without protection. */
-export const unprotected = layerOptions({
-  key: ["unprotected"],
-  component: PersonCard,
 });

@@ -238,6 +238,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 | `dialog.dismiss(answer)` from the code that opened it | Yes |
 | `dismissAll(answer)` | Yes, and a dialog that says no stays. [Two other ways](/guides/close-everything) |
 | `call.end(answer, { force: true })` | No. For the Save button |
+| The dialog around it closes | No. It goes along, and its text is lost. Let the outer dialog ask too |
 | `cancelAll()` | No. The code that waits gets an error |
 | Closing the tab or reloading the page | No. The browser has the event `beforeunload` for this |
 
@@ -251,7 +252,7 @@ export function Modal({ title, onClose, children }: ModalProps) {
 
 ## The same rule for every dialog
 
-A blocker on a stack is asked for each of its layers, after their own ones. It gets the layer that wants to close:
+A blocker on a stack is asked for each of its open layers, after their own ones. It gets the layer that wants to close. What still waits in line goes without a question:
 
 {/* example: parts/stack-blocker.ts */}
 

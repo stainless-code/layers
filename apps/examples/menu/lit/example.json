@@ -1,1 +1,1 @@
-{ "files": ["app-menu.ts", "project-app.ts"] }
+{ "files": ["app-menu.ts", "project-app.ts"], "elsewhere": ["pop-up.ts"] }

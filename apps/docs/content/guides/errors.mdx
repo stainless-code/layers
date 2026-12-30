@@ -5,7 +5,7 @@ seo:
 description: "Every error of Layers: when it comes, who gets it, and how to tell a cancelled dialog from a real failure."
 search:
   boost: 2
-  keywords: ["error", "LayerCancelledError", "LayerKeyError", "PayloadValidationError", "unhandled rejection", "try catch", "cancelled", "No LayerClient", "No StackProvider found", "NG0303", "blocker threw"]
+  keywords: ["error", "LayerCancelledError", "LayerKeyError", "PayloadValidationError", "unhandled rejection", "try catch", "cancelled", "No LayerClient", "No StackProvider found", "NG0303", "blocker threw", "veto", "error boundary", "ErrorBoundary", "white page", "crash", "Nothing shows the stack"]
 related:
   - /help
   - /guides/close-everything
@@ -13,7 +13,7 @@ related:
   - /guides/check-the-input
 ---
 
-Usually `await open()` ends with an answer. It throws in four cases, and one of them isn’t a failure:
+Usually `await open()` ends with an answer. Sometimes it throws, and one of these errors isn’t a failure:
 
 ```ts
 import { isLayerCancelledError } from "@stainless-code/react-layers";
@@ -36,7 +36,7 @@ try {
 | `LayerCancelledError` | [`cancelAll`](/guides/close-everything), or the dialog around it closed | `open` rejects |
 | `PayloadValidationError` | [Your check](/guides/check-the-input) says no | `open` rejects, and nothing appears |
 | Your own error | [`loadFn`](/guides/load-data) has failed | `open` rejects. The layer stays, with `phase` at `"error"` |
-| `Async payload validation is not supported` | The schema wants to wait | `open` rejects |
+| `Async payload validation is not supported` | The schema or the function wants to wait | `open` rejects |
 | `LayerKeyError` | A [key](/concepts/keys-and-types) has something in it that isn’t JSON, such as a date or `undefined` | `open` or `createLayer` throws at once |
 | `No <StackProvider> found!`, `No LayerClient …` | A hook runs outside of the provider | It throws while your app draws. [What to do](/help) |
 
@@ -50,7 +50,8 @@ For the first three classes there is a function that also tells TypeScript what 
 | --- | --- |
 | `"cancelAll"` | Somebody called `cancelAll` |
 | `"parentDismiss"` | The [dialog around it](/guides/one-inside-another) closed |
-| `"groupDispose"` | The component with the group went away |
+| `"groupDispose"` | The component that made [the group](/guides/one-inside-another) went away |
+| `"stackDisconnect"` | In Lit, the element that made the group left the page |
 
 ## When nobody waits
 
@@ -62,15 +63,109 @@ These come in the console and stop nothing:
 
 | Text | What it means |
 | --- | --- |
-| `[layers] blocker threw; treating as veto` | [A blocker](/guides/ask-before-closing) had an error, so the layer stays open |
-| `No component for layer …` | The options have no `component`, so the outlet draws nothing. Only while you develop |
+| `[layers] Nothing shows the stack "toats" …` | No outlet draws this stack. It is missing, or its name is mistyped. The text names the other stacks that your app uses |
+| `[layers] blocker threw; treating as veto` | [A blocker](/guides/ask-before-closing) had an error. That counts as a no, so the layer stays open |
+| `No component for layer …` | The options have no `component`, so the outlet draws nothing |
+
+The first and the last one come only while you develop. The first one comes once for each stack, a second after the layer was opened.
+
+## A dialog that throws while it draws
+
+That is an error of your app, and Layers doesn’t see it. The line with `await` gets no answer and waits for ever. The rest depends on your framework:
+
+| Framework | What happens to the page |
+| --- | --- |
+| React | The whole app goes away |
+| Preact, Svelte, Solid | It stays, but no other dialog appears |
+| Vue | The same while you develop. In production, the other dialogs work |
+| Angular, Lit | It stays, and the other dialogs work |
+
+An error boundary around the outlet doesn’t help much: all dialogs vanish, and nobody gets an answer. So put one inside of the dialog, and let it answer:
+
+{/* example: crash/react */}
+
+```tsx title="CloseOnError.tsx"
+import { Component } from "react";
+import type { ReactNode } from "react";
+
+interface CloseOnErrorProps {
+  close: () => void;
+  children: ReactNode;
+}
+
+/** Draws nothing after an error, and closes the dialog. */
+export class CloseOnError extends Component<CloseOnErrorProps> {
+  state = { hasFailed: false };
+
+  static getDerivedStateFromError() {
+    return { hasFailed: true };
+  }
+
+  componentDidCatch() {
+    this.props.close();
+  }
+
+  render() {
+    return this.state.hasFailed ? null : this.props.children;
+  }
+}
+```
+
+```tsx title="person.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+
+import { CloseOnError } from "./CloseOnError";
+
+interface Person {
+  name: string;
+}
+
+export function PersonCard({
+  call,
+  payload,
+}: LayerComponentProps<Person, boolean>) {
+  return (
+    <dialog open aria-label="Person">
+      <p>{payload.name.toUpperCase()}</p>
+      <button onClick={() => void call.end(true)}>Close</button>
+    </dialog>
+  );
+}
+
+export const person = layerOptions({
+  key: ["person"],
+  component: (props: LayerComponentProps<Person, boolean>) => (
+    <CloseOnError close={() => void props.call.end(false, { force: true })}>
+      <PersonCard {...props} />
+    </CloseOnError>
+  ),
+});
+```
+
+{/* end */}
+
+The broken dialog is gone, your code goes on with `false`, and the next dialog opens. `force` is there because a broken dialog can’t ask about unsaved work.
+
+| Framework | What catches the error, inside of the dialog |
+| --- | --- |
+| React, Preact | The class above |
+| Vue | `onErrorCaptured` in a component around it. Answer there, and `return false` |
+| Svelte | `<svelte:boundary onerror={…}>` around it in the loop, with an empty `failed` snippet |
+| Solid | `<ErrorBoundary fallback={…}>`, with a component that answers in `onMount` |
+
+Often the reason is data from outside in another shape. [Check it](/guides/check-the-input) before the dialog opens.
 
 ## When nobody answers
 
 That isn’t an error. The line waits as long as the layer is open. If your code must go on some day, set a time:
 
 ```ts
-const timer = setTimeout(() => void dialog.dismiss(false), 60_000);
-const ok = await dialog.open({ title: "Still there?", action: "Yes" });
+const answer = dialog.open({ title: "Still there?", action: "Yes" });
+const id = dialog.current?.id;
+const timer = setTimeout(() => void dialog.dismiss(false, { id }), 60_000);
+const ok = await answer;
 clearTimeout(timer);
 ```
+
+The `id` makes sure that it is this dialog, and not a newer one of the same kind. It also reaches one that still waits in line.

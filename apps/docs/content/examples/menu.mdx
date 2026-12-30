@@ -1,0 +1,1088 @@
+---
+title: Open a menu at its button
+seo:
+  title: A dropdown menu that gives back the choice
+description: A menu at the button that opened it, with arrow keys, Escape and a click outside. It gives back what somebody chose, in eight frameworks.
+sidebar:
+  label: Menu
+search:
+  boost: 2
+  keywords: ["menu", "popover", "dropdown", "drop-down", "context menu", "popup", "anchor", "anchor positioning", "tooltip", "actions", "showPopover", "position-area"]
+related:
+  - /examples/confirm-dialog
+  - /guides/one-inside-another
+  - /guides/escape
+  - /ui
+---
+
+<Frameworks />
+
+Somebody clicks **Actions**, and three things to do appear below the button. The line that opened the menu gets the one that somebody chose:
+
+```ts
+const choice = await open({ button, items: ["Rename", "Copy", "Delete"] });
+if (choice === "Rename") renameFile();
+```
+
+`choice` is `undefined` when somebody closes the menu without choosing. The button goes along in the payload, because the menu has to know its place.
+
+<Live example="menu" text="Click Actions, and choose with the mouse or with the arrow keys. Escape, a click outside or a second click on the button closes the menu. This one is the React version." />
+
+## For every framework
+
+The browser does the hard part. A `popover` lies above everything else on the page, and closes with Escape or a click outside. CSS holds it at its button. These two files are the rest, and they know no framework:
+
+{/* example: menu/react/pop-up.ts */}
+
+```ts title="pop-up.ts"
+/** Shows a menu at its button and listens to the keyboard. It returns the way back. */
+export function popUp(
+  menu: HTMLElement,
+  button: HTMLButtonElement,
+  onClose: () => void,
+): () => void {
+  const listening = new AbortController();
+  const { signal } = listening;
+
+  // Escape and a click somewhere else close it: the browser does that, and says so here.
+  menu.addEventListener(
+    "toggle",
+    ({ newState }) => {
+      if (newState === "closed") onClose();
+      else button.popoverTargetElement = menu;
+    },
+    { signal },
+  );
+
+  // A second click on the button closes the menu too, and must not open the next one.
+  button.addEventListener(
+    "click",
+    (event) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      menu.hidePopover();
+    },
+    { capture: true, signal },
+  );
+
+  menu.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Tab") return menu.hidePopover();
+      const items = [...menu.querySelectorAll("button")];
+      const now = items.findIndex((item) => item.matches(":focus"));
+      const next = {
+        ArrowDown: (now + 1) % items.length,
+        ArrowUp: now - 1,
+        Home: 0,
+        End: -1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      items.at(next)?.focus();
+    },
+    { signal },
+  );
+
+  // Safari doesn't focus a button by itself, and the focus comes back to where it was.
+  button.focus();
+  menu.showPopover({ source: button });
+  menu.querySelector("button")?.focus();
+
+  return () => {
+    listening.abort();
+    button.popoverTargetElement = null;
+    if (menu.isConnected) menu.hidePopover();
+    if (document.activeElement === document.body) button.focus();
+  };
+}
+```
+
+{/* end */}
+
+{/* example: menu/react/menu.css */}
+
+```css title="menu.css"
+.menu {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block;
+}
+
+@supports (position-area: bottom) {
+  .menu {
+    inset: auto;
+    margin: 0;
+  }
+}
+
+.menu:popover-open {
+  display: grid;
+}
+```
+
+{/* end */}
+
+## In your framework
+
+<View title="React">
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: menu/react */}
+
+```tsx title="menu.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useLayoutEffect, useRef } from "react";
+
+import { popUp } from "./pop-up";
+
+import "./menu.css";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+function Menu({
+  call,
+  payload,
+}: LayerComponentProps<MenuProps, string | undefined>) {
+  const menu = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(
+    () => popUp(menu.current!, payload.button, () => void call.end(undefined)),
+    [],
+  );
+
+  return (
+    <div ref={menu} className="menu" popover="auto" role="menu">
+      {payload.items.map((item) => (
+        <button
+          key={item}
+          role="menuitem"
+          tabIndex={-1}
+          onClick={() => void call.end(item)}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const menu = layerOptions({ key: ["menu"], component: Menu });
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+import type { MouseEvent } from "react";
+
+import { menu } from "./menu";
+
+function File() {
+  const { open } = useLayer(menu);
+  const [status, setStatus] = useState("Nothing chosen yet.");
+
+  async function choose(event: MouseEvent<HTMLButtonElement>) {
+    const choice = await open({
+      button: event.currentTarget,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    setStatus(choice ? `You chose ${choice}.` : "You closed the menu.");
+  }
+
+  return (
+    <>
+      <button aria-haspopup="menu" onClick={choose}>
+        Actions
+      </button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <File />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: menu/vue */}
+
+```vue title="Menu.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
+
+import { popUp } from "./pop-up";
+
+import "./menu.css";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+const props = defineProps<LayerComponentProps<MenuProps, string | undefined>>();
+
+const menu = useTemplateRef("menu");
+let hide = () => {};
+
+onMounted(() => {
+  const { call, payload } = props;
+  hide = popUp(menu.value!, payload.button, () => void call.end(undefined));
+});
+onBeforeUnmount(() => hide());
+</script>
+
+<template>
+  <div ref="menu" class="menu" popover="auto" role="menu">
+    <button
+      v-for="item in payload.items"
+      :key="item"
+      role="menuitem"
+      tabindex="-1"
+      @click="call.end(item)"
+    >
+      {{ item }}
+    </button>
+  </div>
+</template>
+```
+
+```ts title="menu.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import Menu from "./Menu.vue";
+
+export const menu = layerOptions({ key: ["menu"], component: Menu });
+```
+
+```vue title="File.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { menu } from "./menu";
+
+const { open } = useLayer(menu);
+const status = ref("Nothing chosen yet.");
+
+async function choose(event: MouseEvent) {
+  const choice = await open({
+    button: event.currentTarget as HTMLButtonElement,
+    items: ["Rename", "Copy", "Delete"],
+  });
+  status.value = choice ? `You chose ${choice}.` : "You closed the menu.";
+}
+</script>
+
+<template>
+  <button aria-haspopup="menu" @click="choose">Actions</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import File from "./File.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <File />
+  <StackOutlet />
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: menu/svelte */}
+
+```svelte title="Menu.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import type { MenuProps } from "./menu";
+  import { popUp } from "./pop-up";
+
+  import "./menu.css";
+
+  let {
+    call,
+    payload,
+  }: {
+    call: LayerCallContext<MenuProps, string | undefined>;
+    payload: MenuProps;
+  } = $props();
+
+  const show = (menu: HTMLElement) =>
+    popUp(menu, payload.button, () => void call.end(undefined));
+</script>
+
+<div {@attach show} class="menu" popover="auto" role="menu" tabindex="-1">
+  {#each payload.items as item (item)}
+    <button role="menuitem" tabindex="-1" onclick={() => call.end(item)}>
+      {item}
+    </button>
+  {/each}
+</div>
+```
+
+```ts title="menu.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+export const menu = layerOptions<MenuProps, string | undefined>({
+  key: ["menu"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+  import type { MouseEventHandler } from "svelte/elements";
+
+  import { menu } from "./menu";
+  import type { MenuProps } from "./menu";
+  import Menu from "./Menu.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const { open } = createLayer(menu);
+  let status = $state("Nothing chosen yet.");
+
+  const choose: MouseEventHandler<HTMLButtonElement> = async (event) => {
+    const choice = await open({
+      button: event.currentTarget,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    status = choice ? `You chose ${choice}.` : "You closed the menu.";
+  };
+</script>
+
+<button aria-haspopup="menu" onclick={choose}>Actions</button>
+<p role="status">{status}</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <Menu
+      call={call as LayerCallContext<MenuProps, string | undefined>}
+      payload={layer.payload as MenuProps}
+    />
+  {/if}
+{/each}
+```
+
+{/* end */}
+
+In Svelte you draw the open layers yourself, in the loop at the end of `App.svelte`. [Why](/frameworks/svelte).
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: menu/solid */}
+
+```tsx title="menu.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+import { For, onCleanup, onMount } from "solid-js";
+
+import { popUp } from "./pop-up";
+
+import "./menu.css";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+function Menu(props: LayerComponentProps<MenuProps, string | undefined>) {
+  let menu!: HTMLDivElement;
+
+  onMount(() => {
+    const { call, payload } = props;
+    onCleanup(popUp(menu, payload.button, () => void call.end(undefined)));
+  });
+
+  return (
+    <div ref={menu} class="menu" popover="auto" role="menu">
+      <For each={props.payload.items}>
+        {(item) => (
+          <button
+            role="menuitem"
+            tabIndex={-1}
+            onClick={() => void props.call.end(item)}
+          >
+            {item}
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+export const menu = layerOptions({ key: ["menu"], component: Menu });
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { menu } from "./menu";
+
+function File() {
+  const { open } = useLayer(menu);
+  const [status, setStatus] = createSignal("Nothing chosen yet.");
+
+  async function choose(event: { currentTarget: HTMLButtonElement }) {
+    const choice = await open({
+      button: event.currentTarget,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    setStatus(choice ? `You chose ${choice}.` : "You closed the menu.");
+  }
+
+  return (
+    <>
+      <button aria-haspopup="menu" onClick={choose}>
+        Actions
+      </button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <File />
+      <StackOutlet />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: menu/angular */}
+
+```ts title="menu.ts"
+import { Component, ElementRef, input, viewChild } from "@angular/core";
+import type { AfterViewInit, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
+
+import { popUp } from "./pop-up";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+@Component({
+  selector: "app-menu",
+  styleUrl: "./menu.css",
+  template: `
+    <div #menu class="menu" popover="auto" role="menu">
+      @for (item of payload().items; track item) {
+        <button role="menuitem" tabindex="-1" (click)="call().end(item)">
+          {{ item }}
+        </button>
+      }
+    </div>
+  `,
+})
+class Menu implements AfterViewInit, OnDestroy {
+  readonly call =
+    input.required<LayerCallContext<MenuProps, string | undefined>>();
+  readonly payload = input.required<MenuProps>();
+  readonly menu = viewChild.required<ElementRef<HTMLElement>>("menu");
+  hide?: () => void;
+
+  ngAfterViewInit() {
+    this.hide = popUp(
+      this.menu().nativeElement,
+      this.payload().button,
+      () => void this.call().end(undefined),
+    );
+  }
+
+  ngOnDestroy() {
+    this.hide?.();
+  }
+}
+
+export const menu = layerOptions({ key: ["menu"], component: Menu });
+```
+
+```ts title="app.ts"
+import { Component, signal } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+} from "@stainless-code/angular-layers";
+
+import { LayerOutlet } from "./layer-outlet";
+import { menu } from "./menu";
+
+@Component({
+  selector: "app-file",
+  template: `
+    <button #actions aria-haspopup="menu" (click)="choose(actions)">
+      Actions
+    </button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+class File {
+  readonly menu = injectLayer(menu);
+  readonly status = signal("Nothing chosen yet.");
+
+  async choose(button: HTMLButtonElement) {
+    const choice = await this.menu.open({
+      button,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    this.status.set(choice ? `You chose ${choice}.` : "You closed the menu.");
+  }
+}
+
+@Component({
+  selector: "app-root",
+  imports: [File, LayerOutlet],
+  providers: [provideLayerClient()],
+  template: `<app-file /><layer-outlet />`,
+})
+export class App {}
+```
+
+```ts title="layer-outlet.ts"
+import {
+  Component,
+  HostAttributeToken,
+  inject,
+  ViewContainerRef,
+} from "@angular/core";
+import { renderStack } from "@stainless-code/angular-layers";
+
+/** Draws the layers of a stack where it stands: `<layer-outlet stack="toasts" />`. */
+@Component({ selector: "layer-outlet", template: "" })
+export class LayerOutlet {
+  constructor() {
+    const stack = inject(new HostAttributeToken("stack"), { optional: true });
+    renderStack(inject(ViewContainerRef), stack ?? "default");
+  }
+}
+```
+
+{/* end */}
+
+`layer-outlet.ts` draws what is open. You write it [once for your app](/frameworks/angular).
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: menu/preact */}
+
+```tsx title="menu.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+import { useLayoutEffect, useRef } from "preact/hooks";
+
+import { popUp } from "./pop-up";
+
+import "./menu.css";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+function Menu({
+  call,
+  payload,
+}: LayerComponentProps<MenuProps, string | undefined>) {
+  const menu = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(
+    () => popUp(menu.current!, payload.button, () => void call.end(undefined)),
+    [],
+  );
+
+  return (
+    <div ref={menu} class="menu" popover="auto" role="menu">
+      {payload.items.map((item) => (
+        <button
+          key={item}
+          role="menuitem"
+          tabIndex={-1}
+          onClick={() => void call.end(item)}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const menu = layerOptions({ key: ["menu"], component: Menu });
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import type { TargetedMouseEvent } from "preact";
+import { useState } from "preact/hooks";
+
+import { menu } from "./menu";
+
+function File() {
+  const { open } = useLayer(menu);
+  const [status, setStatus] = useState("Nothing chosen yet.");
+
+  async function choose(event: TargetedMouseEvent<HTMLButtonElement>) {
+    const choice = await open({
+      button: event.currentTarget,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    setStatus(choice ? `You chose ${choice}.` : "You closed the menu.");
+  }
+
+  return (
+    <>
+      <button aria-haspopup="menu" onClick={choose}>
+        Actions
+      </button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <File />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: menu/lit */}
+
+```ts title="app-menu.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { css, html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+import { popUp } from "./pop-up";
+
+interface MenuProps {
+  button: HTMLButtonElement;
+  items: string[];
+}
+
+@customElement("app-menu")
+class AppMenu extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<
+    MenuProps,
+    string | undefined
+  >;
+  @property({ attribute: false }) payload!: MenuProps;
+  @query(".menu") menu!: HTMLElement;
+  hide?: () => void;
+
+  static styles = css`
+    .menu {
+      position-area: bottom span-right;
+      position-try-fallbacks: flip-block;
+    }
+
+    @supports (position-area: bottom) {
+      .menu {
+        inset: auto;
+        margin: 0;
+      }
+    }
+
+    .menu:popover-open {
+      display: grid;
+    }
+  `;
+
+  firstUpdated() {
+    this.hide = popUp(
+      this.menu,
+      this.payload.button,
+      () => void this.call.end(undefined),
+    );
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.hide?.();
+  }
+
+  render() {
+    return html`
+      <div class="menu" popover="auto" role="menu">
+        ${this.payload.items.map(
+          (item) => html`
+            <button
+              role="menuitem"
+              tabindex="-1"
+              @click=${() => this.call.end(item)}
+            >
+              ${item}
+            </button>
+          `,
+        )}
+      </div>
+    `;
+  }
+}
+
+export const menu = layerOptions({ key: ["menu"], component: AppMenu });
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { menu } from "./app-menu";
+
+defineStackElements();
+
+@customElement("project-file")
+export class ProjectFile extends LitElement {
+  menu = useLayer(this, menu);
+  @state() status = "Nothing chosen yet.";
+
+  async choose(event: MouseEvent) {
+    const choice = await this.menu.open({
+      button: event.currentTarget as HTMLButtonElement,
+      items: ["Rename", "Copy", "Delete"],
+    });
+    this.status = choice ? `You chose ${choice}.` : "You closed the menu.";
+  }
+
+  render() {
+    return html`
+      <button aria-haspopup="menu" @click=${this.choose}>Actions</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`<project-file></project-file><stack-outlet></stack-outlet>`;
+  }
+}
+```
+
+{/* end */}
+
+Styles of the page don’t reach into an element of Lit, so the lines of `menu.css` stand in `app-menu.ts`.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: menu/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A menu at its button</title>
+    <style>
+      .menu {
+        position-area: bottom span-right;
+        position-try-fallbacks: flip-block;
+      }
+
+      @supports (position-area: bottom) {
+        .menu {
+          inset: auto;
+          margin: 0;
+        }
+      }
+
+      .menu:popover-open {
+        display: grid;
+      }
+    </style>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      /** Shows a menu at its button and listens to the keyboard. It returns the way back. */
+      function popUp(menu, button, onClose) {
+        const listening = new AbortController();
+        const { signal } = listening;
+
+        // Escape and a click somewhere else close it: the browser does that, and says so here.
+        menu.addEventListener(
+          "toggle",
+          ({ newState }) => {
+            if (newState === "closed") onClose();
+            else button.popoverTargetElement = menu;
+          },
+          { signal },
+        );
+
+        // A second click on the button closes the menu too, and must not open the next one.
+        button.addEventListener(
+          "click",
+          (event) => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            menu.hidePopover();
+          },
+          { capture: true, signal },
+        );
+
+        menu.addEventListener(
+          "keydown",
+          (event) => {
+            if (event.key === "Tab") return menu.hidePopover();
+            const items = [...menu.querySelectorAll("button")];
+            const now = items.findIndex((item) => item.matches(":focus"));
+            const next = {
+              ArrowDown: (now + 1) % items.length,
+              ArrowUp: now - 1,
+              Home: 0,
+              End: -1,
+            }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            items.at(next)?.focus();
+          },
+          { signal },
+        );
+
+        // Safari doesn't focus a button by itself, and the focus comes back to where it was.
+        button.focus();
+        menu.showPopover({ source: button });
+        menu.querySelector("button")?.focus();
+
+        return () => {
+          listening.abort();
+          button.popoverTargetElement = null;
+          if (menu.isConnected) menu.hidePopover();
+          if (document.activeElement === document.body) button.focus();
+        };
+      }
+
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("file", () => ({
+          status: "Nothing chosen yet.",
+          async choose(button) {
+            const choice = await this.$layers.open({
+              key: ["menu"],
+              payload: { button, items: ["Rename", "Copy", "Delete"] },
+            });
+            this.status = choice
+              ? `You chose ${choice}.`
+              : "You closed the menu.";
+          },
+        }));
+        Alpine.data("menu", () => ({
+          init() {
+            const { call, payload } = this.$layer;
+            this.$nextTick(() => {
+              this.hide = popUp(this.$el, payload.button, () => {
+                call.end(undefined);
+              });
+            });
+          },
+          destroy() {
+            this.hide?.();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="file">
+    <button aria-haspopup="menu" @click="choose($el)">Actions</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet>
+      <div x-data="menu" class="menu" popover="auto" role="menu">
+        <template x-for="item in $layer.payload.items" :key="item">
+          <button
+            role="menuitem"
+            tabindex="-1"
+            x-text="item"
+            @click="$layer.call.end(item)"
+          ></button>
+        </template>
+      </div>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page, with the function and the styles in it.
+
+</View>
+
+## What happens when
+
+- **The page scrolls.** The menu goes along with its button. The browser does that, no code runs.
+- **There is no room below.** Then the menu opens above the button.
+- **Somebody chooses, or presses Escape.** The focus is back on the button. After a click somewhere else, it goes where the click went.
+- **Somebody presses Tab.** The menu closes, and the focus goes on from the button.
+- **The button is clicked again.** The menu closes, and doesn’t open a second time.
+
+## A menu inside of a dialog
+
+While a `<dialog>` is open, nothing outside of it can be clicked. So the menu has to be drawn inside. [A group](/guides/one-inside-another) does that:
+
+{/* example: menu-in-dialog/react */}
+
+```tsx title="file.tsx"
+import { layerOptions, useLayerGroup } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useState } from "react";
+import type { MouseEvent } from "react";
+
+import { menu } from "./menu";
+import { Modal } from "./Modal";
+
+function FileDialog({ call, payload }: LayerComponentProps<{ name: string }>) {
+  const inside = useLayerGroup(call);
+  const [status, setStatus] = useState("Nothing chosen yet.");
+
+  async function choose(event: MouseEvent<HTMLButtonElement>) {
+    const choice = await inside.open({
+      ...menu,
+      payload: { button: event.currentTarget, items: ["Rename", "Copy"] },
+    });
+    setStatus(choice ? `You chose ${choice}.` : "You closed the menu.");
+  }
+
+  return (
+    <Modal title={payload.name} onClose={() => void call.end()}>
+      <button aria-haspopup="menu" onClick={choose}>
+        Actions
+      </button>
+      <p role="status">{status}</p>
+      <inside.Outlet />
+    </Modal>
+  );
+}
+
+export const file = layerOptions({ key: ["file"], component: FileDialog });
+```
+
+{/* end */}
+
+The first Escape closes the menu, the second one the dialog. When the dialog goes, the menu goes along.
+
+## Where it runs
+
+Placing a popover with CSS works from Chrome and Edge 137, Safari 26 and Firefox 147 on. In an older browser that knows `popover`, the menu opens in the middle of the page and works the same.
+
+Already have a menu in your [UI library](/ui)? Keep it. It opens from its own button and calls your function, and you don’t need Layers for that. Layers is worth it when code has to wait for the choice, or opens the menu without a button.

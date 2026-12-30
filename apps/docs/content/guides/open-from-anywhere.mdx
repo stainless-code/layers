@@ -153,4 +153,4 @@ Without this step, the function asks one client and your app draws another. Then
 
 - **Open it after your app has started.** A layer that is opened earlier waits in the client, and appears when the outlet is there.
 - **`client.open` works without a handle.** `client.open({ ...confirm, payload })` does the same for a single place.
-- **Not on a server.** One client in a file is shared by all requests, so one visitor could see the dialog of another. [Give each request its own](/guides/server).
+- **Not on a server.** One client in a file is shared by all requests, so one visitor could see the dialog of another. [Make it only in the browser there](/guides/server#a-client-in-a-file).

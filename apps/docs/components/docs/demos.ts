@@ -10,6 +10,7 @@ export const demos = {
   "confirm-dialog": () => import("../../../examples/confirm-dialog/react/App"),
   drawer: () => import("../../../examples/drawer/react/App"),
   "form-dialog": () => import("../../../examples/form-dialog/react/App"),
+  menu: () => import("../../../examples/menu/react/App"),
   progress: () => import("../../../examples/progress/react/App"),
   "several-steps": () => import("../../../examples/several-steps/react/App"),
   toast: () => import("../../../examples/toast/react/App"),

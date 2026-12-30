@@ -126,7 +126,7 @@ export default function App() {
 <!-- page: start/introduction#what-else-it-takes-care-of -->
 
 - [Three questions at once](https://stainless-code.com/layers/guides/one-at-a-time): show one, keep the others in line
-- [Unsaved work](https://stainless-code.com/layers/guides/ask-before-closing): ask before something closes, however it was closed
+- [Unsaved work](https://stainless-code.com/layers/guides/ask-before-closing): ask before Escape or a button closes the dialog
 - [Data that has to load first](https://stainless-code.com/layers/guides/load-data), with an error and a second try
 - [Staying open while saving](https://stainless-code.com/layers/guides/save-before-closing), and closing when it worked
 - [A dialog inside a dialog](https://stainless-code.com/layers/guides/one-inside-another): when the outer one goes, the inner one goes

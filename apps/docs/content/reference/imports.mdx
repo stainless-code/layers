@@ -3,7 +3,7 @@ title: All imports
 description: Every package and import of Layers, what is in it, the versions it runs with, and the name of the same thing in each framework.
 search:
   boost: 2
-  keywords: ["packages", "npm", "install", "versions", "peer dependencies", "exports", "bundle size", "subpath", "cdn", "esm"]
+  keywords: ["packages", "npm", "install", "versions", "peer dependencies", "exports", "bundle size", "size", "kB", "kilobytes", "how big", "gzip", "subpath", "cdn", "esm"]
 related:
   - /frameworks
   - /reference/client
@@ -30,6 +30,16 @@ Install the package of your framework. It exports everything from the core too, 
 | `@stainless-code/layers-devtools` | [The panel](/guides/inspect) elsewhere | `@tanstack/devtools` |
 
 They are ES modules. Tools that build your app leave out what you don’t use.
+
+## Size
+
+| What | Minified and compressed |
+| --- | --- |
+| All of the core | 5.7 kB |
+| All of the package for React, without the core | 1.9 kB |
+| All that one confirm dialog in React needs, both packages together | 6.1 kB |
+
+The code of the dialog itself isn’t counted. [Next to other packages](/compare#size).
 
 ## In every package
 

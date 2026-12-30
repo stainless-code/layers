@@ -58,7 +58,7 @@ export const parts: Part[] = [
     name: "Unsaved work",
     state: "today",
     question: "What if somebody closes a half-written form?",
-    text: "Ask first, however it was closed. The dialog stays until there is a yes.",
+    text: "Ask before Escape or a button closes it. After a no, the dialog stays, and so does the text.",
     page: "/guides/ask-before-closing",
   },
   {
@@ -82,7 +82,7 @@ export const parts: Part[] = [
     name: "Panel",
     state: "today",
     question: "What is open right now?",
-    text: "A panel for TanStack Devtools shows every layer, what waits and why, and closes it for you.",
+    text: "A panel for TanStack Devtools shows every layer and what waits, and closes it for you.",
     page: "/guides/inspect",
   },
   {

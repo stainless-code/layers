@@ -1,0 +1,1 @@
+../../confirm-dialog/react/confirm.tsx

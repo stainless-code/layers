@@ -60,6 +60,7 @@ A stack can have its own default: `defaultStackOptions: { default: { dismissAllM
 
 ## Good to know
 
-- **What waits in line is answered first,** without appearing. So nothing new opens while you close.
+- **What waits in line is answered first,** without appearing. So nothing that waited opens while you close.
 - **One answer for all.** `dismissAll` gives everybody the same one. If the layers on a stack want different answers, leave it out: then they get `undefined`.
-- **It doesn’t lock anything.** Code that opens a layer afterwards still can.
+- **It doesn’t lock anything.** Code that opens a layer afterwards still can. So can code that hears its answer and asks the next question.
+- **For a new page,** call it where your router tells you that the address has changed, for example in an effect that depends on it.

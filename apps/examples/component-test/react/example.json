@@ -1,0 +1,9 @@
+{
+  "files": ["App.test.tsx"],
+  "elsewhere": [
+    "App.tsx",
+    "confirm.tsx",
+    "App.browser.test.tsx",
+    "vitest.config.ts"
+  ]
+}

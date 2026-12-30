@@ -15,7 +15,7 @@ related:
   - /ui/dialog-element
 ---
 
-For Solid 1.6 and newer versions of Solid 1.
+For Solid 1.6 and newer versions of Solid 1. In a new app, install it with `npm i solid-js@1`, because without the number you get Solid 2.
 
 ```package-install
 npm i @stainless-code/solid-layers
@@ -122,7 +122,7 @@ export default function App() {
 | You want to | Use |
 | --- | --- |
 | Hold what is open | `<LayerClientContext.Provider value={client}>` |
-| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default` |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default`. The name is read once: a change does nothing |
 | Open a layer from a component | `useLayer(options)` |
 | Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
 | Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |

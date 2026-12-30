@@ -129,7 +129,7 @@ const dialog = useLayer(confirm, client);
 | You want to | Use |
 | --- | --- |
 | Hold what is open | `provideLayerClient(client)`. Without `client`, it makes one |
-| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default` |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default`. The name is read once, so give the outlet a `:key` if it changes |
 | Open a layer from a component | `useLayer(options)` |
 | Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
 | Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |
@@ -143,7 +143,7 @@ const dialog = useLayer(confirm, client);
 
 What they return is a `Ref`. `useLayer` gives you `state`, `queued` and `top` beside `open`, so `dialog.top.value` is the dialog on top, or `null`.
 
-Call them in `setup` or in an `effectScope`. They stop listening when the component goes away. The dialog itself stays open, because it belongs to the client.
+Call them in `setup`. In an `effectScope` of your own, pass the client as the last argument. They stop listening when the component goes away. The dialog itself stays open, because it belongs to the client.
 
 ## In older versions of Vue 3
 

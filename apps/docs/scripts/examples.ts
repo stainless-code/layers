@@ -15,15 +15,19 @@ const MARK =
 
 const languageOf = (file: string): string => file.split(".").at(-1) ?? "text";
 
-/** A folder has its files in the order in which a reader needs them. */
+/**
+ * A folder has its files in the order in which a reader needs them. The ones that the page
+ * shows in another place are named in `elsewhere`.
+ */
 function filesOf(path: string): string[] {
   const folder = join(examples, path);
-  const { files } = JSON.parse(
+  const { files, elsewhere = [] } = JSON.parse(
     readFileSync(join(folder, "example.json"), "utf8"),
-  ) as { files: string[] };
+  ) as { files: string[]; elsewhere?: string[] };
   const there = readdirSync(folder).filter((name) => name !== "example.json");
   const forgotten = there.filter(
-    (name) => !files.includes(name) && !name.startsWith("main."),
+    (name) =>
+      ![...files, ...elsewhere].includes(name) && !name.startsWith("main."),
   );
   if (forgotten.length > 0) {
     throw new Error(`apps/examples/${path}: not in example.json: ${forgotten}`);

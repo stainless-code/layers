@@ -1,0 +1,4 @@
+{
+  "files": ["CloseOnError.tsx", "person.tsx"],
+  "elsewhere": ["App.tsx", "unprotected.tsx"]
+}

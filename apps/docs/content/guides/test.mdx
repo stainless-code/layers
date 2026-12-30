@@ -5,7 +5,7 @@ seo:
 description: Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
 search:
   boost: 2
-  keywords: ["testing", "vitest", "jest", "testing library", "playwright", "unit test", "mock modal", "mock confirm", "e2e", "storybook"]
+  keywords: ["testing", "vitest", "jest", "testing library", "playwright", "happy-dom", "jsdom", "showModal is not a function", "browser mode", "unit test", "mock modal", "mock confirm", "e2e", "storybook"]
 related:
   - /guides/open-from-anywhere
   - /guides/close-everything
@@ -55,27 +55,106 @@ No browser, no component, nothing to mock. The function runs as in your app, wit
 | Answer the one on top | `dialog.dismiss(answer)` |
 | See everything that is open | `dialog.stack.getSnapshot()` |
 | See what waits in line | `dialog.stack.getQueuedSnapshot()` |
-| Start fresh after each test | `await client.cancelAll()` |
+| Start fresh after each test | [Cancel every stack](/guides/close-everything#every-stack) |
 
 A question that comes after a request isn’t there at once. Wait for it, for example with `vi.waitFor(() => expect(dialog.current).not.toBeNull())`.
 
 ## With your components
 
-Then the dialog is on the page like anything else. With Testing Library, put the provider and the outlet around what you test:
+Then the dialog is on the page like anything else. This test uses Testing Library, and the app is the one from the [quickstart](/start/quickstart):
 
-```tsx
-render(
-  <StackProvider>
-    <Project />
-    <StackOutlet />
-  </StackProvider>,
-);
-await user.click(screen.getByRole("button", { name: "Delete project" }));
-await user.click(await screen.findByRole("button", { name: "Delete" }));
+```package-install
+npm i -D vitest happy-dom @testing-library/react @testing-library/user-event
 ```
 
-jsdom, which many tests use as a browser, may not know `showModal()`. If yours says that it isn’t a function, use a real browser for these tests. All examples on this site are tested in one, with Playwright.
+{/* example: component-test/react */}
+
+```tsx title="App.test.tsx"
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+
+import App from "./App";
+
+afterEach(cleanup);
+
+test("a yes deletes the project", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  await user.click(screen.getByRole("button", { name: "Delete project" }));
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+  await screen.findByText("The project is deleted.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+```
+
+{/* end */}
+
+`App` has the provider and the outlet in it. If you test a part of your app, put both around it.
+
+The first line chooses happy-dom as the browser of the test, because it knows `showModal()`. jsdom doesn’t: there, the test ends with “showModal is not a function”. Both only play a browser. They know nothing of the backdrop, and Escape doesn’t close anything.
 
 ## In a real browser
 
-Nothing special is needed: click, look for `role="dialog"`, press Escape. Check three things that are easy to break: Escape gives an answer, the focus goes into the dialog, and it comes back afterwards.
+Vitest can also run a test in Chromium. This is the whole setup:
+
+```package-install
+npm i -D vitest @vitest/browser-playwright vitest-browser-react @vitejs/plugin-react
+```
+
+```bash
+npx playwright install chromium
+```
+
+{/* example: component-test/react/vitest.config.ts */}
+
+```ts title="vitest.config.ts"
+import react from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    include: ["**/*.browser.test.tsx"],
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+    },
+  },
+});
+```
+
+{/* end */}
+
+{/* example: component-test/react/App.browser.test.tsx */}
+
+```tsx title="App.browser.test.tsx"
+import { expect, test } from "vitest";
+import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
+
+import App from "./App";
+
+test("Escape keeps the project", async () => {
+  const screen = await render(<App />);
+
+  await screen.getByRole("button", { name: "Delete project" }).click();
+  await expect.element(screen.getByRole("dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(screen.getByText("You kept the project.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Delete project" }))
+    .toHaveFocus();
+});
+```
+
+{/* end */}
+
+With Playwright alone, nothing special is needed either: click, look for `role="dialog"`, press Escape. Check three things that are easy to break: Escape gives an answer, the focus goes into the dialog, and it comes back afterwards.

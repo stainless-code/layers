@@ -5,7 +5,7 @@ seo:
 description: Give each request a client of its own, so that nobody sees the dialog of someone else. With Next.js, Nuxt and SvelteKit.
 search:
   boost: 2
-  keywords: ["ssr", "next.js", "nuxt", "sveltekit", "server components", "use client", "hydration", "request", "app router", "static"]
+  keywords: ["ssr", "next.js", "nuxt", "sveltekit", "server components", "use client", "hydration", "request", "app router", "static", "solidstart", "on page load", "StrictMode"]
 related:
   - /guides/open-from-anywhere
   - /frameworks/react
@@ -87,7 +87,15 @@ provideLayerClient();
 {@render children()}
 ```
 
-The three were built and tried with Next.js 16, Nuxt 4 and SvelteKit 3.
+All three were built and tried with Layers 0.3: Next.js 16.5, Nuxt 4.7 and SvelteKit 3.7.
+
+## Solid
+
+Make the client in the component, and not above it:
+
+```tsx
+<LayerClientContext.Provider value={new LayerClient()}>
+```
 
 ## The stack needs options
 
@@ -102,9 +110,19 @@ const [client] = useState(
 );
 ```
 
-## Ask from code outside of a component
+In Vue it is `provideLayerClient(new LayerClient({ … }))` in `setup`, and in Svelte `setLayerClient(new LayerClient({ … }))` in the script of the layout. Both run once for each request.
 
-[A client in a file](/guides/open-from-anywhere) is fine in the browser, and wrong on a server. If the same file runs on both, open layers only from what happens in the browser: a click, an effect, an event.
+## A client in a file
+
+Many examples here make the client in a file of its own, so that [any code can ask](/guides/open-from-anywhere). In the browser that is fine: one page, one visitor. On a server, all visitors would share it. A layer that opens while the page of one is drawn can land in the page of another. The same goes for a client that you give to [`createStackHook`](/guides/open-from-state).
+
+So give it to the provider only in the browser. On the server, the provider then makes one for each request:
+
+```tsx
+<StackProvider client={typeof window === "undefined" ? undefined : client}>
+```
+
+What asks through that client has to run in the browser: after a click, in an effect or an event.
 
 ## A layer that is open while the server draws
 
@@ -113,6 +131,46 @@ Don’t open one there. What the server sends differs, and a `<dialog>` needs `s
 | Framework | An open layer on the server |
 | --- | --- |
 | React, Preact 11 | Isn’t in the page. It appears in the browser |
-| Preact 10, Vue, Solid, Svelte | Is in the page |
+| Preact 10, Vue, Svelte, Solid, Angular | Is in the page |
 
-To show a dialog right after the page has loaded, open it in an effect.
+## Right after the page has loaded
+
+Open it in an effect, which runs only in the browser. In React:
+
+{/* example: open-at-start/react */}
+
+```tsx title="welcome.tsx"
+import { layerOptions, useLayer } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useEffect } from "react";
+
+import { Modal } from "./Modal";
+
+function WelcomeDialog({ call }: LayerComponentProps<void>) {
+  return (
+    <Modal title="Welcome" onClose={() => void call.end()}>
+      <button onClick={() => void call.end()}>Start</button>
+    </Modal>
+  );
+}
+
+const welcome = layerOptions({
+  key: ["welcome"],
+  component: WelcomeDialog,
+  upsert: true,
+});
+
+export function Page() {
+  const { open } = useLayer(welcome);
+
+  useEffect(() => {
+    void open();
+  }, []);
+
+  return <h1>My projects</h1>;
+}
+```
+
+{/* end */}
+
+`upsert: true` is there for StrictMode, which runs every effect twice while you develop. Without it, two dialogs would lie on top of each other.

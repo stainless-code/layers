@@ -194,7 +194,7 @@ const client = new LayerClient({
 });
 ```
 
-For a minute after closing, the next layer with the same `key` starts with the data that is there, and asks nobody.
+For a minute after it has left the page, the next layer with the same `key` starts with the data that is there, and asks nobody.
 
 **So the id belongs in the key.** With `key: ["person"]` for everybody, Grace would get the data of Ada. Make the options for one person:
 

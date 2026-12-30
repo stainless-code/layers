@@ -820,7 +820,7 @@ Nothing to install and nothing to build: this is the whole page. The script of L
 - **Escape is a no.** The browser sends `cancel`, and the dialog answers `false`.
 - **The focus starts on the first button.** Put the safe answer there. When the dialog goes, the focus is back on the button that opened it.
 - **Asked twice, answered twice.** Two calls open two dialogs, and each line gets its own answer. You can also [show one at a time](/guides/one-at-a-time).
-- **Nobody answers?** The line waits as long as the dialog is open. When your app closes everything at once, the line gets an error that you can [tell from a real failure](/guides/errors).
+- **Nobody answers?** The line waits as long as the dialog is open. When your app calls `cancelAll`, the line gets an error that you can [tell from a real failure](/guides/errors).
 
 Layers opens, waits and answers. The markup, the look and the words are yours, as you see above.
 

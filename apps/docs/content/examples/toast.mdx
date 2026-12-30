@@ -846,14 +846,68 @@ The example leaves the look to you. This is enough for a start:
 }
 ```
 
-An open `<dialog>` lies above everything else on the page, also above the toasts. To show a toast there, draw another outlet inside of the dialog.
+## While a dialog is open
+
+An open `<dialog>` lies above everything else, and nothing outside of it can be clicked. A toast with **Undo** has to be inside of it then. Don’t draw a second outlet there: each toast would appear twice, and each copy would have its own five seconds. Move the box with the toasts instead. In React:
+
+{/* example: toast-in-dialog/react */}
+
+```ts title="on-top.ts"
+/** Keeps an element inside of the dialog on top, or in the page when none is open. */
+export function keepOnTop(element: HTMLElement): () => void {
+  const move = () => {
+    const dialogs = document.querySelectorAll("dialog:modal");
+    const place = [...dialogs].at(-1) ?? document.body;
+    if (element.parentElement !== place) place.append(element);
+  };
+
+  move();
+  // It runs before the browser paints, so nobody sees the element jump.
+  const observer = new MutationObserver(move);
+  observer.observe(document.body, {
+    attributeFilter: ["open"],
+    childList: true,
+    subtree: true,
+  });
+  return () => {
+    observer.disconnect();
+    element.remove();
+  };
+}
+```
+
+```tsx title="Toasts.tsx"
+import { StackOutlet } from "@stainless-code/react-layers";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { keepOnTop } from "./on-top";
+
+export function Toasts() {
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const element = document.createElement("div");
+    element.className = "toasts";
+    element.ariaLive = "polite";
+    setPlace(element);
+    return keepOnTop(element);
+  }, []);
+
+  return place && createPortal(<StackOutlet stack="toasts" />, place);
+}
+```
+
+{/* end */}
+
+Put `<Toasts />` next to your other outlet, in the place of the box from the first example. The toast stays when the dialog closes, and its time goes on. `on-top.ts` knows no framework. It looks for each `<dialog>` that was opened with `showModal()`.
 
 ## What happens when
 
 - **Each toast has its own five seconds.** A second toast doesn’t start the time of the first one again. For that, the timer must not depend on `call`, which is a new object after every change.
 - **Pointing at a toast holds it.** When the pointer leaves, it gets five seconds again.
 - **A screen reader reads it out,** because of `aria-live="polite"` on the box around the toasts. The box has to be on the page before the first toast.
-- **Keyboard users need more than five seconds** to reach **Undo**. Hold the toast while it has the focus too, and offer the way back in another place.
+- **The focus holds it too,** so nobody has to hurry on **Undo**. But somebody has to get there first, and with the keyboard that can take more than five seconds. Offer the way back in another place as well.
 
 ## A toast without a question
 

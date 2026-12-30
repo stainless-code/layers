@@ -232,6 +232,9 @@ jobs:
       # Also compares the READMEs and skills of the packages with the pages.
       - name: Check the texts and the navigation
         run: bun run docs:content --release
+      # The numbers on the home page, the comparison and three other pages.
+      - name: Check the sizes that the pages name
+        run: bun run docs:sizes --check
       # Site content graph (lychee excludes apps/docs). No --external (offline).
       - name: Validate docs links
         run: bun run docs:validate -- --strict
