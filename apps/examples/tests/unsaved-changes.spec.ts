@@ -12,6 +12,8 @@ test("asks before leaving, and only with changes", async ({ open, page }) => {
   await expect(status).toHaveText("In your inbox: Dear Ada,");
   await write.click();
 
+  // A framework may insert the field first and its text a moment later.
+  await expect(field).toHaveValue("Dear Ada,");
   await field.fill("Dear Grace,");
   await inbox.click();
   await expect(dialog).toBeVisible();

@@ -17,6 +17,8 @@ for (const router of [
     await expect(status).toHaveText("In your inbox: Dear Ada,");
     await page.getByRole("link", { name: "Write" }).click();
 
+    // A framework may insert the field first and its text a moment later.
+    await expect(field).toHaveValue("Dear Ada,");
     await field.fill("Dear Grace,");
     await inbox.click();
     await expect(dialog).toHaveCount(1);
@@ -31,6 +33,7 @@ for (const router of [
 
     // The button of the browser asks too.
     await page.getByRole("link", { name: "Write" }).click();
+    await expect(field).toHaveValue("Dear Ada,");
     await field.fill("Dear Alan,");
     await page.goBack();
     await expect(dialog).toHaveCount(1);
