@@ -21,3 +21,13 @@ it("a handle works with the client of an older core", async () => {
   await upload.dismiss("done");
   expect(await answer).toBe("done");
 });
+
+it("a handle leaves a layer with another key alone", async () => {
+  const client = new published.LayerClient() as unknown as LayerClient;
+  const a = createLayer(layerOptions<number, string>({ key: ["a"] }), client);
+  const b = createLayer(layerOptions<number, string>({ key: ["b"] }), client);
+  void a.open(1);
+  void b.open(1);
+  expect(await a.dismiss("x", { id: b.current!.id })).toBe(false);
+  expect(client.getStack("default").getSnapshot()).toHaveLength(2);
+});
