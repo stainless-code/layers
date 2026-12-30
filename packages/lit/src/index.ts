@@ -1452,7 +1452,12 @@ export interface AppLayerProps<P, R = unknown> {
   /** Controlled visibility. `true` opens the layer; `false` dismisses it. */
   open: boolean;
   payload: P;
-  /** Called when the layer resolves. */
+  /**
+   * Called when the layer closes: with the answer, or with `undefined` if something
+   * else closed it without one, like `dismissAll()`. The type does not say so.
+   * Not called when this controller closes the layer itself, after `cancelAll()`, or
+   * after a failed load that nobody tries again.
+   */
   onResolved?: (response: R) => void;
 }
 
@@ -1464,8 +1469,9 @@ interface Opened<P, R> {
 
 /**
  * Reactive controller for a controlled layer bound to one stack. Set `.open` to
- * `true` to open and `false` to dismiss; `.payload` / `.options` / `.onResolved`
- * update the live layer. Dismisses automatically when the host disconnects.
+ * `true` to open and `false` to dismiss. `.payload` and `.options` count when it opens:
+ * a change while it is open takes effect the next time. Use `update` or `upsert` for an
+ * open layer. Dismisses automatically when the host disconnects.
  */
 export class AppLayerController<
   P = unknown,
@@ -1531,6 +1537,8 @@ export class AppLayerController<
   #sync(): void {
     if (!this.#client) return;
     if (this.#open && !this.#opened) {
+      // Nothing would close the layer of a removed host. It opens on reconnect.
+      if (!this.#connected) return;
       this.#opened = true;
       const stack = this.#client.getStack(
         this.#stackId,

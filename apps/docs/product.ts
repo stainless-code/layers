@@ -26,7 +26,7 @@ export interface Product {
    * systems or languages. Agents get a file for each. Empty for a product without them.
    */
   frameworks: readonly string[];
-  /** Words that start a part written by a script: `example` for `{/* example: … *\/}`. */
+  /** Words that name a part written by a script, as in the comment `example: a/b`. */
   marks: readonly string[];
   /** Pages that a script writes, by the start of their address. Their words aren't checked. */
   generated: readonly string[];

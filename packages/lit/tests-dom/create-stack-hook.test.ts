@@ -745,6 +745,19 @@ describe("AppLayer — open() rejects", () => {
     }
   });
 
+  it("told to open while its host is removed, it opens once the host is back", async () => {
+    const { host, stack } = setup({ upsert: true });
+    await updateComplete(host);
+    host.remove();
+    host.layer.open = true;
+    expect(stack.getSnapshot()).toHaveLength(0);
+    document.body.append(host);
+    expect(stack.getSnapshot()).toHaveLength(1);
+    host.remove();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
   it("a new host that takes the place of the old one keeps its layer", async () => {
     for (const newFirst of [true, false])
       for (const answer of [undefined, () => true, () => false]) {
@@ -854,6 +867,24 @@ describe("AppLayer — open() rejects", () => {
     host.remove();
     await new Promise((r) => setTimeout(r, 0));
     expect(open()).toEqual([0, 0]);
+  });
+
+  it("a changed payload counts the next time it opens; closed from outside, onResolved gets undefined", async () => {
+    const { client, host, stack, onResolved, setOpen } = setup({});
+    await setOpen(true);
+    host.layer.payload = { title: "Next" };
+    await new Promise((r) => setTimeout(r, 0));
+    const title = () =>
+      stack.getSnapshot().map((l) => (l.payload as { title: string }).title);
+    expect(title()).toEqual(["Controlled"]);
+    await client.dismissAll("modal");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(onResolved.mock.calls).toEqual([[undefined]]);
+
+    await setOpen(false);
+    await setOpen(true);
+    expect(title()).toEqual(["Next"]);
+    host.remove();
   });
 
   it("moving the host keeps the layer it opens on reconnect", async () => {

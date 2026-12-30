@@ -58,7 +58,7 @@
     "prepare": "husky || true",
     "release": "bun scripts/release.ts",
     "size": "size-limit",
-    "test": "bun run --filter '*' test && bun test --isolate scripts/upgrade-packages scripts/check-audit",
+    "test": "bun run --filter '*' test && bun test --isolate scripts/upgrade-packages scripts/check-audit scripts/check-exports",
     "test:browser": "bun run --filter '@stainless-code/layers-examples' test:browser",
     "test:coverage": "bun run --filter '*' test:coverage",
     "test:dom": "bun run --filter '*' test:dom",

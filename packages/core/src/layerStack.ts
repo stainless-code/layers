@@ -197,7 +197,7 @@ export class LayerStack<
             });
           }
           if (opts.owner) {
-            this.#takeOver(existing, opts.owner);
+            this.#takeOver(existing, opts.owner, payload);
           }
           existing.setPartial({ payload });
           this.#flush();
@@ -224,7 +224,7 @@ export class LayerStack<
         exitingDelay: opts.exitingDelay,
         data,
       });
-      if (opts.owner) layer.owners.add(opts.owner);
+      if (opts.owner) layer.owners.set(opts.owner, payload);
 
       const commit = () => this.#commit(layer, loadFn);
 
@@ -347,8 +347,8 @@ export class LayerStack<
 
   /**
    * For adapters: a component that opened `layer` with `owner` no longer shows it. The
-   * layer stays as long as another owner shows it. The last one to let go dismisses it
-   * without a response.
+   * layer stays as long as another owner shows it, with the payload of the one that opened
+   * it last. The last one to let go dismisses it without a response.
    *
    * An owner that opens the layer again before the blockers have decided keeps it.
    *
@@ -360,7 +360,12 @@ export class LayerStack<
     owner: object,
     opts?: { final?: boolean },
   ): void {
-    if (!layer.owners.delete(owner) || layer.owners.size > 0) {
+    this.#shareChanges(layer);
+    if (!layer.owners.delete(owner)) {
+      return;
+    }
+    if (layer.owners.size > 0) {
+      this.#setPayload(layer, [...layer.owners.values()].at(-1) as P);
       return;
     }
     layer.lastOwner = owner;
@@ -379,8 +384,17 @@ export class LayerStack<
       : layer.lastOwner === owner;
   }
 
-  #takeOver(layer: Layer<P, R, E, D>, owner: object): void {
-    layer.owners.add(owner);
+  /** A payload that no owner has brought, like a progress, belongs to all of them. */
+  #shareChanges({ owners, state }: Layer<P, R, E, D>): void {
+    if (!Object.is([...owners.values()].at(-1), state.payload)) {
+      for (const owner of owners.keys()) owners.set(owner, state.payload);
+    }
+  }
+
+  #takeOver(layer: Layer<P, R, E, D>, owner: object, payload: P): void {
+    this.#shareChanges(layer);
+    layer.owners.delete(owner);
+    layer.owners.set(owner, payload);
     if (layer.released && !(layer.final && layer.lastOwner === owner)) {
       layer.released.resolve();
       layer.released = undefined;
@@ -401,12 +415,14 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
+    const { released } = layer;
     const pending = this.#guardedDismiss(layer, r).finally(() => {
       if (layer.dismissPending === pending) {
         layer.dismissPending = undefined;
       }
     });
-    layer.dismissPending = pending;
+    // A subscriber may have taken the layer back while it was told of the dismissal.
+    if (!released?.settled) layer.dismissPending = pending;
     return pending;
   }
 
@@ -678,9 +694,13 @@ export class LayerStack<
   }
 
   update(layer: Layer<P, R, E, D>, patch: Partial<P>): void {
+    this.#setPayload(layer, { ...layer.state.payload, ...patch });
+  }
+
+  #setPayload(layer: Layer<P, R, E, D>, payload: P): void {
     notifyManager.batch(() => {
       this.#dispatch("update", () => {
-        layer.setPartial({ payload: { ...layer.state.payload, ...patch } });
+        layer.setPartial({ payload });
         this.#flush();
       });
     });
