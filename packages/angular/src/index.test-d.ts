@@ -335,12 +335,18 @@ export async function _aCastStillCompiles() {
 declare class WithInput {
   call: LayerCallContext<{ title: string }, boolean>;
 }
+// A toast needs no `call`.
+declare class WithPayloadInput {
+  payload: InputSignal<{ title: string }>;
+}
 declare class WithSignalInput {
   call: InputSignal<LayerCallContext<{ title: string }, boolean>>;
 }
 declare class Untyped {}
 const ofInput = () =>
   injectLayer(layerOptions({ key: ["a"], component: WithInput }));
+const ofPayloadInput = () =>
+  injectLayer(layerOptions({ key: ["a"], component: WithPayloadInput }));
 const ofSignalInput = () =>
   injectLayer(layerOptions({ key: ["a"], component: WithSignalInput }));
 const untypedClass = () =>
@@ -350,3 +356,21 @@ export type _AnswerOfComponent = [
   Expect<Equal<Answer<typeof ofSignalInput>, boolean>>,
   Expect<Equal<Answer<typeof untypedClass>, unknown>>,
 ];
+
+export function _payloadOfComponent() {
+  void ofInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofInput().open();
+  void ofSignalInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofSignalInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofSignalInput().open();
+  void ofPayloadInput().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofPayloadInput().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofPayloadInput().open();
+}

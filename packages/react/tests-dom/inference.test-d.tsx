@@ -307,3 +307,33 @@ export type _AnswerOfComponent = [
   Expect<Equal<Answer<typeof ofLazy>, boolean>>,
   Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
 ];
+
+export function _payloadOfComponent() {
+  void ofFunction().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofFunction().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofFunction().open();
+  void ofClass().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofClass().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofClass().open();
+  void ofMemo().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofMemo().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofMemo().open();
+  void ofLazy().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofLazy().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofLazy().open();
+}
+
+/** A component may use its own options, also if what it returns depends on them. */
+function Again({ call }: LayerComponentProps<{ title: string }, boolean>) {
+  const self = useLayer(again);
+  return self.top ? null : <button onClick={() => void call.end(true)} />;
+}
+const again = layerOptions({ key: ["a"], component: Again });

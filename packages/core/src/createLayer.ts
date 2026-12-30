@@ -8,7 +8,7 @@ import type {
   HandleDismissArgs,
   LayerKey,
   LayerOptions,
-  PayloadArg,
+  OpenArgs,
 } from "./types";
 import { assertLayerKey, keySignature } from "./utils";
 import type {
@@ -38,8 +38,8 @@ type NoValidateOptions<Opts> = Opts extends { validate: Validator<unknown> }
  * `open`/`upsert` take payload only; stack-level ops route via `.stack`.
  */
 export interface LayerHandle<P, R, E, D, RP> {
-  open: (payload: PayloadArg<P>["payload"]) => Promise<R>;
-  upsert: (payload: PayloadArg<P>["payload"]) => Promise<R>;
+  open: (...args: OpenArgs<P>) => Promise<R>;
+  upsert: (...args: OpenArgs<P>) => Promise<R>;
   /**
    * Dismiss the topmost live layer with this key, or exactly the layer with `{ id }`.
    * A key means what is on screen, so only `{ id }` reaches a waiting layer.
@@ -86,8 +86,8 @@ export interface ValidatedLayerHandle<
   LayerHandle<InferValidatorOutput<V>, R, E, D, RP>,
   "open" | "upsert"
 > {
-  open: (payload: OpenValidatePayload<V>) => Promise<R>;
-  upsert: (payload: OpenValidatePayload<V>) => Promise<R>;
+  open: (...args: OpenArgs<OpenValidatePayload<V>>) => Promise<R>;
+  upsert: (...args: OpenArgs<OpenValidatePayload<V>>) => Promise<R>;
 }
 
 /**
@@ -139,6 +139,7 @@ export function createLayer<
   const opts = options as LayerOptions<P, R, E, D, RP> & {
     key: DataTag<LayerKey, R, E>;
   };
+  type Handle = LayerHandle<P, R, E, D, RP>;
   assertLayerKey(opts.key);
   let mine: Layer<P, R, E, D> | undefined;
 
@@ -172,14 +173,14 @@ export function createLayer<
     l !== undefined && l.state.phase !== "dismissed";
 
   return {
-    open: (payload) => {
-      mine = stack.open(toOpenOpts(payload as P));
-      return mine.promise.promise as Promise<R>;
-    },
-    upsert: (payload) => {
-      mine = stack.open({ ...toOpenOpts(payload as P), upsert: true });
-      return mine.promise.promise as Promise<R>;
-    },
+    open: ((payload: P) => {
+      mine = stack.open(toOpenOpts(payload));
+      return mine.promise.promise;
+    }) as Handle["open"],
+    upsert: ((payload: P) => {
+      mine = stack.open({ ...toOpenOpts(payload), upsert: true });
+      return mine.promise.promise;
+    }) as Handle["upsert"],
     dismiss: (...args) => {
       const [response, o] = args;
       const l = byKey(o) ? stack.find(opts.key) : target(o);

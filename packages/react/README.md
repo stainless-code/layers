@@ -61,10 +61,7 @@ function RemoveButton() {
   const c = useLayer(confirm);
 
   async function handleRemove() {
-    const ok: boolean = await c.open({
-      title: "Remove?",
-      message: "Sure?",
-    });
+    const ok = await c.open({ title: "Remove?" });
     if (!ok) return;
     deleteItem();
   }

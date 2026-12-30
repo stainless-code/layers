@@ -347,3 +347,11 @@ export type _AnswerOfComponent = [
   Expect<Equal<Answer<typeof ofElement>, boolean>>,
   Expect<Equal<Answer<typeof untypedElement>, unknown>>,
 ];
+
+export function _payloadOfComponent() {
+  void ofElement().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofElement().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofElement().open();
+}

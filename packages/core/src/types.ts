@@ -148,6 +148,9 @@ export type PayloadArg<P> = undefined extends P
   ? { payload?: P }
   : { payload: P };
 
+/** Rest-args for `LayerHandle.open` / `upsert`: a payload that may be `undefined` can be left out. */
+export type OpenArgs<P> = undefined extends P ? [payload?: P] : [payload: P];
+
 /** Rest-tuple factory used by {@link EndArgs} and stack/handle variants. */
 export type ResponseArgTuple<R, Opts> = undefined extends R
   ? [response?: R, opts?: Opts]

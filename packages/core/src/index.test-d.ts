@@ -478,5 +478,82 @@ export type _AnswerOfComponent = [
   Expect<Equal<Awaited<ReturnType<typeof openUnnamed>>, void>>,
 ];
 const handleOf = () => createLayer(ofComponent, client);
-const openOfComponent = () => client.open(ofComponent);
+const openOfComponent = () =>
+  client.open({ ...ofComponent, payload: { title: "a" } });
 const openUnnamed = () => client.open(unnamed);
+
+export function _payloadOfComponent() {
+  const handle = handleOf();
+  void handle.open({ title: "a" });
+  // @ts-expect-error misspelled
+  void handle.open({ titel: "a" });
+  // @ts-expect-error missing
+  void client.open(ofComponent);
+}
+
+/** A payload that may be `undefined` can be left out. */
+export function _payloadMayBeLeftOut() {
+  type Maybe = LayerComponentProps<{ title: string } | undefined, boolean>;
+  const component = (_props: Maybe) => null;
+  const handle = createLayer(layerOptions({ key: ["a"], component }), client);
+  void handle.open();
+  void handle.open({ title: "a" });
+  // @ts-expect-error misspelled
+  void handle.open({ titel: "a" });
+}
+
+/** A payload that is a function is not taken for an Angular signal. */
+export function _payloadMayBeAFunction() {
+  const component = (_props: LayerComponentProps<() => string, boolean>) =>
+    null;
+  const handle = createLayer(layerOptions({ key: ["a"], component }), client);
+  void handle.open(() => "a");
+  // @ts-expect-error not a function
+  void handle.open("a");
+}
+
+/** `loadFn` gets the payload of the component, or names one itself. */
+export function _loadFnKnowsThePayload() {
+  const options = layerOptions({
+    key: ["a"],
+    component: Typed,
+    loadFn: ({ payload }) => payload.title.length,
+  });
+  const isLoaded: Equal<
+    NonNullable<ReturnType<typeof loaded>>["state"]["data"],
+    number | undefined
+  > = true;
+  void isLoaded;
+  function loaded() {
+    return createLayer(options, client).current;
+  }
+  const own = layerOptions({
+    key: ["a"],
+    component: Typed,
+    loadFn: ({ payload }: { payload: { title: string; id: number } }) =>
+      payload.id,
+  });
+  // @ts-expect-error `loadFn` needs the `id`
+  void createLayer(own, client).open({ title: "a" });
+}
+
+/** With a schema, `open` takes its input, in the options and next to them. */
+export function _schemaTakesItsInput() {
+  const component = (_props: LayerComponentProps<{ id: number }, boolean>) =>
+    null;
+  const options = layerOptions({ key: ["a"], component, validate: idSchema });
+  const next = {
+    ...layerOptions({ key: ["a"], component }),
+    validate: idSchema,
+  };
+  for (const handle of [
+    createLayer(options, client),
+    createLayer(next, client),
+  ]) {
+    const answer = handle.open({ id: "1" });
+    const isAnswer: Equal<typeof answer, Promise<boolean>> = true;
+    void isAnswer;
+    // @ts-expect-error the output of the schema
+    void handle.open({ id: 1 });
+  }
+}

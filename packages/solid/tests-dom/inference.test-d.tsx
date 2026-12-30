@@ -318,3 +318,11 @@ export type _AnswerOfComponent = [
   Expect<Equal<Answer<typeof ofFunction>, boolean>>,
   Expect<Equal<Answer<typeof untypedFunction>, unknown>>,
 ];
+
+export function _payloadOfComponent() {
+  void ofFunction().open({ title: "a" });
+  // @ts-expect-error misspelled
+  void ofFunction().open({ titel: "a" });
+  // @ts-expect-error missing
+  void ofFunction().open();
+}

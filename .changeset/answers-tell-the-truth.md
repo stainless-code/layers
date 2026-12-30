@@ -25,16 +25,16 @@ const file = await picker.open(props);
 if (file) upload(file.name);
 ```
 
-You don't have to write the type twice. `layerOptions` takes it from the component, if its props name the answer:
+You don't have to write the types twice. `layerOptions` takes the payload and the answer from the component:
 
 ```tsx
-function Confirm({ call }: LayerComponentProps<Props, boolean>) { … }
+function Confirm(props: LayerComponentProps<{ title: string }, boolean>) { … }
 
 const confirm = layerOptions({ key: ["confirm"], component: Confirm });
-const ok = await useLayer(confirm).open(props); // boolean
+const ok = await useLayer(confirm).open({ title: "Remove?" }); // boolean
 ```
 
-This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. If nobody names the answer, it stays `unknown`.
+This works for components of React, Preact, Solid and Vue, and for the classes of Lit and Angular. `loadFn` gets the payload of the component too. If nobody names the answer or the payload, it stays `unknown`.
 
 A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you a line like the one above.
 
@@ -54,7 +54,21 @@ confirm.dismiss(false);
 
 The second one was a bug: the click event became the answer.
 
-**2. `onResolved` of an `AppLayer` may get `undefined`** (React, Preact, Solid, Vue, Lit)
+**2. A payload that does not fit the component**
+
+It was `unknown`, so nobody noticed a missing or misspelled field.
+
+```ts
+// before
+confirm.open({ titel: "Remove?" });
+
+// after
+confirm.open({ title: "Remove?" });
+```
+
+If `layerOptions` has a schema for `validate` and no type arguments, `open` takes the input of the schema now. It took the output, which the schema then refused if the two differ. And a payload that may be `undefined` can be left out: `open()`.
+
+**3. `onResolved` of an `AppLayer` may get `undefined`** (React, Preact, Solid, Vue, Lit)
 
 It always did when the layer closed without an answer, for example after `open={false}`.
 
@@ -68,7 +82,7 @@ It always did when the layer closed without an answer, for example after `open={
 
 In Lit, `AppLayer` from `createStackHook` now takes typed options at all, and `onResolved` gets the type of the answer.
 
-**3. `layerOptions` takes no `rootProps`**
+**4. `layerOptions` takes no `rootProps`**
 
 They were never read. Pass them to the outlet or the app host.
 
@@ -85,7 +99,7 @@ const confirm = layerOptions<Props, boolean>({ key: ["confirm"] });
 <StackOutlet stack="confirm" rootProps={{ theme: "dark" }} />;
 ```
 
-**4. Types that you wrote by hand**
+**5. Types that you wrote by hand**
 
 The answer has to be the same in types of your own, like `LayerHandle<Props, unknown, …>` or `{ dismiss: () => … }`, in a wrapper that passes on `onResolved`, in one variable for handles of different options, and in a function that returns `client.open(…)` as `Promise<void>` although the component names an answer.
 
