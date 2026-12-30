@@ -10,33 +10,28 @@
 "@stainless-code/alpine-layers": minor
 ---
 
-The types tell the truth about the answer of a layer. Nothing changes at runtime, but TypeScript may point at up to three kinds of lines in your app.
-
-This crashed when the user closed the dialog without a file, and the editor said nothing:
+`createLayer`, `useLayer` and `injectLayer` know the type of the answer now. Until now it was `unknown`, whatever you wrote in `layerOptions`. Only `client.open` had it right. Nothing changes at runtime.
 
 ```ts
-const picker = useLayer(filePicker); // layerOptions<Props, File | undefined>
+const filePicker = layerOptions<Props, File | undefined>({ key: ["file"] });
+const picker = useLayer(filePicker);
+
+// before: `unknown`, so you had to cast
 const file = (await picker.open(props)) as File;
-upload(file.name);
-```
+upload(file.name); // crashes when the user closes the dialog, and the editor said nothing
 
-The answer had the type `unknown`, so you needed the cast, and the cast hid the `undefined`. Now the answer has the type that you gave to `layerOptions`.
-
-**1. `createLayer`, `useLayer` and `injectLayer` know the type of the answer**
-
-Remove the cast, and look at what the editor says.
-
-```ts
-// before
-const file = (await picker.open(props)) as File;
-upload(file.name);
-
-// after
+// after: `File | undefined`, and the editor asks for the check
 const file = await picker.open(props);
 if (file) upload(file.name);
 ```
 
-`dismiss` and `cancelQueued` need an answer now, unless it may be `undefined`:
+A cast to a type that fits the answer still compiles, so you can remove your casts later. But only without the cast does the editor show you such a line.
+
+TypeScript may point at three kinds of lines in your app.
+
+**1. Lines that the `unknown` let through**
+
+`dismiss` and `cancelQueued` need an answer, unless it may be `undefined`:
 
 ```ts
 // before
@@ -46,7 +41,7 @@ confirm.dismiss();
 confirm.dismiss(false);
 ```
 
-If you never named the type of the answer, it is `void`, as it always was for `client.open`. Name it:
+And an answer whose type you never named is `void`, as it always was for `client.open`. If you cast it, name it instead:
 
 ```ts
 // before
@@ -84,3 +79,5 @@ const confirm = layerOptions<Props, boolean>({
 const confirm = layerOptions<Props, boolean>({ key: ["confirm"] });
 <StackOutlet stack="confirm" rootProps={{ theme: "dark" }} />;
 ```
+
+If your app also installs `@stainless-code/layers` itself, update it together with the adapter. Otherwise TypeScript sees two different `LayerClient`s.

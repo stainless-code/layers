@@ -4,13 +4,6 @@
  * knip entry so its exports are not flagged.
  */
 import type { Signal } from "@angular/core";
-import { layerKey, layerOptions } from "@stainless-code/layers";
-import type {
-  LayerCallContext,
-  LayerState,
-  StandardSchemaV1,
-} from "@stainless-code/layers";
-
 import {
   createStackHook,
   injectLayer,
@@ -19,7 +12,7 @@ import {
   injectStack,
   useMutationFlow,
   useStackHandles,
-} from "./index";
+} from "@stainless-code/angular-layers";
 import type {
   AppStack,
   LayerGroup,
@@ -27,7 +20,13 @@ import type {
   StackHandles,
   WiredLayerHandle,
   WiredValidatedLayerHandle,
-} from "./index";
+} from "@stainless-code/angular-layers";
+import { layerKey, layerOptions } from "@stainless-code/layers";
+import type {
+  LayerCallContext,
+  LayerState,
+  StandardSchemaV1,
+} from "@stainless-code/layers";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -321,4 +320,12 @@ export function _dismissTakesTheAnswer() {
   void oneOf().dismiss();
   // @ts-expect-error not one of the answers
   void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
 }

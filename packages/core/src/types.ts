@@ -116,7 +116,8 @@ export interface LayerOptions<
   R = void,
   E = DefaultLayerError,
   D = unknown,
-  RootProps = unknown,
+  // Unused, and kept so that the type arguments keep their places.
+  _RootProps = unknown,
 > {
   /** @default "default" */
   stack?: string;
@@ -137,12 +138,6 @@ export interface LayerOptions<
   loadFn?: (ctx: { payload: P; signal: AbortSignal }) => Promise<D> | D;
   /** Validates payload before opening; the parsed output becomes the payload. */
   validate?: Validator<P>;
-  /**
-   * Uses `RootProps`, which no other field does; never set. `stripInternal` keeps it out
-   * of the published declarations, so inference must not rely on it.
-   * @internal
-   */
-  readonly _rootProps?: RootProps;
 }
 
 /**

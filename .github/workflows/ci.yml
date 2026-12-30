@@ -181,6 +181,10 @@ jobs:
       - name: Run pack validation
         run: bun run check:pack
 
+      # `typecheck` reads the source. An app gets the built declarations.
+      - name: Run the type tests against the built types
+        run: bun run typecheck:published
+
   size:
     name: 📏 Bundle size
     needs: [skip-ci, build]

@@ -277,3 +277,11 @@ export function _dismissTakesTheAnswer() {
   // @ts-expect-error not one of the answers
   void oneOf().dismiss("maybe");
 }
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
+}

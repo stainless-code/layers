@@ -3,7 +3,12 @@
  * includes `src/**`); never executed — bun's `*.test.ts` glob skips
  * `*.test-d.ts`. Registered as a knip entry so its exports are not flagged.
  */
-import { LayerClient, createLayer, layerKey, layerOptions } from "./index";
+import {
+  LayerClient,
+  createLayer,
+  layerKey,
+  layerOptions,
+} from "@stainless-code/layers";
 import type {
   DataTag,
   DefaultLayerError,
@@ -16,7 +21,7 @@ import type {
   LayerStack,
   OmitKeyof,
   StandardSchemaV1,
-} from "./index";
+} from "@stainless-code/layers";
 
 /** Invariant mutual-assignability check. */
 export type Equal<A, B> =
@@ -448,4 +453,12 @@ export function _dismissTakesTheAnswer() {
   void oneOf().dismiss();
   // @ts-expect-error not one of the answers
   void oneOf().dismiss("maybe");
+}
+/** Such a cast was needed as long as the answer was `unknown`. It still compiles. */
+export async function _aCastStillCompiles() {
+  const props = { title: "a" };
+  void ((await orUndefined().open(props)) as string);
+  void ((await orNull().open(props)) as string);
+  void ((await oneOf().open(props)) as "yes" | "no");
+  void ((await inlinePlain().open(props)) as boolean);
 }
