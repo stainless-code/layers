@@ -34,3 +34,16 @@ test("closed by the browser is a no", async ({ open, page }, { project }) => {
   await dialog.evaluate((element) => element.closest("dialog")?.close());
   await expect(dialog).toHaveCount(0);
 });
+
+test("a file field inside doesn't close it", async ({ open, page }, info) => {
+  test.skip(
+    info.project.name === "alpine",
+    "it has the short form of the modal",
+  );
+  await open("form-dialog");
+  await page.getByRole("button", { name: "Invite someone" }).click();
+  await page.getByRole("textbox").evaluate((field) => {
+    field.dispatchEvent(new Event("cancel", { bubbles: true, composed: true }));
+  });
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

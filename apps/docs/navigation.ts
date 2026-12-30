@@ -45,7 +45,13 @@ export const sidebar = [
   },
   {
     label: "Your UI library",
-    items: ["/ui", "/ui/dialog-element", "/ui/base-ui", "/ui/react-aria"],
+    items: [
+      "/ui",
+      "/ui/dialog-element",
+      "/ui/base-ui",
+      "/ui/react-aria",
+      "/ui/radix",
+    ],
   },
   {
     label: "Guides",

@@ -28,6 +28,8 @@ export class Modal extends LitElement {
   }
 
   cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
     if (!event.cancelable) return;
     event.preventDefault();
     this.dispatchEvent(new Event("closed"));

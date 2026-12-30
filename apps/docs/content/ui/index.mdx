@@ -4,9 +4,54 @@ description: Layers opens, waits and answers. The look, the focus and the keyboa
 sidebar:
   label: Overview
 search:
-  keywords: ["headless", "component library", "integrations"]
+  boost: 2
+  keywords: ["headless", "component library", "integrations", "shadcn", "mui", "material ui", "chakra", "mantine", "ark ui", "radix", "base ui", "react aria", "headless ui"]
 ---
 
-{/* stub */}
+Your UI library knows how a dialog looks, where the focus goes and what Escape does. It doesn’t know which code asked, and what to do with the answer. That is what Layers brings.
 
-This page isn’t written yet.
+| Layers | Your UI library, or your own markup |
+| --- | --- |
+| Opens from any code, and waits | Look and movement |
+| Brings the answer back, with its type | Focus: goes in, stays inside, comes back |
+| Knows what is open and what waits | Escape, click outside, the button to close |
+| Asks before closing, and waits for the way out | What a screen reader says |
+
+## Four lines
+
+Almost every library has a dialog that you control with two props. They are called `open` and `onOpenChange`, or something close to it. In React:
+
+```tsx
+<Dialog.Root
+  open={transition !== "exiting"}
+  onOpenChange={(open) => {
+    if (!open) void call.end(false);
+  }}
+>
+```
+
+1. **It is open for as long as the layer is there.** Only on the way out, `open` is `false`, so the library can play its animation.
+2. **When the library wants to close, you answer.** Escape, a click outside and its own close button all arrive in `onOpenChange`.
+3. **Your buttons answer with `call.end`,** and nothing else closes the dialog.
+4. **`exitingDelay` in the options** gives the animation its time. The code that asked has its answer already.
+
+A click on the page doesn’t open anything here, so you need no trigger from the library.
+
+## Find yours
+
+| You draw with | Page |
+| --- | --- |
+| The browser, without a library | [The dialog element](/ui/dialog-element) |
+| Base UI | [Layers with Base UI](/ui/base-ui) |
+| React Aria Components | [Layers with React Aria](/ui/react-aria) |
+| Radix, or shadcn/ui on top of it | [Layers with Radix and shadcn/ui](/ui/radix) |
+| Something else | The four lines above |
+
+The three library pages show the same program: a drawer, and a question inside of it. Each one is tested in a browser with the keyboard: Escape closes only the dialog on top, and the focus comes back.
+
+## Two questions for another library
+
+- **Does it give the focus back without a trigger?** Some libraries only know the button that they opened from. Then remember `document.activeElement` when the dialog appears, and focus it when it goes. [The page about Radix](/ui/radix) shows how.
+- **Does it have a list of open dialogs of its own?** Then two lists know what is open. Use its component for one dialog, and not its manager.
+
+Focus, contrast and the words on the buttons decide whether everybody can use your dialog. Layers can’t do that for you, so try it once with the keyboard only.

@@ -44,6 +44,7 @@
     "@vitejs/plugin-vue": "6.1.2",
     "alpinejs": "3.15.12",
     "lit": "3.3.3",
+    "motion": "15.0.4",
     "preact": "10.29.7",
     "radix-ui": "1.10.1",
     "react": "19.2.7",
@@ -58,6 +59,7 @@
     "vite-plugin-solid": "2.11.12",
     "vue": "3.5.48",
     "vue-router": "5.7.7",
-    "vue-tsc": "3.3.7"
+    "vue-tsc": "3.3.7",
+    "zod": "4.6.7"
   }
 }

@@ -1,0 +1,283 @@
+---
+title: Layers with Radix and shadcn/ui
+seo:
+  title: Await a Radix or shadcn/ui dialog
+description: Your Radix or shadcn/ui dialog, opened with await from any code. A confirm dialog, a drawer, a dialog inside a dialog, and the focus that comes back.
+sidebar:
+  label: Radix and shadcn/ui
+search:
+  boost: 2
+  keywords: ["radix-ui", "@radix-ui/react-dialog", "shadcn", "shadcn/ui", "alert dialog", "sheet", "modal", "dialog", "onCloseAutoFocus"]
+related:
+  - /guides/one-inside-another
+  - /guides/animate
+  - /examples/toast
+  - /frameworks/react
+---
+
+Radix draws the dialog and takes care of focus, Escape and clicks outside. Layers opens it from any code and brings the answer back. Tested with `radix-ui` 1.10.
+
+```package-install
+npm i @stainless-code/react-layers radix-ui
+```
+
+## A drawer, and a question inside of it
+
+**Settings** opens a drawer. In there, **Delete project** asks first. After a yes, both are gone, and the button that opened the drawer knows what happened.
+
+{/* example: radix/react */}
+
+```ts title="use-opener.ts"
+import { useCallback, useState } from "react";
+
+/** Remembers what had the focus, and gives it back when the dialog closes. */
+export function useOpener() {
+  const [opener] = useState(() => document.activeElement);
+
+  return useCallback(
+    (event: Event) => {
+      event.preventDefault();
+      if (opener instanceof HTMLElement) opener.focus();
+    },
+    [opener],
+  );
+}
+```
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { AlertDialog } from "radix-ui";
+
+import { useOpener } from "./use-opener";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<Question, boolean>) {
+  const returnFocus = useOpener();
+
+  return (
+    <AlertDialog.Root
+      open={transition !== "exiting"}
+      onOpenChange={(open) => {
+        if (!open) void call.end(false);
+      }}
+    >
+      <AlertDialog.Portal>
+        <AlertDialog.Overlay className="backdrop" />
+        <AlertDialog.Content
+          className="popup"
+          aria-describedby={undefined}
+          onCloseAutoFocus={returnFocus}
+        >
+          <AlertDialog.Title>{payload.title}</AlertDialog.Title>
+          <AlertDialog.Cancel>Keep it</AlertDialog.Cancel>
+          <button onClick={() => void call.end(true)}>{payload.action}</button>
+        </AlertDialog.Content>
+      </AlertDialog.Portal>
+    </AlertDialog.Root>
+  );
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+  exitingDelay: 200,
+});
+```
+
+```tsx title="settings.tsx"
+import { layerOptions, useLayerGroup } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { Dialog } from "radix-ui";
+
+import { confirm } from "./confirm";
+import { useOpener } from "./use-opener";
+
+type Answer = "deleted" | undefined;
+
+function SettingsDrawer({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<{ project: string }, Answer>) {
+  const inside = useLayerGroup(call);
+  const returnFocus = useOpener();
+
+  async function remove() {
+    const ok = await inside.open({
+      ...confirm,
+      payload: { title: `Delete ${payload.project}?`, action: "Delete" },
+    });
+    if (ok) void call.end("deleted");
+  }
+
+  return (
+    <Dialog.Root
+      open={transition !== "exiting"}
+      onOpenChange={(open) => {
+        if (!open) void call.end();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="backdrop" />
+        <Dialog.Content
+          className="popup drawer"
+          aria-describedby={undefined}
+          onCloseAutoFocus={returnFocus}
+        >
+          <Dialog.Title>Settings of {payload.project}</Dialog.Title>
+          <button onClick={remove}>Delete project</button>
+          <Dialog.Close>Close</Dialog.Close>
+          <inside.Outlet />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+export const settings = layerOptions<{ project: string }, Answer>({
+  key: ["settings"],
+  component: SettingsDrawer,
+  exitingDelay: 200,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { settings } from "./settings";
+
+import "./styles.css";
+
+function Project() {
+  const drawer = useLayer(settings);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function open() {
+    const answer = await drawer.open({ project: "Website" });
+    if (answer === "deleted") setStatus("The project is deleted.");
+  }
+
+  return (
+    <>
+      <button onClick={open}>Settings</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```css title="styles.css"
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  animation: fade 200ms;
+}
+
+.popup {
+  position: fixed;
+  inset: 0;
+  width: min(24rem, 100vw);
+  height: fit-content;
+  margin: auto;
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+  animation: fade 200ms;
+}
+
+.drawer {
+  height: 100dvh;
+  margin-right: 0;
+  animation-name: slide;
+}
+
+:is(.backdrop, .popup)[data-state="closed"] {
+  animation-name: fade-out;
+}
+
+.drawer[data-state="closed"] {
+  animation-name: slide-out;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes slide {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes slide-out {
+  to {
+    translate: 100% 0;
+  }
+}
+```
+
+{/* end */}
+
+## How the two meet
+
+- **`open={transition !== "exiting"}`** keeps the dialog open until there is an answer. Then the library closes it and plays its animation.
+- **`onOpenChange`** is where Escape, a click outside and the close button arrive. Each of them becomes an answer.
+- **`exitingDelay: 200`** is as long as the animation in the CSS. Radix sets `data-state="closed"` on the way out.
+- **`useOpener`** gives the focus back. Radix returns it to its own trigger, and here is none.
+- **`AlertDialog.Cancel`** gets the focus when the question appears. Without it, Radix focuses nothing.
+- **The question belongs to the drawer.** `useLayerGroup(call)` opens it inside, and `<inside.Outlet />` draws it there. So Escape closes only the question, and when the drawer goes, the question goes too.
+- **The answer is there at once.** The text on the page changes while the drawer still slides out.
+
+A confirm dialog without a drawer is `confirm.tsx` alone, with `<StackOutlet />` in your app and `useLayer(confirm)` where you ask.
+
+## When it must not close yet
+
+[A blocker](/guides/ask-before-closing) works here as well. As long as nobody has answered, `open` stays `true`, and the dialog stays with it, however often somebody presses Escape.
+
+## Toasts
+
+Radix has a component for toasts, and shadcn/ui brings one that you call from any code. If nobody waits for an answer, that is enough, and Layers has nothing to add. A toast that asks something, such as **Undo**, is in [Show a toast](/examples/toast).
+
+## With shadcn/ui
+
+The files in `components/ui` wrap the parts of Radix and pass the props on. So keep your files and your styles, and put these three on them:
+
+```tsx
+<Sheet open={transition !== "exiting"} onOpenChange={(open) => !open && call.end()}>
+  <SheetContent onCloseAutoFocus={returnFocus}>
+```
+
+`Dialog`, `AlertDialog` and `Sheet` all have them. Set `exitingDelay` to the length of the animation in that file. If your shadcn/ui is built on Base UI, take [the page about Base UI](/ui/base-ui).
+
