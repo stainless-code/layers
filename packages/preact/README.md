@@ -76,7 +76,7 @@ function RemoveButton() {
 
 ## Troubleshooting
 
-**TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `ComponentChildren`. Inside `memo` or `forwardRef` that is needed in every version of TypeScript, for a plain function only up to 5.4.
+**TS7022 or TS7023, "implicitly has type 'any'".** A component uses its own handle and returns something that depends on it. Give the function a return type, like `VNode | null`. Inside `memo` or `forwardRef` that is needed in every version of TypeScript, for a plain function only up to 5.4.
 
 ## Docs
 
