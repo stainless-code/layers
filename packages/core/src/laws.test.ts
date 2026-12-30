@@ -143,7 +143,7 @@ describe("the rules of Layers", () => {
           numRuns: Number(LAWS_RUNS),
           ...(LAWS_SEED && { seed: Number(LAWS_SEED) }),
         }
-      : { numRuns: 3000, seed: 1 };
+      : { numRuns: 15_000, seed: 1 };
     const { errorInstance, numRuns } = await fc.check(
       fc.asyncProperty(HISTORIES, check),
       options,

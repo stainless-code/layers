@@ -69,7 +69,7 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
     defaultStackOptions: { modal: SCOPE[setup.scope] },
   });
   const stack = client.getStack("modal") as unknown as LayerStack<
-    { by: number },
+    { by: number; v: number },
     number | undefined
   >;
   const asks: ((allow: boolean) => void)[] = [];
@@ -114,14 +114,14 @@ async function play({ setup, actions }: History): Promise<Fact[]> {
       <StackProvider client={client}>
         {items.map((item) => (
           <Activity key={item.app} mode={item.hidden ? "hidden" : "visible"}>
-            <AppLayer<{ by: number }, number | undefined>
+            <AppLayer<{ by: number; v: number }, number | undefined>
               options={{
                 key: ["k", item.key],
                 upsert: item.upsert,
                 loadFn: item.load ? loadFn : undefined,
               }}
               open={item.open}
-              payload={{ by: item.app }}
+              payload={{ by: item.app, v: item.app }}
               onResolved={(answer) =>
                 tell({ is: "told", app: item.app, answer })
               }
@@ -359,7 +359,7 @@ describe("the rules of Layers, with AppLayer", () => {
           numRuns: Number(LAWS_RUNS),
           ...(LAWS_SEED && { seed: Number(LAWS_SEED) }),
         }
-      : { numRuns: 600, seed: 1 };
+      : { numRuns: 2000, seed: 1 };
     const { errorInstance, numRuns } = await fc.check(
       fc.asyncProperty(HISTORIES, check),
       options,

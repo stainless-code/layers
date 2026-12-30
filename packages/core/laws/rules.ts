@@ -30,6 +30,7 @@ export const LAWS = {
     "A layer stays as long as an `AppLayer` shows it, and the last one to let go closes it",
     ARCHITECTURE,
   ],
+  latest: ["it has the payload of the one that opened it last", ARCHITECTURE],
   reached: ["replaces its payload instead of stacking", GLOSSARY],
   retried: ["loads again, and the call gets its own promise", GLOSSARY],
   exiting: [
@@ -144,6 +145,8 @@ type Close = Extract<Fact, { is: "close" }> & {
 };
 interface App {
   layer: string;
+  /** When it last opened the layer. */
+  since: number;
   isShowing: boolean;
   gaveUp: Set<string>;
   told: Set<string>;
@@ -383,6 +386,17 @@ export function judge(facts: readonly Fact[]): Broken[] {
         `AppLayer ${app} shows ${id}, nobody has closed it, and it is gone`,
       );
     }
+    const showing = [...apps].filter(([, a]) => a.isShowing);
+    for (const [app, { layer: id, since }] of showing) {
+      const isLast = showing.every(
+        ([, other]) => other.layer !== id || other.since <= since,
+      );
+      must(
+        "latest",
+        !isLast || !isOpen(id) || find(id)!.v === app,
+        `${id} shows the payload of AppLayer ${find(id)?.v}, and ${app} opened it last`,
+      );
+    }
     for (const id of new Set([...apps.values()].map((a) => a.layer))) {
       const isAsking = [...asks.values()].some(
         (a) => a.isOpen && !a.isDropped && a.layer === id,
@@ -615,12 +629,14 @@ export function judge(facts: readonly Fact[]): Broken[] {
             layer(old.layer).isRefusedSinceAlone = false;
         }
         const app = old ?? {
+          since,
           layer: fact.layer,
           isShowing: true,
           gaveUp: new Set<string>(),
           told: new Set<string>(),
         };
         app.layer = fact.layer;
+        app.since = since;
         app.isShowing = true;
         apps.set(fact.app, app);
         for (const ask of asks.values())

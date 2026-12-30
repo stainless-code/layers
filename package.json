@@ -59,6 +59,7 @@
     "test": "bun run --filter '*' test && bun test --isolate scripts/upgrade-packages scripts/check-audit scripts/check-exports",
     "test:coverage": "bun run --filter '*' test:coverage",
     "test:dom": "bun run --filter '*' test:dom",
+    "test:laws": "bun run build && LAWS_RUNS=100000 bun test ./packages/core/src/laws.test.ts && LAWS_RUNS=20000 bun run --cwd packages/react test:dom laws",
     "test:types": "bun run --filter '*' typecheck",
     "typecheck": "bun run --filter '*' typecheck",
     "typecheck:published": "bun run --filter './packages/*' typecheck --customConditions published",
