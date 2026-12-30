@@ -4,6 +4,7 @@ import {
   effect,
   inject,
   InjectionToken,
+  reflectComponentType,
   signal,
   untracked,
   ViewContainerRef,
@@ -20,6 +21,7 @@ import type {
   ErrorOf,
   InferValidatorOutput,
   LayerCallContext,
+  LayerComponentProps,
   LayerGroupOptions,
   LayerHandle,
   LayerKey,
@@ -360,12 +362,25 @@ export function useStackHandles(
   return { states, getCall };
 }
 
+/** Tells which inputs a component takes, by their public name. */
+function acceptedInputs(component: Type<unknown>): (input: string) => boolean {
+  // Angular's reflection leaves out the inputs of host directives, so a component
+  // that has some gets every prop, and so does one that cannot be read. The worst
+  // case is a log message (NG0303), not a dialog without content.
+  const { ɵcmp } = component as { ɵcmp?: { hostDirectives?: unknown } };
+  const mirror = reflectComponentType(component);
+  if (!mirror || !ɵcmp || ɵcmp.hostDirectives) return () => true;
+  const names = new Set(mirror.inputs.map((input) => input.templateName));
+  return (input) => names.has(input);
+}
+
 /**
  * Imperatively render every active layer in a stack into a `ViewContainerRef`.
  * Must run in an injection context (uses `inject` and `effect`).
  *
  * Components are keyed by stable layer `id` — state changes update inputs via
- * `setInput` without recreating the `ComponentRef`.
+ * `setInput` without recreating the `ComponentRef`. A component gets the layer props
+ * that it declares as inputs, by their public name.
  */
 export function renderStack(
   vcr: ViewContainerRef,
@@ -375,7 +390,10 @@ export function renderStack(
   const client = useLayerClient();
   const stk = client.getStack(stackId);
   const states = useStack({ stack: stackId });
-  const refs = new Map<string, ComponentRef<Record<string, unknown>>>();
+  const refs = new Map<
+    string,
+    { ref: ComponentRef<unknown>; accepts: (input: string) => boolean }
+  >();
   const render = (current: LayerState[]): void => {
     const seen = new Set<string>();
     current.forEach((s, index) => {
@@ -390,23 +408,30 @@ export function renderStack(
         }
         return;
       }
-      let ref = refs.get(s.id);
-      if (!ref) {
-        ref = vcr.createComponent(component, {
-          index,
-        }) as ComponentRef<Record<string, unknown>>;
-        refs.set(s.id, ref);
+      let mounted = refs.get(s.id);
+      if (!mounted) {
+        mounted = {
+          ref: vcr.createComponent(component, { index }),
+          accepts: acceptedInputs(component),
+        };
+        refs.set(s.id, mounted);
       }
-      ref.setInput("call", createCallContext(stk, layer!, s, rootProps));
-      ref.setInput("payload", s.payload);
-      ref.setInput("data", s.data);
-      ref.setInput("error", s.error);
-      ref.setInput("phase", s.phase);
-      ref.setInput("transition", s.transition);
-      ref.setInput("actionStatus", s.actionStatus);
-      ref.setInput("dismissing", s.dismissing);
+      const props: LayerComponentProps = {
+        call: createCallContext(stk, layer!, s, rootProps) as never,
+        payload: s.payload,
+        data: s.data,
+        error: s.error,
+        phase: s.phase,
+        transition: s.transition,
+        actionStatus: s.actionStatus,
+        dismissing: s.dismissing,
+      };
+      // Angular logs NG0303 for an input that the component does not declare.
+      for (const [name, value] of Object.entries(props)) {
+        if (mounted.accepts(name)) mounted.ref.setInput(name, value);
+      }
     });
-    for (const [id, ref] of refs) {
+    for (const [id, { ref }] of refs) {
       if (!seen.has(id)) {
         ref.destroy();
         refs.delete(id);
@@ -419,7 +444,7 @@ export function renderStack(
     untracked(() => render(current));
   });
   inject(DestroyRef).onDestroy(() => {
-    for (const ref of refs.values()) ref.destroy();
+    for (const { ref } of refs.values()) ref.destroy();
     refs.clear();
   });
 }
