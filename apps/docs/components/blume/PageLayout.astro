@@ -366,8 +366,8 @@ const localeRedirect = localeTargets
     </script>
     <script is:inline>
       (() => {
-        if (document.documentElement.dataset.layersLeakBound === "true") return;
-        document.documentElement.dataset.layersLeakBound = "true";
+        if (document.documentElement.dataset.copyLeakBound === "true") return;
+        document.documentElement.dataset.copyLeakBound = "true";
         const strip = () => {
           if (document.body.hasAttribute("data-blume-code-copy")) return;
           document

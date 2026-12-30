@@ -10,6 +10,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 
 import Mark from "../brand/Mark.astro";
 import { COMPANY_SITE, TOOLS } from "../brand/tools.ts";
+import { product } from "../../product.ts";
 import { story } from "../../pages/_signature/index.ts";
 
 const brands: readonly {
@@ -28,8 +29,8 @@ const brands: readonly {
     links: [["Brand page", `${COMPANY_SITE}/brand`]],
   },
   {
-    id: "layers",
-    name: "Layers",
+    id: product.mark,
+    name: product.name,
     copies: [
       ["wordmark", "wordmark-on-light", "wordmark-on-dark"],
       ["logo", "logo-on-light", "logo-on-dark"],
@@ -51,9 +52,9 @@ const file = (brand: string, name: string) =>
   <svg aria-hidden="true" class="slash" viewBox="0 0 14 40">
     <path d="M1.5 38.5 12.5 1.5"></path>
   </svg>
-  <a class="tool" data-brand="layers" href={withBase("/")}>
-    <Mark mark="layers" />
-    Layers
+  <a class="tool" data-brand={product.mark} href={withBase("/")}>
+    <Mark mark={product.mark} />
+    {product.name}
   </a>
   <button
     aria-controls="tools-menu"
@@ -80,8 +81,8 @@ const file = (brand: string, name: string) =>
   {
     TOOLS.map(({ mark, name, question }) => (
       <a
-        aria-current={mark === "layers" ? "page" : undefined}
-        href={mark === "layers" ? withBase("/") : `${COMPANY_SITE}/${mark}`}
+        aria-current={mark === product.mark ? "page" : undefined}
+        href={mark === product.mark ? withBase("/") : `${COMPANY_SITE}/${mark}`}
         role="menuitem"
       >
         <Mark mark={mark} />
@@ -190,7 +191,7 @@ const file = (brand: string, name: string) =>
     width: 0.5rem;
     height: 1.375rem;
     fill: none;
-    stroke: var(--ly-ghost);
+    stroke: var(--sc-ghost);
     stroke-linecap: round;
     stroke-width: 2;
   }
@@ -202,7 +203,7 @@ const file = (brand: string, name: string) =>
     height: 2rem;
     margin-inline-start: -0.375rem;
     border-radius: 0.5rem;
-    color: var(--ly-label);
+    color: var(--sc-label);
   }
 
   .lockup button svg {
@@ -217,8 +218,8 @@ const file = (brand: string, name: string) =>
   }
 
   .lockup button:is(:hover, [aria-expanded="true"]) {
-    background: color-mix(in srgb, var(--ly-ink) 8%, transparent);
-    color: var(--ly-ink);
+    background: color-mix(in srgb, var(--sc-ink) 8%, transparent);
+    color: var(--sc-ink);
   }
 
   .lockup button[aria-expanded="true"] svg {
@@ -233,12 +234,12 @@ const file = (brand: string, name: string) =>
     padding: 0.5rem;
     border: 0;
     border-radius: 1.25rem;
-    background: var(--ly-plate);
+    background: var(--sc-plate);
     box-shadow:
-      0 0 0 1px var(--ly-rule),
+      0 0 0 1px var(--sc-rule),
       0 26px 60px -18px rgb(0 0 0 / 0.45),
       0 6px 14px -4px rgb(0 0 0 / 0.2);
-    color: var(--ly-ink);
+    color: var(--sc-ink);
     font-size: 0.9375rem;
     font-weight: 600;
   }
@@ -262,7 +263,7 @@ const file = (brand: string, name: string) =>
   }
 
   .tools span {
-    color: var(--ly-label-strong);
+    color: var(--sc-label-strong);
     font-size: 0.875rem;
     font-weight: 450;
     line-height: 1.35;
@@ -270,14 +271,14 @@ const file = (brand: string, name: string) =>
 
   .tools b {
     display: block;
-    color: var(--ly-ink);
+    color: var(--sc-ink);
     font-size: 1rem;
     font-weight: 700;
     letter-spacing: -0.02em;
   }
 
   .tools [aria-current] {
-    background: color-mix(in srgb, var(--ly-ink) 4%, transparent);
+    background: color-mix(in srgb, var(--sc-ink) 4%, transparent);
   }
 
   .copies {
@@ -286,7 +287,7 @@ const file = (brand: string, name: string) =>
     gap: 0.25rem;
     margin-bottom: 0.5rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--ly-rule);
+    border-bottom: 1px solid var(--sc-rule);
   }
 
   .copies button {
@@ -302,8 +303,8 @@ const file = (brand: string, name: string) =>
     margin-bottom: 0.625rem;
     padding-inline: 0.75rem;
     border-radius: 0.625rem;
-    background: var(--ly-paper);
-    box-shadow: inset 0 0 0 1px var(--ly-rule);
+    background: var(--sc-paper);
+    box-shadow: inset 0 0 0 1px var(--sc-rule);
   }
 
   img {
@@ -337,7 +338,7 @@ const file = (brand: string, name: string) =>
 
   [role="menuitem"]:is(:hover, :focus-visible) {
     outline: none;
-    background: color-mix(in srgb, var(--ly-ink) 8%, transparent);
+    background: color-mix(in srgb, var(--sc-ink) 8%, transparent);
   }
 
   @media (max-width: 47rem) {

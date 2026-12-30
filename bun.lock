@@ -58,6 +58,7 @@
         "react-dom": "19.2.7",
       },
       "devDependencies": {
+        "@playwright/test": "1.65.2",
         "@types/react": "19.2.17",
         "@types/react-dom": "19.2.3",
       },

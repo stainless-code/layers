@@ -15,6 +15,7 @@ import {
 } from "blume/components/islands/base-path.ts";
 import { currentTabForRoute } from "blume/components/layout/nav-utils.ts";
 
+import { product } from "../../product.ts";
 import ThemeSwitch from "./ThemeSwitch.astro";
 
 interface Props {
@@ -51,8 +52,8 @@ const groups = navigation.sidebar.flatMap((node) =>
     : [],
 );
 const links = [
-  ["GitHub", "https://github.com/stainless-code/layers"],
-  ["npm", "https://www.npmjs.com/package/@stainless-code/layers"],
+  ["GitHub", product.repository],
+  ["npm", product.npm],
 ];
 ---
 
@@ -107,7 +108,7 @@ const links = [
     <div class="links">
       {
         links.map(([label, href]) => (
-          <a class="ps-key" href={href} rel="noopener" target="_blank">
+          <a class="sc-key" href={href} rel="noopener" target="_blank">
             {label} <span aria-hidden="true">↗</span>
           </a>
         ))
@@ -115,7 +116,7 @@ const links = [
     </div>
   </div>
 </div>
-<span aria-hidden="true" class="menu-wordmark">Layers</span>
+<span aria-hidden="true" class="menu-wordmark">{product.name}</span>
 
 <style>
   .menu {
@@ -133,7 +134,7 @@ const links = [
   }
 
   .sections li {
-    border-bottom: 1px solid var(--ly-rule);
+    border-bottom: 1px solid var(--sc-rule);
   }
 
   .sections a {
@@ -149,7 +150,7 @@ const links = [
   }
 
   .sections span {
-    color: var(--ly-ghost);
+    color: var(--sc-ghost);
   }
 
   /* You are here: the same bar as in the sidebar. */
@@ -160,7 +161,7 @@ const links = [
     width: 0.6875rem;
     height: 0.25rem;
     border-radius: 1px;
-    background: var(--ly-mark);
+    background: var(--sc-mark);
   }
 
   .sections a[aria-current]::after {
@@ -171,12 +172,12 @@ const links = [
   .docs {
     align-self: start;
     border-radius: 1.25rem;
-    background: var(--ly-plate);
-    box-shadow: var(--ly-plate-shadow);
+    background: var(--sc-plate);
+    box-shadow: var(--sc-plate-shadow);
   }
 
   details + details {
-    border-top: 1px solid var(--ly-rule);
+    border-top: 1px solid var(--sc-rule);
   }
 
   summary {
@@ -199,7 +200,7 @@ const links = [
     width: 1.125rem;
     height: 1.125rem;
     fill: none;
-    stroke: var(--ly-label);
+    stroke: var(--sc-label);
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: 1.8;
@@ -221,18 +222,18 @@ const links = [
     min-height: 2.75rem;
     padding-inline: 2rem 0.625rem;
     border-radius: 0.625rem;
-    color: var(--ly-label-strong);
+    color: var(--sc-label-strong);
     font-size: 1rem;
     font-weight: 500;
     line-height: 1.25;
   }
 
   .docs a:is(:hover, [aria-current]) {
-    color: var(--ly-ink);
+    color: var(--sc-ink);
   }
 
   .docs a:hover {
-    background: color-mix(in srgb, var(--ly-ink) 6%, transparent);
+    background: color-mix(in srgb, var(--sc-ink) 6%, transparent);
   }
 
   .docs a[aria-current]::before {
@@ -261,7 +262,7 @@ const links = [
   }
 
   .links span {
-    color: var(--ly-label);
+    color: var(--sc-label);
   }
 
   .menu-wordmark {
@@ -271,7 +272,7 @@ const links = [
     margin-top: auto;
     padding-inline: 0.06em;
     overflow: hidden;
-    color: var(--ly-wordmark);
+    color: var(--sc-wordmark);
     font-size: 21.5vw;
     font-weight: 900;
     letter-spacing: -0.065em;
@@ -361,7 +362,7 @@ const links = [
       border: 0;
       padding: 0.5rem var(--gutter) 0;
       overscroll-behavior: contain;
-      background-color: var(--ly-paper);
+      background-color: var(--sc-paper);
       background-image: var(--blume-background-image);
       background-size: var(--blume-background-image-size);
       background-attachment: local;
@@ -431,7 +432,7 @@ const links = [
 
     /* The header is the upper edge of the sheet while it is open. */
     [data-blume-nav-open] [data-blume-header] {
-      background-color: var(--ly-paper) !important;
+      background-color: var(--sc-paper) !important;
       animation: none;
     }
   }

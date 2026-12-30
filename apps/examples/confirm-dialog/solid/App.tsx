@@ -28,7 +28,7 @@ function Project() {
   );
 }
 
-export function App() {
+export default function App() {
   return (
     <LayerClientContext.Provider value={new LayerClient()}>
       <Project />

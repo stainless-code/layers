@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { header, sidebar } from "../navigation";
+import { product } from "../product";
 import { withExamples } from "./examples";
 
 const TITLE_LENGTH = { min: 5, max: 65 };
@@ -20,12 +21,8 @@ const STUB = "{/* stub */}";
 /** Words that promise too much, or that only this project uses. */
 const WORDS =
   /\b(?:seamless\w*|powerful|blazing\w*|effortless\w*|robust|leverag\w+|simply|bag-form|doorbell|posture)\b/giu;
-/** A project speaks as "Layers", never as a group of people. */
+/** The product does things. No group of people stands behind the words. */
 const SPEAKERS = /\b(?:we|us|our|ours)\b/giu;
-/** The object of the home page isn't chosen, so no text may lean on one. */
-const OBJECTS =
-  /\b(?:switchboards?|operators?|jacks?|plugboards?|glass|multiplane|vacuum tubes?)\b/giu;
-
 const FENCE = /^( {0,3})(`{3,})([^\n]*)\n([\s\S]*?)^\1\2[ \t]*$/gmu;
 
 const release = process.argv.includes("--release");
@@ -67,7 +64,7 @@ function wordProblems(text: string): string[] {
     ...found(/→/gu, "arrows"),
     ...found(WORDS, "words to replace"),
     ...found(SPEAKERS, "someone speaks for a group"),
-    ...found(OBJECTS, "names an object that isn't chosen"),
+    ...found(product.notChosen, "names an object that isn't chosen"),
   ];
 }
 
@@ -112,6 +109,12 @@ function headProblems(head: Head): string[] {
   ];
 }
 
+/** Without the row of names, Blume shows its own small list. */
+const pickerProblems = (body: string): string[] =>
+  body.includes("<View ") && !body.includes("<Frameworks />")
+    ? ["has code for several frameworks and no <Frameworks />"]
+    : [];
+
 /** An agent sees the page as text: code behind a component isn't there. */
 function codeProblems(body: string): string[] {
   const fences = [...body.matchAll(FENCE)];
@@ -153,6 +156,7 @@ for (const file of filesIn("content", /\.mdx$/u)) {
     ...wordProblems(words),
     ...lengthProblems(prose),
     ...codeProblems(body),
+    ...pickerProblems(body),
     ...(same ? [] : ["has other code than its examples: run docs:examples"]),
   ]) {
     problems.push(`${route}: ${problem}`);
@@ -188,7 +192,7 @@ for (const field of ["title", "description"] as const) {
   }
 }
 
-// Whatever stands for Layers on the home page can change without a word elsewhere.
+// Whatever stands for the product on the home page can change without a word elsewhere.
 const SIGNATURE = "pages/_signature/";
 for (const file of [
   ...filesIn("pages", /\.(?:astro|ts|tsx)$/u),
@@ -196,9 +200,9 @@ for (const file of [
 ]) {
   if (file.startsWith(SIGNATURE)) continue;
   const source = readFileSync(join(app, file), "utf8");
-  for (const [, inside] of source.matchAll(/_signature\/([^"']+)["']/gu)) {
-    if (inside !== "index.ts") {
-      problems.push(`${file} imports _signature/${inside}, not its index.ts`);
+  for (const [, inside] of source.matchAll(/_signature\/([^"'`\s]+)["']/gu)) {
+    if (inside?.includes("/")) {
+      problems.push(`${file} imports _signature/${inside}, which may change`);
     }
   }
   for (const problem of wordProblems(source)) {

@@ -1,10 +1,233 @@
 ---
 title: Ask before closing
+seo:
+  title: Ask before closing a dialog with unsaved changes
 description: Someone typed into a form and presses Escape. Ask first, close only when they agree, and see how to close without asking.
 search:
-  keywords: ["blocker", "addBlocker", "prevent close", "dirty form", "escape", "click outside"]
+  boost: 2
+  keywords: ["blocker", "addBlocker", "prevent close", "dirty form", "unsaved changes", "discard", "escape", "click outside", "modal"]
+related:
+  - /examples/unsaved-changes
+  - /guides/one-inside-another
+  - /guides/close-everything
 ---
 
-{/* stub */}
+Someone changes a text and presses Escape. Closing would throw the text away, so the dialog asks first.
 
-This page isn’t written yet.
+Give Layers a function that decides. It is called before the dialog closes, and it can take its time, for example to open a question:
+
+```ts
+const remove = call.addBlocker(() =>
+  question.open({ title: "Throw away the new name?", action: "Throw away" }),
+);
+```
+
+`true` closes the dialog, `false` keeps it open. Such a function is a **blocker**.
+
+<Live text="Change the name, then press Escape or Close. The question comes only when something has changed. Save closes without asking.">
+  <AskBeforeClosing />
+</Live>
+
+## The whole program
+
+This is React. The blocker is there only while the text differs from the first one, and `confirm.tsx` is the dialog from [Ask before you delete](/examples/confirm-dialog).
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: ask-before-closing/react */}
+
+```tsx title="rename.tsx"
+import { layerOptions, useLayer } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+
+import { confirm } from "./confirm";
+
+interface Person {
+  name: string;
+}
+
+function RenameDialog({
+  call,
+  payload,
+}: LayerComponentProps<Person, string | undefined>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const question = useLayer(confirm);
+  const [name, setName] = useState(payload.name);
+  const hasChanged = name !== payload.name;
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  useEffect(() => {
+    if (!hasChanged) return;
+    return call.addBlocker(() =>
+      question.open({
+        title: "Throw away the new name?",
+        action: "Throw away",
+      }),
+    );
+  }, [call, hasChanged, question]);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end();
+      }}
+    >
+      <h2 id={title}>Change your name</h2>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void call.end(name, { force: true });
+        }}
+      >
+        <label>
+          Name{" "}
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <button type="button" onClick={() => void call.end()}>
+          Close
+        </button>
+        <button type="submit">Save</button>
+      </form>
+    </dialog>
+  );
+}
+
+export const rename = layerOptions<Person, string | undefined>({
+  key: ["rename"],
+  component: RenameDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { rename } from "./rename";
+
+function Profile() {
+  const dialog = useLayer(rename);
+  const [name, setName] = useState("Ada");
+
+  async function change() {
+    const answer = await dialog.open({ name });
+    if (answer !== undefined) setName(answer);
+  }
+
+  return (
+    <>
+      <button onClick={change}>Change name</button>
+      <p role="status">Your name is {name}.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Profile />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+{/* end */}
+
+`call.addBlocker` is the same in every framework. It returns the function that removes the blocker. What your framework calls the rest is in [Layers in your framework](/frameworks).
+
+## Who asks, and who doesn’t
+
+| What closes the dialog | Is the blocker asked? |
+| --- | --- |
+| `call.end(answer)`, so also Escape and a click outside when they call it | Yes |
+| `dialog.dismiss(answer)` from the code that opened it | Yes |
+| `dismissAll(answer)` | Yes, and a dialog that says no stays. [Two other ways](/guides/close-everything) |
+| `call.end(answer, { force: true })` | No. For the Save button |
+| `cancelAll()` | No. The code that waits gets an error |
+| Closing the tab or reloading the page | No. The browser has the event `beforeunload` for this |
+
+## Good to know
+
+- **Anything but a yes keeps the dialog open.** That includes a blocker that throws or returns nothing. Layers writes an error of a blocker to the console as a warning.
+- **Several blockers are asked one after another.** The first no ends it.
+- **Pressing Escape twice asks once.** While the blocker decides, `dismissing` is `true` in the props of your component, for example to disable the buttons. If the answer is yes, the first call decides what your code gets.
+- **The question needs a place where it can appear.** On a stack that [shows one at a time](/guides/one-at-a-time), it would wait for the dialog that waits for it. Give the question another `stack` then.
+
+## The same rule for every dialog
+
+A blocker on a stack is asked for each of its layers, after their own ones. It gets the layer that wants to close:
+
+{/* example: parts/stack-blocker.ts */}
+
+```ts
+const remove = client.getStack().addBlocker((layer) => {
+  if (layer.key[0] === "upload") return !upload.isRunning;
+  return true;
+});
+```
+
+{/* end */}

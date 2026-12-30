@@ -9,6 +9,7 @@ import { withBase } from "blume/components/islands/base-path.ts";
 import Icon from "blume/components/Icon.astro";
 
 import { sidebar } from "../../navigation.ts";
+import { product } from "../../product.ts";
 import { COMPANY_SITE, TOOLS } from "../brand/tools.ts";
 
 interface Props {
@@ -17,9 +18,7 @@ interface Props {
 }
 
 const { popularPages = [] } = Astro.props;
-const self = "Layers";
-const install = "npm i @stainless-code/layers";
-const repository = "https://github.com/stainless-code/layers";
+const { install, name: self, repository } = product;
 
 const partOf = (route: string) =>
   sidebar.find(({ items }) => items.includes(route))?.label ?? "";
@@ -130,11 +129,11 @@ const actions = [
     overflow: visible;
     border: 0;
     border-radius: 1.375rem;
-    background: var(--ly-steel);
+    background: var(--sc-steel);
     box-shadow:
-      var(--ly-steel-shadow),
+      var(--sc-steel-shadow),
       0 0 0 1px rgb(0 0 0 / 0.12);
-    color: var(--ly-ink);
+    color: var(--sc-ink);
 
     &[open] {
       display: grid;
@@ -157,15 +156,15 @@ const actions = [
       gap: 0.75rem;
       padding: 0 0.625rem 0 1.125rem;
       border-radius: 0.875rem;
-      background: var(--ly-screen);
-      box-shadow: var(--ly-screen-shadow);
+      background: var(--sc-screen);
+      box-shadow: var(--sc-screen-shadow);
       color: #8e8e89;
     }
 
     & .screen:focus-within {
       box-shadow:
-        var(--ly-screen-shadow),
-        0 0 0 2px var(--ly-mark);
+        var(--sc-screen-shadow),
+        0 0 0 2px var(--sc-mark);
     }
 
     & input {
@@ -176,7 +175,7 @@ const actions = [
       outline: 0;
       background: none;
       color: #ededea;
-      caret-color: #54dcc3;
+      caret-color: var(--sc-on-screen);
       font: 500 1.1875rem var(--blume-font-body, inherit);
       letter-spacing: -0.015em;
     }
@@ -235,8 +234,8 @@ const actions = [
       margin-top: var(--edge);
       overflow: hidden;
       border-radius: 0.875rem;
-      background: var(--ly-plate);
-      box-shadow: var(--ly-plate-shadow);
+      background: var(--sc-plate);
+      box-shadow: var(--sc-plate-shadow);
     }
 
     & .found {
@@ -248,7 +247,7 @@ const actions = [
 
     & .group {
       padding: 0.75rem 0.75rem 0.375rem;
-      color: var(--ly-label);
+      color: var(--sc-label);
       font-size: 0.8125rem;
       font-weight: 600;
     }
@@ -267,7 +266,7 @@ const actions = [
       width: 100%;
       padding: 0.5625rem 0.75rem 0.5625rem 2rem;
       border-radius: 0.625rem;
-      color: var(--ly-ink);
+      color: var(--sc-ink);
       font-size: 0.9375rem;
       line-height: 1.4;
       text-align: start;
@@ -283,15 +282,15 @@ const actions = [
       width: 0.6875rem;
       height: 0.25rem;
       border-radius: 1px;
-      background: color-mix(in srgb, var(--ly-ink) 16%, transparent);
+      background: color-mix(in srgb, var(--sc-ink) 16%, transparent);
     }
 
     & [aria-selected="true"] {
-      background: color-mix(in srgb, var(--ly-ink) 7%, transparent);
+      background: color-mix(in srgb, var(--sc-ink) 7%, transparent);
     }
 
     & [aria-selected="true"]::before {
-      background: var(--ly-mark);
+      background: var(--sc-mark);
     }
 
     & .name {
@@ -304,7 +303,7 @@ const actions = [
     }
 
     & .part {
-      color: var(--ly-label-strong);
+      color: var(--sc-label-strong);
       font-size: 0.8125rem;
       line-height: 1.3125rem;
       white-space: nowrap;
@@ -313,7 +312,7 @@ const actions = [
     & .text {
       grid-column: 1 / -1;
       overflow: hidden;
-      color: var(--ly-label-strong);
+      color: var(--sc-label-strong);
       font-size: 0.8125rem;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -321,15 +320,15 @@ const actions = [
 
     & mark {
       border-radius: 0.125rem;
-      background: color-mix(in srgb, var(--ly-mark) 30%, transparent);
-      color: var(--ly-ink);
+      background: color-mix(in srgb, var(--sc-mark) 30%, transparent);
+      color: var(--sc-ink);
     }
 
     & .view {
       position: relative;
       overflow: hidden;
-      border-inline-start: 1px solid var(--ly-rule);
-      background: var(--ly-paper);
+      border-inline-start: 1px solid var(--sc-rule);
+      background: var(--sc-paper);
       mask: linear-gradient(#000 calc(100% - 4rem), transparent);
     }
 
@@ -373,7 +372,7 @@ const actions = [
 
     & .do span {
       max-width: 22rem;
-      color: var(--ly-label-strong);
+      color: var(--sc-label-strong);
       line-height: 1.5;
       text-wrap: balance;
     }
@@ -381,9 +380,9 @@ const actions = [
     & .do code {
       padding: 0.75rem 1rem;
       border-radius: 0.75rem;
-      background: var(--ly-screen);
-      box-shadow: var(--ly-screen-shadow);
-      color: #54dcc3;
+      background: var(--sc-screen);
+      box-shadow: var(--sc-screen-shadow);
+      color: var(--sc-on-screen);
       font: 500 0.875rem var(--blume-font-mono);
     }
 
@@ -393,7 +392,7 @@ const actions = [
       gap: 1.25rem;
       min-height: 1.75rem;
       padding: var(--edge) 0.5rem 0;
-      color: var(--ly-key-label);
+      color: var(--sc-key-label);
       font-size: 0.8125rem;
     }
 
@@ -408,15 +407,15 @@ const actions = [
       height: 1.375rem;
       margin-inline-end: 0.25rem;
       border-radius: 0.375rem;
-      background: var(--ly-key);
-      box-shadow: 0 1px 0 1px var(--ly-key-edge);
-      color: var(--ly-ink);
+      background: var(--sc-key);
+      box-shadow: 0 1px 0 1px var(--sc-key-edge);
+      color: var(--sc-ink);
       font: 600 0.75rem var(--blume-font-mono);
     }
   }
 
   ::highlight(site-search) {
-    background-color: color-mix(in srgb, var(--ly-mark) 38%, transparent);
+    background-color: color-mix(in srgb, var(--sc-mark) 38%, transparent);
   }
 
   /* No keyboard to choose with, so no page beside the list. */

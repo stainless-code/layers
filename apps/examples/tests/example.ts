@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { test as base, expect } from "@playwright/test";
@@ -75,6 +75,10 @@ export const test = base.extend<{ open: (example: string) => Promise<void> }>({
       }
     });
     await use(async (example) => {
+      info.skip(
+        !existsSync(join(app, example, info.project.name)),
+        "this framework doesn't have it",
+      );
       const framework = FRAMEWORKS.find((name) => name === info.project.name);
       if (framework) {
         await page.goto(

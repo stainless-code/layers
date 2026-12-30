@@ -10,8 +10,10 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const SITE = "https://stainless-code.com";
-const BASE = "/layers";
+import { product } from "../product";
+
+const { base: BASE, site: SITE } = product;
+const HREF = new RegExp(`href="${BASE}([^"]*)"`, "gu");
 const release = process.argv.includes("--release");
 const dist = join(import.meta.dirname, "../dist");
 const read = (file: string): string => readFileSync(join(dist, file), "utf8");
@@ -27,7 +29,7 @@ const isPage = (route: string): boolean => isFile(join(route, "index.html"));
 function linkProblem(link: string): string | undefined {
   const [written = "", heading] = link.split("#");
   const route = written.replace(/(?<=.)\/$/u, "") || "/";
-  if (/\.[a-z]+$/u.test(route)) {
+  if (/\.[a-z][a-z0-9]*$/u.test(route)) {
     return isFile(route) ? undefined : "isn't there";
   }
   if (!isPage(route)) return "isn't a page";
@@ -55,7 +57,7 @@ for (const address of addresses) {
 }
 
 for (const page of ["index.html", "404.html"]) {
-  for (const [, link = ""] of read(page).matchAll(/href="\/layers([^"]*)"/gu)) {
+  for (const [, link = ""] of read(page).matchAll(HREF)) {
     const problem = linkProblem(link);
     if (problem) problems.push(`${page}: ${link} ${problem}`);
   }

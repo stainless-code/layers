@@ -9,8 +9,10 @@
     "components/**/*.ts",
     "content/**/meta.ts",
     "navigation.ts",
+    "product.ts",
     "pages/**/*.ts",
+    "playwright.config.ts",
     "scripts/**/*.ts",
-    "../examples/frameworks.ts"
+    "tests/**/*.ts"
   ]
 }

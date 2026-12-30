@@ -31,6 +31,7 @@
     "docs:addresses": "bun run --filter '@stainless-code/layers-docs' check:addresses",
     "docs:api": "bun apps/docs/scripts/rewrite-api-links.ts --clean && typedoc && bun apps/docs/scripts/rewrite-api-links.ts",
     "docs:audit": "bun run --filter '@stainless-code/layers-docs' audit",
+    "docs:browser": "bun run --filter '@stainless-code/layers-docs' test:browser",
     "docs:build": "bun run --filter '@stainless-code/layers-docs' build",
     "docs:check": "bun run --filter '@stainless-code/layers-docs' check",
     "docs:content": "bun run --filter '@stainless-code/layers-docs' check:content",

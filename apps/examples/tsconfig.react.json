@@ -1,1 +1,1 @@
-{ "extends": "./tsconfig.json", "include": ["*/react/**/*"] }
+{ "extends": "./tsconfig.json", "include": ["*/react/**/*", "parts/**/*"] }

@@ -19,6 +19,7 @@ import NavTabMenu from "blume/components/layout/NavTabMenu.astro";
 import { resolveSlot } from "blume/components/layout/overrides.ts";
 import Search from "./Search.astro";
 
+import { product } from "../../product.ts";
 import Lockup from "./Lockup.astro";
 import ThemeSwitch from "./ThemeSwitch.astro";
 
@@ -88,7 +89,7 @@ const tabClass =
 const iconButton =
   "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
-const repoUrl = navigation.repoUrl ?? "https://github.com/stainless-code/layers";
+const repoUrl = navigation.repoUrl ?? product.repository;
 
 const switcherClass = showNavToggle ? "hidden shrink-0 lg:block" : "shrink-0";
 

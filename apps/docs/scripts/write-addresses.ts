@@ -1,15 +1,21 @@
 /**
  * Finishes the addresses of the built site: the sitemap names the home page with the
- * slash that the server adds.
+ * slash that the server adds, and `@base` in the rules for the server becomes the folder.
  *
  * It also corrects what the pages say to search engines. For Blume, a site is all of its
- * domain, so each page named stainless-code.com "Layers". The domain has one name, and
+ * domain, so each page gave stainless-code.com the name of the product. The domain has one name, and
  * that is the one of the main site.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const HOME = "https://stainless-code.com/layers";
+import { product } from "../product";
+
+const HOME = product.site + product.base;
+const TWICE = new RegExp(
+  `(<title>[^<]*${product.name}[^<]*) - ${product.name}(?=</title>)`,
+  "u",
+);
 const dist = join(import.meta.dirname, "../dist");
 
 function replaceOnce(file: string, search: string, replacement: string): void {
@@ -23,6 +29,11 @@ function replaceOnce(file: string, search: string, replacement: string): void {
   writeFileSync(path, parts.join(replacement));
 }
 
+const htaccess = join(dist, ".htaccess");
+writeFileSync(
+  htaccess,
+  readFileSync(htaccess, "utf8").replaceAll("@base", product.base),
+);
 replaceOnce("sitemap.xml", `<loc>${HOME}</loc>`, `<loc>${HOME}/</loc>`);
 
 const JSON_LD =
@@ -59,8 +70,8 @@ for (const file of new Bun.Glob("**/*.html").scanSync(dist)) {
   const before = readFileSync(path, "utf8");
   const after = before
     .replace(JSON_LD, (_, open, json, close) => open + correct(json) + close)
-    // "What is Layers? … - Layers": once is enough.
-    .replace(/(<title>[^<]*Layers[^<]*) - Layers(?=<\/title>)/, "$1");
+    // "What is Layers? … - Layers": the name once is enough.
+    .replace(TWICE, "$1");
   if (after === before) continue;
   writeFileSync(path, after);
   corrected += 1;

@@ -2,7 +2,8 @@
  * The code of the examples stands in the pages as text, so that readers, search engines
  * and agents see it. It comes from the files that the tests run: between the comments
  * `example: confirm-dialog/react` and `end` in a page, `bun run docs:examples` writes
- * every file of that folder. check-content.ts fails when a page has something else.
+ * every file of that folder. With the name of a file, it is the part of it between
+ * `#region code` and `#endregion`. check-content.ts fails when a page has something else.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -35,13 +36,27 @@ const fence = (path: string, file: string): string => {
   return `\`\`\`${languageOf(file)} title="${file}"\n${code}\n\`\`\``;
 };
 
+/** Only the part of a file that a reader needs, without its imports. */
+function partOf(path: string): string {
+  const source = readFileSync(join(examples, path), "utf8");
+  const [, code] =
+    /\/\/ #region code\n([\s\S]*?)\n\/\/ #endregion/u.exec(source) ?? [];
+  if (!code) throw new Error(`apps/examples/${path}: no region "code"`);
+  return `\`\`\`${languageOf(path)}\n${code}\n\`\`\``;
+}
+
+const codeOf = (path: string): string =>
+  /\.\w+$/u.test(path)
+    ? partOf(path)
+    : filesOf(path)
+        .map((file) => fence(path, file))
+        .join("\n\n");
+
 export const withExamples = (page: string): string =>
   page.replaceAll(
     MARK,
     (_, open: string, path: string, close: string) =>
-      `${open}\n${filesOf(path)
-        .map((file) => fence(path, file))
-        .join("\n\n")}\n\n${close}`,
+      `${open}\n${codeOf(path)}\n\n${close}`,
   );
 
 if (import.meta.main) {

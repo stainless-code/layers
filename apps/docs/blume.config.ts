@@ -4,14 +4,10 @@ import { filesystem } from "blume/sources";
 
 import { CURATED_POPULAR } from "./components/curated-popular";
 import { header, sidebar } from "./navigation";
+import { product } from "./product";
 
-const title = "Layers";
-const description =
-  "Open a dialog, drawer or toast from any line of your code and await the answer. For React, Vue, Svelte, Solid, Angular and more. Free, MIT.";
-const site = "https://stainless-code.com";
-const owner = "stainless-code";
-const repo = "layers";
-const repository = `https://github.com/${owner}/${repo}`;
+const { base, color, description, name: title, repository, site } = product;
+const github = { owner: "stainless-code", repo: product.repo };
 
 export default defineConfig({
   title,
@@ -19,12 +15,12 @@ export default defineConfig({
 
   logo: { image: "/logo.svg", text: title },
 
-  github: { owner, repo, branch: "main", dir: "apps/docs" },
+  github: { ...github, branch: "main", dir: "apps/docs" },
 
   lastModified: "git",
 
   variables: {
-    pkg: "@stainless-code/layers",
+    pkg: product.package,
   },
 
   content: {
@@ -32,8 +28,7 @@ export default defineConfig({
   },
 
   changelog: {
-    description:
-      "Every Layers release, newest first: what is new, and what to look at before you update.",
+    description: `Every ${title} release, newest first: what is new, and what to look at before you update.`,
   },
 
   navigation: {
@@ -43,7 +38,7 @@ export default defineConfig({
 
   // The full list of colors is in theme.css.
   theme: {
-    accent: { light: "#0a6f5e", dark: "#54dcc3" },
+    accent: color.text,
     background: { light: "#ededea", dark: "#111110" },
     radius: "md",
     mode: "system",
@@ -80,6 +75,13 @@ export default defineConfig({
   agents: {
     llmsTxt: true,
     agentReadability: true,
+    markdownComponents: {
+      AskBeforeClosing: () => "",
+      ConfirmDialog: () => "",
+      Frameworks: () => "",
+      Live: ({ props }) => `On the page, this runs: ${props.text}`,
+      View: ({ children, props }) => `### ${props.title}\n\n${children}`,
+    },
   },
 
   seo: {
@@ -90,7 +92,7 @@ export default defineConfig({
         { name: "JetBrains Mono", weight: 400 },
       ],
       palette: {
-        accent: "#54dcc3",
+        accent: color.text.dark,
         background: "#0b0b0a",
         border: "#333331",
         foreground: "#ededea",
@@ -105,15 +107,12 @@ export default defineConfig({
     software: {
       license: "https://opensource.org/license/mit",
       price: 0,
-      sameAs: [
-        repository,
-        "https://www.npmjs.com/package/@stainless-code/layers",
-      ],
+      sameAs: [repository, product.npm],
     },
   },
 
   deployment: {
     site,
-    base: "/layers",
+    base,
   },
 });

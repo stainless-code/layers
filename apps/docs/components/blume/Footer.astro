@@ -1,22 +1,23 @@
 ---
 import { contentHref } from "blume/components/content/base-href.ts";
 
+import { product } from "../../product.ts";
 import Mark from "../brand/Mark.astro";
 import { COMPANY_SITE, TOOLS } from "../brand/tools.ts";
 
 const groups = [
   {
-    label: "Layers",
+    label: product.name,
     links: [
       ["Roadmap", contentHref("/roadmap")],
       ["Changelog", contentHref("/changelog")],
-      ["GitHub", "https://github.com/stainless-code/layers"],
+      ["GitHub", product.repository],
       ["Brand", contentHref("/brand")],
     ],
   },
   {
     label: "Other tools of Stainless Code",
-    links: TOOLS.filter(({ mark }) => mark !== "layers").map(
+    links: TOOLS.filter(({ mark }) => mark !== product.mark).map(
       ({ mark, name }) => [name, `${COMPANY_SITE}/${mark}`],
     ),
   },
@@ -50,15 +51,15 @@ const groups = [
   footer {
     margin-inline: var(--gutter);
     padding-block: 1.75rem;
-    border-top: 1px solid var(--ly-rule);
-    color: var(--ly-label);
+    border-top: 1px solid var(--sc-rule);
+    color: var(--sc-label);
     font: 0.8125rem var(--blume-font-mono);
   }
 
   footer :global(.mark) {
     width: 1.75rem;
     height: 1.75rem;
-    color: var(--ly-ink);
+    color: var(--sc-ink);
   }
 
   nav:last-child {
@@ -70,7 +71,7 @@ const groups = [
   }
 
   nav a:hover {
-    color: var(--ly-ink);
+    color: var(--sc-ink);
     text-decoration: underline;
     text-underline-offset: 0.35em;
   }
