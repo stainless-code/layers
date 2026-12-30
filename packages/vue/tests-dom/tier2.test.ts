@@ -663,6 +663,51 @@ describe("AppLayer — open() rejects", () => {
     wrapper.unmount();
   });
 
+  it("refs that others read while it opens or closes do not open it again", async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 5));
+    for (const place of ["none", "loadFn", "validate", "blocker"] as const)
+      for (const early of [true, false]) {
+        const client = new LayerClient();
+        const stack = client.getStack("modal");
+        const source = ref(0);
+        const read = (where: string) => (where === place ? source.value : 0);
+        stack.addBlocker(() => read("blocker") >= 0);
+        const loadFn = vi.fn(() => read("loadFn"));
+        const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+        const wrapper = mount(
+          defineComponent({
+            setup: () => () =>
+              h(
+                StackProvider,
+                { client },
+                {
+                  default: () =>
+                    h(AppLayer, {
+                      options: {
+                        key: ["k"],
+                        loadFn,
+                        validate: (input: unknown) => (read("validate"), input),
+                      },
+                      open: true,
+                      payload: 1,
+                    }),
+                },
+              ),
+          }),
+        );
+        await wait();
+        if (early) source.value = 1;
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        await stack.dismiss(stack.find(["k"])!, undefined);
+        source.value = 2;
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+      }
+  });
+
   it("two show the same layer: it stays until the last one lets go", async () => {
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     for (const first of ["a", "b"] as const) {

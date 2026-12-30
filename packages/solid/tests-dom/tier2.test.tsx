@@ -542,6 +542,93 @@ describe("AppLayer — open() rejects", () => {
     expect(onResolved).not.toHaveBeenCalled();
   });
 
+  describe("signals that others read while it opens or closes", () => {
+    const wait = () => new Promise((r) => setTimeout(r, 5));
+    const places = [
+      "none",
+      "loadFn",
+      "validate",
+      "blocker",
+      "component",
+      "subscriber",
+    ] as const;
+    async function run(place: (typeof places)[number]) {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      const [signal, setSignal] = createSignal(0);
+      const read = (where: (typeof places)[number]) =>
+        where === place ? signal() : 0;
+      stack.subscribe(() => read("subscriber"));
+      stack.addBlocker(() => read("blocker") >= 0);
+      const loadFn = vi.fn(() => read("loadFn"));
+      const onResolved = vi.fn();
+      const [open, setOpen] = createSignal(true);
+      const { StackProvider, AppHost, AppLayer } = createStackHook({
+        stack: "modal",
+      });
+      const view = render(() => (
+        <StackProvider client={client}>
+          <AppHost />
+          <AppLayer
+            options={{
+              key: ["k"],
+              loadFn,
+              validate: (input) => (read("validate"), input),
+              component: () => <p>{read("component")}</p>,
+            }}
+            open={open()}
+            payload={1}
+            onResolved={onResolved}
+          />
+        </StackProvider>
+      ));
+      await wait();
+      return { stack, setSignal, setOpen, loadFn, onResolved, view };
+    }
+
+    it("do not open it again when they change after the answer", async () => {
+      for (const place of places) {
+        const { stack, setSignal, loadFn, onResolved, view } = await run(place);
+        await stack.dismiss(stack.find(["k"])!, "yes" as never);
+        await wait();
+        expect(onResolved.mock.calls, place).toEqual([["yes"]]);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        view.unmount();
+      }
+    });
+
+    it("change nothing before the answer", async () => {
+      for (const place of places) {
+        const { stack, setSignal, loadFn, onResolved, view } = await run(place);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        expect(loadFn, place).toHaveBeenCalledTimes(1);
+        expect(onResolved, place).not.toHaveBeenCalled();
+        view.unmount();
+      }
+    });
+
+    it("a change of `open` still closes it and opens it again", async () => {
+      for (const place of places) {
+        const { stack, setSignal, setOpen, view } = await run(place);
+        setOpen(false);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        setSignal(1);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(0);
+        setOpen(true);
+        await wait();
+        expect(stack.getSnapshot(), place).toHaveLength(1);
+        view.unmount();
+      }
+    });
+  });
+
   it("two show the same layer: it stays until the last one lets go", async () => {
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     for (const first of ["a", "b"] as const) {
