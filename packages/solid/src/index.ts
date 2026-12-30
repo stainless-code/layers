@@ -36,6 +36,7 @@ import {
   createSignal,
   For,
   from,
+  on,
   onCleanup,
   untrack,
   useContext,
@@ -666,16 +667,19 @@ export function createStackHook<HostProps extends object = object>(
     let latest: Opened<P, R> | null = null;
     const owner = {};
 
-    createEffect(() => {
-      const isOpen = props.open;
+    // `on` tracks `open` alone. `loadFn`, `validate`, blockers and subscribers run in
+    // here too, and what they read must not run the effect again.
+    const sync = (isOpen: boolean): void => {
       if (isOpen && !opened) {
         const stack = client.getStack(stackId) as unknown as LayerStack<P, R>;
         const mine: Opened<P, R> = { stack };
         opened = mine;
         latest = mine;
-        const layer = stack.open(
-          untrack(() => ({ ...props.options, payload: props.payload, owner })),
-        );
+        const layer = stack.open({
+          ...props.options,
+          payload: props.payload,
+          owner,
+        });
         mine.layer = layer;
         // Closed while it opened, before `mine.layer` was set.
         if (opened !== mine) stack.release(layer, owner, { final: true });
@@ -698,7 +702,8 @@ export function createStackHook<HostProps extends object = object>(
         if (layer) stack.release(layer, owner, { final: true });
         opened = null;
       }
-    });
+    };
+    createEffect(on(() => props.open, sync));
 
     onCleanup(() => {
       if (opened) {
