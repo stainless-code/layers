@@ -1,0 +1,46 @@
+import { Component, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+
+import { LayerView } from "./layer-view";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+@Component({
+  selector: "confirm-dialog",
+  template: `
+    <dialog #dialog [attr.aria-label]="payload.title" (cancel)="cancel($event)">
+      <h2>{{ payload.title }}</h2>
+      <button (click)="call.end(false)">Keep it</button>
+      <button (click)="call.end(true)">{{ payload.action }}</button>
+    </dialog>
+  `,
+})
+class ConfirmDialog
+  extends LayerView<Question, boolean>
+  implements AfterViewInit, OnDestroy
+{
+  readonly opener = document.activeElement as HTMLElement | null;
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+
+  ngAfterViewInit() {
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call.end(false);
+  }
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});

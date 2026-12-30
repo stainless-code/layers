@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <title>Delete a project</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("project", () => ({
+          status: "The project is here.",
+          async remove() {
+            const ok = await this.$layers.open({
+              key: ["confirm"],
+              payload: { title: "Delete this project?", action: "Delete" },
+            });
+            this.status = ok
+              ? "The project is deleted."
+              : "You kept the project.";
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="project">
+    <button @click="remove">Delete project</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        :aria-label="$layer.payload.title"
+        @cancel.prevent="$layer.call.end(false)"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <button @click="$layer.call.end(false)">Keep it</button>
+        <button
+          @click="$layer.call.end(true)"
+          x-text="$layer.payload.action"
+        ></button>
+      </dialog>
+    </template>
+  </body>
+</html>
