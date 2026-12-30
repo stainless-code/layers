@@ -633,6 +633,30 @@ describe("AppLayer — open() rejects", () => {
       }
     });
 
+    it("`open` computed from a signal: only a change of its value counts", async () => {
+      const client = new LayerClient();
+      const stack = client.getStack("modal");
+      const [count, setCount] = createSignal(1);
+      const { StackProvider, AppLayer } = createStackHook({ stack: "modal" });
+      const view = render(() => (
+        <StackProvider client={client}>
+          <AppLayer options={{ key: ["k"] }} open={count() > 0} payload={1} />
+        </StackProvider>
+      ));
+      const layers = async (next: number) => {
+        setCount(next);
+        await wait();
+        return stack.getSnapshot().length;
+      };
+      expect(await layers(2)).toBe(1);
+      await stack.dismiss(stack.find(["k"])!, undefined);
+      expect(await layers(3)).toBe(0);
+      expect(await layers(0)).toBe(0);
+      expect(await layers(1)).toBe(1);
+      expect(await layers(0)).toBe(0);
+      view.unmount();
+    });
+
     it("a change of `open` still closes it and opens it again", async () => {
       for (const place of places) {
         const { stack, setSignal, setOpen, view } = await run(place);

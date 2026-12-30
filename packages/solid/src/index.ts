@@ -703,7 +703,13 @@ export function createStackHook<HostProps extends object = object>(
         opened = null;
       }
     };
-    createEffect(on(() => props.open, sync));
+    // A memo, so that an expression like `count() > 0` counts only when its value changes.
+    createEffect(
+      on(
+        createMemo(() => props.open),
+        sync,
+      ),
+    );
 
     onCleanup(() => {
       if (opened) {
