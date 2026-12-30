@@ -56,11 +56,14 @@ export class LayerClient {
       stack.onLayerDismiss = (layer) => this.#drainChildStacks(layer.id);
       stack.onNotify = (event) => {
         for (const listener of this.#notifyListeners) {
-          try {
-            listener(event);
-          } catch {
-            // Isolate listeners so one throw cannot abort open / ensureStack.
-          }
+          // Counted as a listener, so that its close is not taken for a blocker's.
+          callListener(() => {
+            try {
+              listener(event);
+            } catch {
+              // Isolate listeners so one throw cannot abort open / ensureStack.
+            }
+          });
         }
       };
       this.#stacks.set(id, stack);
