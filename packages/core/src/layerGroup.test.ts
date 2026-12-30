@@ -281,6 +281,30 @@ describe("a group whose parent has gone", () => {
     expect(isLayerCancelledError(error)).toBe(true);
   });
 
+  it("the parent doesn't stay in memory", async () => {
+    const client = new LayerClient();
+    const parents = client.getStack("p");
+    const payloads: Array<WeakRef<object>> = [];
+    for (let i = 0; i < 50; i++) {
+      const payload = { i };
+      payloads.push(new WeakRef(payload));
+      void client.open({ key: ["p"], payload, stack: "p" });
+      const layer = parents.getLayer(parents.getSnapshot()[0]!.id)!;
+      const group = createLayerGroup(client, {
+        stackId: "p",
+        layerId: layer.id,
+      });
+      await parents.dismiss(layer, undefined);
+      group.dispose();
+    }
+    await new Promise((r) => setTimeout(r));
+    Bun.gc(true);
+    // The engine may keep the last ones a little longer.
+    const alive = payloads.filter((ref) => ref.deref()).length;
+    expect(alive).toBeLessThan(10);
+    expect(client.getStackIds()).toContain("p");
+  });
+
   it("a refused close leaves the group open", async () => {
     const { client, parents, layer, group } = setup();
     layer.addBlocker(() => false);

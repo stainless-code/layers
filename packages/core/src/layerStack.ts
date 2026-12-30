@@ -58,8 +58,11 @@ export class LayerStack<
 
   /** @internal Fan-out hook for {@link LayerClient#subscribeNotify}. */
   onNotify?: (event: StackNotifyEvent) => void;
-  /** @internal The layer that the stack of a group belongs to. */
-  parent?: Pick<Layer, "state">;
+  /**
+   * @internal For the stack of a group: `left` of the layer it belongs to. The layer itself
+   * would stay in memory as long as the client.
+   */
+  parent?: Layer["left"];
 
   #layers: Layer<P, R, E, D>[] = [];
   #snapshot: LayerState<P, R, E, D>[] = [];
@@ -178,7 +181,7 @@ export class LayerStack<
           exitingDelay: opts.exitingDelay,
         });
 
-      if (this.parent?.state.phase === "dismissed") {
+      if (this.parent?.settled) {
         // Nothing draws this stack any more, so nobody could answer.
         const layer = unopened();
         this.#rejectCancel(layer, new LayerCancelledError("parentDismiss"));
