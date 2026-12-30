@@ -350,15 +350,16 @@ export class LayerStack<
       ...[...this.#blockers].map((fn) => () => fn(layer.state as LayerState)),
     ];
     for (const check of checks) {
-      let allowed: boolean;
+      let allowed: boolean | void;
       try {
-        allowed = await check();
+        // A layer that leaves another way takes its question along: nobody can answer it.
+        allowed = await Promise.race([check(), layer.left.promise]);
       } catch (error) {
         // Fail-closed: an errored predicate vetoes (protect user data).
         console.warn("[layers] blocker threw; treating as veto", error);
         allowed = false;
       }
-      if (!allowed) {
+      if (!allowed || layer.state.phase === "dismissed") {
         return true;
       }
     }
@@ -394,7 +395,10 @@ export class LayerStack<
     }
   }
 
-  /** The one way out for a layer: stops its timers and its load, and marks it dismissed. */
+  /**
+   * The one way out for a layer: stops its timers and its load, marks it dismissed,
+   * and ends a dismissal that still waits for blockers.
+   */
   #leave(
     layer: Layer<P, R, E, D>,
     patch: Partial<LayerState<P, R, E, D>>,
@@ -412,6 +416,7 @@ export class LayerStack<
     });
     // Only now: an abort listener that upserts must not find this layer.
     layer.abort();
+    layer.left.resolve();
   }
 
   settle(layer: Layer<P, R, E, D>): void {
@@ -440,6 +445,7 @@ export class LayerStack<
    * Bulk-dismisses active and queued layers, completing every `open()` with
    * `response` (including omitted/`undefined` when `undefined extends R` —
    * {@link DismissAllArgs} / {@link EndArgs} gate).
+   * Waits while a blocker is asked, but not for a layer that has left another way.
    * Honors {@link DismissAllMode}; does not reject — use {@link cancelAll} for
    * teardown without a completion value.
    */

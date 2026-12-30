@@ -27,7 +27,7 @@ call.end(...args: EndArgs<R>): Promise<boolean>; // return = "did it dismiss?"
 call.dismiss(...args: EndArgs<R>): Promise<boolean>;
 ```
 
-Omit the response when `undefined extends R` (e.g. void toasts). Return value = "did it dismiss?". `{ force: true }` bypasses blockers — pass `end(response, { force: true })` or `end(undefined, { force: true })` when the response is optional. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately. Predicate throw/reject = veto (fail-closed; dev warning).
+Omit the response when `undefined extends R` (e.g. void toasts). Return value = "did it dismiss?". `{ force: true }` bypasses blockers — pass `end(response, { force: true })` or `end(undefined, { force: true })` when the response is optional. Repeat `end`/`dismiss` while `dismissing` dedupes to the in-flight promise; `force` wins immediately, and the attempt that still waited ends with `true`. Predicate throw/reject = veto (fail-closed; dev warning).
 
 ## dismissing flag
 
@@ -46,6 +46,8 @@ Gate runs **before** exit transition: allowed → resolve promise, `phase: "dism
 | `"force"`                 | bypass all blockers                               |
 
 Default configurable via `StackOptions.dismissAllMode` / `LayerClientOptions.defaultStackOptions`. Precedence: per-call `mode` > stack default > `"skipBlocked"`.
+
+`dismissAll` waits while a blocker is asked. If the layer leaves another way in the meantime, by force or by `cancelAll`, the question is over: `dismissAll` goes on, and a late answer changes nothing.
 
 ## What honors vs skips blockers
 

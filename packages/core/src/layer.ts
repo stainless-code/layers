@@ -25,6 +25,8 @@ export class Layer<P = unknown, R = void, E = DefaultLayerError, D = unknown> {
 
   aborted = false;
   dismissPending?: Promise<boolean>;
+  /** @internal Resolves when the layer is answered or cancelled, whoever did it. */
+  readonly left = new ControlledPromise<void>();
   #blockers = new Set<BlockerFn>();
   #state: LayerState<P, R, E, D>;
 
