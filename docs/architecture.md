@@ -215,15 +215,15 @@ Adapter binding tests mock the library or framework module (`solid-js` → clien
 
 `apps/docs` is the site (Blume, Astro), `apps/examples` the programs that it shows. What is said twice has one source, and a check in CI that compares:
 
-| What                                            | Source                                                         | Written by           | Checked by                                     |
-| ----------------------------------------------- | -------------------------------------------------------------- | -------------------- | ---------------------------------------------- |
-| Code on a page                                  | `apps/examples/**`, run in Chromium                            | `docs:examples`      | `docs:content`, `test:browser`                 |
-| READMEs and skills of the packages              | pages and examples                                             | `docs:examples`      | `docs:content`, `check-skills.yml`             |
-| Header, sidebar, previous and next              | `apps/docs/navigation.ts`                                      | the build            | `docs:content`                                 |
-| Options, functions and exports in the reference | by hand                                                        |                      | `docs:reference` reads `packages/*/src`        |
-| Changelog                                       | by hand, one page for each core version in `content/changelog` |                      | `docs:reference` fails when a release has none |
-| API pages                                       | JSDoc                                                          | `docs:api` (TypeDoc) | the build                                      |
-| Markdown for agents, `llms.txt`, sitemap        | the built pages                                                | `docs:build`         | `docs:addresses`, `docs:browser`               |
-| Links from the repository to the site           | READMEs, skills, `package.json`                                |                      | `docs:addresses -- --release`                  |
+| What                                            | Source                                                         | Written by           | Checked by                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| Code on a page                                  | `apps/examples/**`, run in Chromium                            | `docs:examples`      | `docs:content`, `test:browser`                                                              |
+| READMEs and skills of the packages              | pages and examples                                             | `docs:examples`      | `docs:content`, `check-skills.yml`                                                          |
+| Header, sidebar, previous and next              | `apps/docs/navigation.ts`                                      | the build            | `docs:content`                                                                              |
+| Options, functions and exports in the reference | by hand                                                        |                      | `docs:reference` reads `packages/*/src`                                                     |
+| Changelog                                       | by hand, one page for each core version in `content/changelog` |                      | `docs:reference` fails when a release has none, so write it before the version PR is merged |
+| API pages                                       | JSDoc                                                          | `docs:api` (TypeDoc) | the build                                                                                   |
+| Markdown for agents, `llms.txt`, sitemap        | the built pages                                                | `docs:build`         | `docs:addresses`, `docs:browser`                                                            |
+| Links from the repository to the site           | READMEs, skills, `package.json`                                |                      | `docs:addresses --release`                                                                  |
 
 `product.ts` has what is particular to Layers. The shell around it (`theme.css`, `components`, `scripts`) is the same in the other tools of Stainless Code. How the texts are written: [`docs-voice`](../.agents/skills/docs-voice/SKILL.md).

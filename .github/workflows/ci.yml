@@ -206,9 +206,6 @@ jobs:
     needs: skip-ci
     if: needs['skip-ci'].outputs.skip != 'true'
     runs-on: ubuntu-latest
-    # Token for github-releases changelog — avoids BLUME_SOURCE_OFFLINE under --strict.
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
@@ -222,9 +219,10 @@ jobs:
         run: bun run build
       - name: Generate API reference (Markdown)
         run: bun run docs:api
-      # Site content graph (lychee excludes apps/docs). No --external (offline).
+      # Also compares the READMEs and skills of the packages with the pages.
       - name: Check the texts and the navigation
-        run: bun run docs:content
+        run: bun run docs:content --release
+      # Site content graph (lychee excludes apps/docs). No --external (offline).
       - name: Validate docs links
         run: bun run docs:validate -- --strict
       # Astro pages and components. The examples have their own check in `typecheck`.
@@ -234,8 +232,8 @@ jobs:
         run: bun run docs:build
       - name: Check that the reference names everything in the source
         run: bun run docs:reference
-      - name: Check the addresses of the built site
-        run: bun run docs:addresses
+      - name: Check the addresses of the site, and the links to it in the repository
+        run: bun run docs:addresses --release
       # Post-build; skips live in apps/docs `audit` script (+ lessons).
       - name: Audit docs site
         run: bun run docs:audit
@@ -247,8 +245,6 @@ jobs:
     needs: skip-ci
     if: needs['skip-ci'].outputs.skip != 'true'
     runs-on: ubuntu-latest
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
