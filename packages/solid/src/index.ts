@@ -44,7 +44,7 @@ import {
   useContext,
 } from "solid-js";
 import type { Accessor, Component, JSX } from "solid-js";
-import { Dynamic } from "solid-js/web";
+import { Dynamic, isServer } from "solid-js/web";
 
 export * from "@stainless-code/layers";
 
@@ -628,15 +628,17 @@ export function createStackHook<HostProps extends object = object>(
   } = {},
 ): StackHook<HostProps> {
   const stackId = config.stack ?? "default";
-  const fallback = config.client ?? new LayerClient();
+  // On a server, all requests share what the hook makes.
+  const shared = config.client ?? (isServer ? undefined : new LayerClient());
 
   function StackProvider(props: {
     client?: LayerClient;
     children: JSX.Element;
   }): JSX.Element {
+    let own: LayerClient | undefined;
     return createComponent(LayerClientContext.Provider, {
       get value() {
-        return props.client ?? fallback;
+        return props.client ?? shared ?? (own ??= new LayerClient());
       },
       get children() {
         return props.children;
