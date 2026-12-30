@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import { runInNewContext } from "node:vm";
 
 import {
   isLayerCancelledError,
@@ -2073,6 +2074,90 @@ describe("LayerStack — validate", () => {
     });
     await expect(layer.promise.promise).rejects.toThrow(/async/i);
     expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
+  it("a function with `~standard` is a schema; any other function is called", async () => {
+    const open = (validate: unknown) => {
+      const stack = new LayerStack<unknown>("s");
+      const { promise } = stack.open({
+        key: ["a"],
+        payload: 1,
+        validate: validate as never,
+      }).promise;
+      const shown = stack.getSnapshot().map((l) => l.payload);
+      return { shown, error: () => promise.catch((e: unknown) => e) };
+    };
+    const callable = (issues?: Array<{ message: string }>) =>
+      Object.assign(() => "called", {
+        "~standard": { validate: () => ({ value: "checked", issues }) },
+      });
+    expect(open(callable()).shown).toEqual(["checked"]);
+    const refused = open(callable([{ message: "no" }]));
+    expect(refused.shown).toEqual([]);
+    expect(isPayloadValidationError(await refused.error())).toBe(true);
+
+    const plain = () => "called";
+    const throws = () => {
+      throw new Error("looked at");
+    };
+    for (const odd of [
+      plain,
+      Object.assign(() => "called", { "~standard": undefined }),
+      Object.defineProperty(() => "called", "~standard", { get: throws }),
+      new Proxy(plain, { get: throws, has: throws }),
+    ])
+      expect(open(odd).shown).toEqual(["called"]);
+
+    class NoSchema {
+      static get "~standard"() {
+        return throws();
+      }
+    }
+    // It cannot be called, and says so.
+    expect(isPayloadValidationError(await open(NoSchema).error())).toBe(true);
+  });
+
+  it("whatever is async is refused with the same error, and leaves no unhandled rejection", async () => {
+    const unhandled: unknown[] = [];
+    const collect = (reason: unknown) => void unhandled.push(reason);
+    process.on("unhandledRejection", collect);
+    const OtherPromise = runInNewContext("Promise") as PromiseConstructor;
+    const thenable = {
+      then: (_: unknown, fail: (reason: unknown) => void) => fail("no"),
+    };
+    const asyncs: Array<() => unknown> = [
+      async () => ({ value: { n: 1 } }),
+      async () => {
+        throw new Error("refused by the server");
+      },
+      () => OtherPromise.reject(new Error("another realm")),
+      () => thenable,
+    ];
+    const messages = new Set<string>();
+    for (const run of asyncs)
+      for (const validate of [
+        run,
+        { "~standard": { version: 1, vendor: "test", validate: run } },
+        // Like arktype, when a schema ends in an async function.
+        { "~standard": { validate: () => ({ value: run() }) } },
+      ]) {
+        const stack = new LayerStack<{ n: number }>("s");
+        const layer = stack.open({
+          key: ["a"],
+          payload: { n: 1 },
+          validate: validate as never,
+        });
+        const error = await layer.promise.promise.catch((e: unknown) => e);
+        expect(isPayloadValidationError(error)).toBe(false);
+        messages.add((error as Error).message);
+        expect(stack.getSnapshot()).toEqual([]);
+      }
+    await new Promise((r) => setTimeout(r));
+    process.off("unhandledRejection", collect);
+    expect([...messages]).toEqual([
+      "[layers] Async payload validation is not supported — use a synchronous schema.",
+    ]);
+    expect(unhandled).toEqual([]);
   });
 
   it("upsert re-validates and stores parsed output", () => {

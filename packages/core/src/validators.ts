@@ -28,8 +28,17 @@ export type OpenValidatePayload<V extends Validator<unknown>> =
     ? StandardSchemaV1.InferInput<V>
     : InferValidatorInput<V>;
 
+/** A schema may be a function too, like the ones of arktype. */
 function isStandardSchema(v: unknown): v is StandardSchemaV1 {
-  return typeof v === "object" && v !== null && "~standard" in v;
+  if (v === null || (typeof v !== "object" && typeof v !== "function"))
+    return false;
+  try {
+    const { "~standard": schema } = v as Partial<StandardSchemaV1>;
+    return typeof schema?.validate === "function";
+  } catch {
+    // A getter or a proxy of the app has thrown.
+    return false;
+  }
 }
 
 /**
@@ -47,11 +56,7 @@ export function validatePayload<Output>(
     const result = (validate as StandardSchemaV1<unknown, Output>)[
       "~standard"
     ].validate(input);
-    if (result instanceof Promise) {
-      throw new Error(
-        "[layers] Async payload validation is not supported — use a synchronous schema.",
-      );
-    }
+    if (isAsync(result)) throw refuseAsync(result);
     if (result.issues) {
       throw new PayloadValidationError(
         result.issues.map((i) => ({
@@ -60,10 +65,13 @@ export function validatePayload<Output>(
         })),
       );
     }
+    // A schema of arktype that ends in an async function answers at once, with a promise.
+    if (isAsync(result.value)) throw refuseAsync(result.value);
     return result.value;
   }
+  let output: Output;
   try {
-    return (validate as (input: unknown) => Output)(input);
+    output = (validate as (input: unknown) => Output)(input);
   } catch (cause) {
     if (cause instanceof PayloadValidationError) throw cause;
     throw new PayloadValidationError(
@@ -71,4 +79,19 @@ export function validatePayload<Output>(
       { cause },
     );
   }
+  if (isAsync(output)) throw refuseAsync(output);
+  return output;
+}
+
+/** Not `instanceof Promise`: it may come from another realm. */
+function isAsync(result: unknown): result is PromiseLike<unknown> {
+  return typeof (result as PromiseLike<unknown> | null)?.then === "function";
+}
+
+function refuseAsync(result: PromiseLike<unknown>): Error {
+  // Nobody waits for it, so its rejection must not end up unhandled.
+  Promise.resolve(result).catch(() => {});
+  return new Error(
+    "[layers] Async payload validation is not supported — use a synchronous schema.",
+  );
 }
