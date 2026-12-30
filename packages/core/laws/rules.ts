@@ -167,7 +167,8 @@ export function judge(facts: readonly Fact[]): Broken[] {
     number,
     { layer: string; since: number; settled?: { answer?: unknown } }
   >();
-  const failures = new Map<string, { layer: string; since: number }>();
+  /** `told`: when a caller was first given the failure, so that it is over for sure. */
+  const failures = new Map<string, { layer: string; told?: number }>();
   const closes = new Map<number, Close>();
   /** A question is old once an `AppLayer` has shown its layer again, which can drop it. */
   const asks = new Map<
@@ -460,14 +461,15 @@ export function judge(facts: readonly Fact[]): Broken[] {
           );
           must(
             "retried",
-            !failure || failure.since > call.since,
-            `call ${fact.call} for ${id} got ${fact.error}, which had failed before the call`,
+            failure?.told === undefined || failure.told > call.since,
+            `call ${fact.call} for ${id} got ${fact.error}, which another caller had before the call`,
           );
+          if (failure) failure.told ??= since;
         }
         break;
       }
       case "failed": {
-        failures.set(fact.error, { layer: fact.layer, since });
+        failures.set(fact.error, { layer: fact.layer });
         const it = layer(fact.layer);
         it.isDropped ||= !!stacks.get(it.stack)?.advances;
         break;
