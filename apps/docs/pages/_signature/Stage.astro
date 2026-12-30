@@ -1,0 +1,248 @@
+---
+/**
+ * The first screen of the home page: the object, the words beside it, and what came back.
+ * Until somebody touches it, it plays one question and its answer, then asks the visitor.
+ */
+import type { Scene } from "../_home/scenes.ts";
+import Still from "./Still.astro";
+
+interface Props {
+  scenes: readonly Scene[];
+}
+
+const { scenes } = Astro.props;
+const [first] = scenes;
+---
+
+<section aria-label="Try it on this page" class="stage" data-stage>
+  <div class="object"><Still scene={first!} /></div>
+  <div class="row">
+    <div class="words"><slot /></div>
+    <div class="desk">
+      <div aria-label="What to show" class="scenes" role="group">
+        {
+          scenes.map(({ id, label }, index) => (
+            <button
+              aria-pressed={index === 0 ? "true" : "false"}
+              data-pick={id}
+              type="button"
+            >
+              {label}
+            </button>
+          ))
+        }
+      </div>
+      <p class="about" data-about>{first!.text}</p>
+      <p class="got" data-got data-is="waiting">
+        <b data-value>await</b>
+        <span data-where>{first!.lines[0]!.file} waits for an answer. Give it one.</span>
+      </p>
+      <p class="sr-only" data-status role="status"></p>
+    </div>
+  </div>
+  <script
+    data-scenes
+    is:inline
+    set:html={JSON.stringify(scenes).replaceAll("<", "\\u003c")}
+    type="application/json"
+  />
+</section>
+
+<style>
+  .stage {
+    --edge: max(var(--gutter), (100vw - 85rem) / 2);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: max(100svh, 47rem);
+    margin-top: -4rem;
+    overflow: clip;
+  }
+
+  .object {
+    position: absolute;
+    top: 5.25rem;
+    left: 50%;
+    perspective: 130rem;
+    perspective-origin: 50% 30%;
+    translate: -46% 0;
+  }
+
+  .row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 23rem;
+    align-items: end;
+    gap: 2rem 4rem;
+    padding: 0 var(--edge) 2.25rem;
+    pointer-events: none;
+  }
+
+  .row > div {
+    pointer-events: auto;
+  }
+
+  .scenes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    padding: 3px;
+    border-radius: 0.875rem;
+    background: var(--sc-well);
+    box-shadow: var(--sc-well-shadow);
+  }
+
+  .scenes button {
+    min-height: 2.5rem;
+    padding-inline: 0.25rem;
+    border-radius: 0.6875rem;
+    color: var(--sc-label-strong);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  .scenes button:hover {
+    color: var(--sc-ink);
+  }
+
+  .scenes button[aria-pressed="true"] {
+    background: var(--sc-key);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.25),
+      0 1px 3px rgb(0 0 0 / 0.35);
+    color: var(--sc-ink);
+  }
+
+  .about {
+    min-height: 3em;
+    margin: 0.875rem 0 0;
+    color: var(--sc-label-strong);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+
+  .got {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    min-height: 5rem;
+    margin: 0.5rem 0 0;
+  }
+
+  .got b {
+    flex: none;
+    max-width: 13rem;
+    padding-inline-end: 0.08em;
+    overflow: hidden;
+    color: var(--sc-ink);
+    font-size: 4rem;
+    font-weight: 800;
+    letter-spacing: -0.06em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .got[data-is="waiting"] b {
+    color: var(--sc-ghost);
+  }
+
+  .got b[data-long] {
+    font-size: 2rem;
+    letter-spacing: -0.045em;
+  }
+
+  .got span {
+    color: var(--sc-label-strong);
+    line-height: 1.35;
+  }
+
+  @media (min-width: 105rem) and (min-height: 58rem) {
+    .object {
+      top: 6rem;
+      scale: 1.24;
+      transform-origin: top;
+    }
+  }
+
+  /* The headline, the object, what came back, and then the rest. */
+  @media (max-width: 68rem) {
+    .stage {
+      display: grid;
+      gap: 1rem;
+      min-height: 0;
+      padding: 4.75rem var(--gutter) 2rem;
+    }
+
+    .object {
+      position: static;
+      order: 2;
+      margin-top: -0.75rem;
+      perspective: 60rem;
+      translate: none;
+    }
+
+    .row,
+    .words,
+    .desk {
+      display: contents;
+    }
+
+    .words > :global(*) {
+      order: 6;
+      margin-block: 0;
+    }
+
+    .words > :global(h1) {
+      order: 1;
+    }
+
+    .scenes {
+      order: 4;
+    }
+
+    .about {
+      order: 5;
+      min-height: 0;
+      margin: -0.375rem 0 0;
+    }
+
+    .got {
+      order: 3;
+      min-height: 3.25rem;
+      margin: 0;
+    }
+
+    .got b {
+      font-size: 3rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .got b[data-new] {
+      animation: arrive 420ms cubic-bezier(0.2, 0.9, 0.25, 1.2);
+    }
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      translate: 0 0.75rem;
+      scale: 0.8;
+    }
+  }
+</style>
+
+<script>
+  import { startStage } from "./placeholder/stage.ts";
+
+  let stop: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    const stage = document.querySelector<HTMLElement>("[data-stage]");
+    stop = stage ? startStage(stage) : undefined;
+  });
+  document.addEventListener("astro:before-swap", () => stop?.());
+</script>

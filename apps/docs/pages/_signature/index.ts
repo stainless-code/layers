@@ -1,6 +1,7 @@
 /**
- * The only file of this folder that others may import. The object that stands for Layers
- * isn't chosen yet. When it is, only this folder changes.
+ * What others need to know about the object that stands for the product. It isn't chosen
+ * yet. When it is, only this folder changes: these facts, `Stage.astro` for the home page
+ * and `Still.astro` for a picture of it. Nobody outside imports from a folder in here.
  */
 interface Picture {
   src: string;
