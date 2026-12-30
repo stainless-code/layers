@@ -37,7 +37,7 @@ The runes entry's `createSubscriber` only starts the stack subscription when `.c
 
 ## Client-only caveats
 
-- A layer that opens while the server renders a page is part of its HTML, except in React and Preact 11. The browser doesn't know that layer, so open layers after mount.
+- A layer that opens while the server renders a page is part of its HTML, except in React, Preact 11 and Lit. The browser doesn't know that layer, so open layers after mount.
 - Initial `transition` on hydration should be `"settled"` when SSR layer rendering lands.
 - On React, `getServerSnapshot` is `[]` passed through your selector (identity → `[]`, `useLayerState` default → `[]`, `s => s.length` → `0`).
 

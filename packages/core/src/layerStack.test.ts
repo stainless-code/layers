@@ -2295,6 +2295,28 @@ describe("one question at a time", () => {
     }
   });
 
+  it("a listener that closes the layer while a blocker runs is not taken for the blocker", async () => {
+    for (const how of ["update", "open"]) {
+      const stack = new LayerStack<number, string>("s");
+      const layer = stack.open({ key: ["a"], payload: 1 });
+      let armed = false;
+      let closing: Promise<boolean> | undefined;
+      layer.addBlocker(() => {
+        armed = true;
+        if (how === "update") stack.update(layer, 2);
+        else stack.open({ key: ["b"], payload: 1 });
+        return false;
+      });
+      stack.subscribe(() => {
+        if (armed) closing ??= stack.dismiss(layer, "listener");
+      });
+      expect(await stack.dismiss(layer, "first")).toBe(false);
+      expect(await closing).toBe(false);
+      expect(layer.state.phase).not.toBe("settled");
+      expect(stack.getLayer(layer.id)).toBe(layer);
+    }
+  });
+
   it("a blocker that closes its own layer doesn't wait for itself; the others are asked", async () => {
     for (const all of [false, true])
       for (const other of [undefined, true, false]) {

@@ -3,7 +3,7 @@ import { LayerCancelledError } from "./errors";
 import type { LayerCancelReason } from "./errors";
 import { Layer } from "./layer";
 import { createLayerGcCache } from "./layerGcCache";
-import { notifyManager } from "./notifyManager";
+import { listening, notifyManager } from "./notifyManager";
 import { expectDrawn } from "./shown";
 import { Subscribable } from "./subscribable";
 import type {
@@ -78,7 +78,11 @@ export class LayerStack<
   });
   #blockers = new Set<StackBlockerFn>();
   /** While a blocker is being called: its layer, and who was asked on the way there. */
-  #asking?: { layer: object; blockers: ReadonlySet<unknown> };
+  #asking?: {
+    layer: object;
+    blockers: ReadonlySet<unknown>;
+    depth?: number;
+  };
   /** Layers whose dismissal started with no blocker to ask, so nothing can keep them. */
   #certainToLeave = new WeakSet<Layer<P, R, E, D>>();
 
@@ -428,7 +432,8 @@ export class LayerStack<
   }
 
   #softDismiss(layer: Layer<P, R, E, D>, r: R): Promise<boolean> {
-    if (this.#asking?.layer === layer) {
+    // A listener that runs while a blocker is called is not the blocker.
+    if (this.#asking?.layer === layer && this.#asking.depth === listening) {
       // A blocker closes the layer itself. If it joined, it would wait for its own answer.
       return this.#guardedDismiss(layer, r, this.#asking.blockers);
     }
@@ -541,7 +546,7 @@ export class LayerStack<
     asking: { layer: object; blockers: ReadonlySet<unknown> },
   ): boolean | Promise<boolean> {
     const outer = this.#asking;
-    this.#asking = asking;
+    this.#asking = { ...asking, depth: listening };
     try {
       return check();
     } finally {
