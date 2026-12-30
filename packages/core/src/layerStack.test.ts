@@ -2544,6 +2544,27 @@ describe("an owner that lets go while an answer is undecided", () => {
     }
   });
 
+  it("gets a new layer if another component has taken the first one over", async () => {
+    const stack = new LayerStack<string, string>("s");
+    const [a, b] = [{}, {}];
+    const key = ["a"];
+    const layer = stack.open({ key, payload: "A", owner: a });
+    let decide!: (allow: boolean) => void;
+    layer.addBlocker(() => new Promise((r) => (decide = r)));
+    stack.release(layer, a);
+    expect(stack.open({ key, payload: "B", owner: b, upsert: true })).toBe(
+      layer,
+    );
+    await new Promise((r) => setTimeout(r));
+    const closed = stack.dismiss(layer, "for B");
+    expect(stack.open({ key, payload: "A", owner: a })).not.toBe(layer);
+    expect(stack.owns(layer, a)).toBe(false);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual(["B", "A"]);
+    decide(true);
+    expect(await closed).toBe(true);
+    expect(stack.getSnapshot().map((l) => l.payload)).toEqual(["A"]);
+  });
+
   it("gets a new layer if it was told to close", async () => {
     const { stack, layer, again, closed, decide } = await setup({
       final: true,

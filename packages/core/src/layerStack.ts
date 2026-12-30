@@ -135,8 +135,9 @@ export class LayerStack<
       ...this.#scopeQueue.map((entry) => entry.layer),
     ].find(
       (l) =>
-        // Let go, or let go while somebody else's close was still undecided.
-        (l.released || l.dismissPending) &&
+        // Let go, or let go while somebody else's close was still undecided. If another
+        // component has taken it over since, the layer and its answer are theirs.
+        (l.released || (l.dismissPending && l.owners.size === 0)) &&
         !l.final &&
         l.lastOwner === opts.owner &&
         l.state.phase !== "dismissed" &&
