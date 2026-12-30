@@ -737,6 +737,34 @@ describe("AppLayer — open() rejects", () => {
       }
     });
 
+    it("another one takes the layer over and gets the answer: the hidden one doesn't hear it", async () => {
+      const t = owned(() => wait(30).then(() => true));
+      const ui = (tab: "a" | "both" | "b") => (
+        <t.StackProvider client={t.client}>
+          <Activity mode={tab === "b" ? "hidden" : "visible"}>
+            <Fragment key="same">{t.layer("a", { upsert: false })}</Fragment>
+          </Activity>
+          {tab !== "a" && t.layer("b")}
+        </t.StackProvider>
+      );
+      const view = render(ui("a"));
+      await wait(0);
+      view.rerender(ui("b"));
+      await wait(40);
+      expect(t.shown()).toEqual(["b"]);
+      const { id } = t.stack.getSnapshot()[0]!;
+      const answered = t.stack.dismiss(t.stack.getLayer(id)!, "yes" as never);
+      await wait(5);
+      view.rerender(ui("both"));
+      await wait(0);
+      expect(t.shown().toSorted()).toEqual(["a", "b"]);
+      await answered;
+      await wait(40);
+      expect(t.onResolved.mock.calls).toEqual([["b", "yes"]]);
+      expect(t.shown()).toEqual(["a"]);
+      view.unmount();
+    });
+
     it("the old one unmounts later than the new one opens: it closes nothing", async () => {
       const t = owned();
       const ui = (ids: string[]) => (
