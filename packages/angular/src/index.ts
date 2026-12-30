@@ -5,6 +5,7 @@ import {
   inject,
   InjectionToken,
   signal,
+  untracked,
   ViewContainerRef,
 } from "@angular/core";
 import type {
@@ -144,26 +145,23 @@ function subscribeStackSnapshot<T>(
   };
 
   const state = signal<T>(runSelect(getSource()));
-  effect((onCleanup) => {
-    // `effect()` runs after the current change-detection cycle, so a stack
-    // mutation between signal creation and effect attach would leave the
-    // signal stale. Re-read at attach time to close that gap.
-    state.set(runSelect(getSource()));
-    const unsubscribe = stack.subscribe(() => {
-      const prev = state();
+  // The stack may change while an `effect` of the app runs. Untracked, that effect
+  // neither depends on this signal nor forbids to set it (NG0600 before Angular 19).
+  const unsubscribe = stack.subscribe(() =>
+    untracked(() => {
       const next = runSelect(getSource());
-      if (!compare(prev, next)) {
+      if (!compare(state(), next)) {
         state.set(next);
       }
-    });
-    onCleanup(unsubscribe);
-  });
+    }),
+  );
+  inject(DestroyRef).onDestroy(unsubscribe);
   return state.asReadonly();
 }
 
 /**
  * Bridges a {@link LayerClient} stack into an Angular `Signal`.
- * Must run in an injection context because the subscription uses `effect()`.
+ * Must run in an injection context, which ends the subscription when it is destroyed.
  */
 export function useStack<T = LayerState[]>(
   opts: UseStackOptions<T> = {},
@@ -378,8 +376,7 @@ export function renderStack(
   const stk = client.getStack(stackId);
   const states = useStack({ stack: stackId });
   const refs = new Map<string, ComponentRef<Record<string, unknown>>>();
-  effect(() => {
-    const current = states();
+  const render = (current: LayerState[]): void => {
     const seen = new Set<string>();
     current.forEach((s, index) => {
       seen.add(s.id);
@@ -415,6 +412,11 @@ export function renderStack(
         refs.delete(id);
       }
     }
+  };
+  effect(() => {
+    const current = states();
+    // What a layer component reads or sets while it is created is its own matter.
+    untracked(() => render(current));
   });
   inject(DestroyRef).onDestroy(() => {
     for (const ref of refs.values()) ref.destroy();
