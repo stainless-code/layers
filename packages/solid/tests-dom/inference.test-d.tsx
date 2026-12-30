@@ -276,8 +276,8 @@ export type _KeepsAnswer = [
   Expect<Equal<Answer<typeof orNull>, string | null>>,
   Expect<Equal<Answer<typeof oneOf>, "yes" | "no">>,
   Expect<Equal<Answer<typeof nothing>, void>>,
-  Expect<Equal<Answer<typeof noAnswerType>, void>>,
-  Expect<Equal<Answer<typeof noTypes>, void>>,
+  Expect<Equal<Answer<typeof noAnswerType>, unknown>>,
+  Expect<Equal<Answer<typeof noTypes>, unknown>>,
   Expect<Equal<Answer<typeof inlineTagged>, string | undefined>>,
   Expect<Equal<Answer<typeof inlineSpread>, string | undefined>>,
   Expect<Equal<Answer<typeof inlinePlain>, unknown>>,
@@ -303,4 +303,5 @@ export async function _aCastStillCompiles() {
   void ((await orNull().open(props)) as string);
   void ((await oneOf().open(props)) as "yes" | "no");
   void ((await inlinePlain().open(props)) as boolean);
+  void ((await noAnswerType().open(props)) as boolean);
 }

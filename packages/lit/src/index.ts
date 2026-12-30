@@ -1579,10 +1579,11 @@ export interface StackHook {
   /** `<app-host>` subclass bound to the hook's stack id. */
   AppHost: typeof AppHostElement;
   /** Controlled-layer controller constructor bound to the hook's stack. */
-  AppLayer: new (
+  AppLayer: new <P, R = unknown>(
     host: ReactiveControllerHost,
-    props: AppLayerProps<unknown, unknown>,
-  ) => AppLayerController;
+    props: AppLayerProps<P, R>,
+    // Loose, so that a field may be declared as `InstanceType<typeof AppLayer>`.
+  ) => AppLayerController<any, any>;
 }
 
 /**
@@ -1618,11 +1619,8 @@ export function createStackHook(
     }
   }
 
-  class BoundAppLayer extends AppLayerController {
-    constructor(
-      host: ReactiveControllerHost,
-      props: AppLayerProps<unknown, unknown>,
-    ) {
+  class BoundAppLayer<P, R = unknown> extends AppLayerController<P, R> {
+    constructor(host: ReactiveControllerHost, props: AppLayerProps<P, R>) {
       super(host, defaultClient, stackId, props);
     }
   }
