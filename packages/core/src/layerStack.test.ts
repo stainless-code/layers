@@ -1536,6 +1536,24 @@ describe("LayerStack — owner and release", () => {
     }
   });
 
+  it("taken back by a subscriber during the notification, it can be released again", async () => {
+    const { stack, asked, open } = setup();
+    const a = {};
+    const layer = open(a);
+    layer.addBlocker(() => (asked(), true));
+    const stop = stack.subscribe(() => {
+      if (!layer.state.dismissing) return;
+      stop();
+      open(a, 0, true);
+    });
+    stack.release(layer, a);
+    expect(layer.state.dismissing).toBe(false);
+    stack.release(layer, a);
+    await tick();
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(stack.getSnapshot()).toHaveLength(0);
+  });
+
   it("told to close and refused, a later unmount is taken back as usual", async () => {
     const { stack, asked, open } = setup();
     const a = {};

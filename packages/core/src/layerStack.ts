@@ -401,12 +401,14 @@ export class LayerStack<
         return Promise.resolve(true);
       }
     }
+    const { released } = layer;
     const pending = this.#guardedDismiss(layer, r).finally(() => {
       if (layer.dismissPending === pending) {
         layer.dismissPending = undefined;
       }
     });
-    layer.dismissPending = pending;
+    // A subscriber may have taken the layer back while it was told of the dismissal.
+    if (!released?.settled) layer.dismissPending = pending;
     return pending;
   }
 
