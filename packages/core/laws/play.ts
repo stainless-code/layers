@@ -525,7 +525,13 @@ export async function play(
         toClose = undefined;
         if (!does) return decide(how);
         const { waits } = does;
-        const closed = closeFrom(of, does, { from: id, waits, isAfterAwait });
+        // Its own layer it can close from anywhere in the line: a hang there isn't #149.
+        const isOwn = does.to === "own" && does.how !== "dismissAll";
+        const closed = closeFrom(of, does, {
+          from: id,
+          waits,
+          isAfterAwait: says === "asks" || (isAfterAwait && !isOwn),
+        });
         return waits && closed ? closed.then(() => decide(how)) : decide(how);
       };
       if (isWinding) return decide("yes");
