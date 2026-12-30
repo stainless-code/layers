@@ -156,8 +156,13 @@ export function createLayer<
   // `{ id: undefined }` names a layer that is not there; only no `id` at all means the key.
   const byKey = (o?: { id?: string }): boolean => !o || !("id" in o);
 
-  const target = (o?: { id?: string }): Layer<P, R, E, D> | undefined =>
-    stack.findUnanswered(opts.key, byKey(o) ? undefined : (o?.id ?? ""));
+  const target = (o?: { id?: string }): Layer<P, R, E, D> | undefined => {
+    const id = byKey(o) ? undefined : (o?.id ?? "");
+    // The client may come from an older core of the app, and up to 0.2.4 that has no such lookup.
+    if (!(stack as Partial<typeof stack>).findUnanswered)
+      return id === undefined ? stack.find(opts.key) : stack.getLayer(id);
+    return stack.findUnanswered(opts.key, id);
+  };
 
   const live = (l?: Layer<P, R, E, D>): l is Layer<P, R, E, D> =>
     l !== undefined && l.state.phase !== "dismissed";

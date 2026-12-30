@@ -6,6 +6,7 @@ import {
   isLayerCancelledError,
   isLayerKeyError,
   isPayloadValidationError,
+  LayerCancelledError,
 } from "./index";
 
 it("knows an error from another copy of the core", () => {
@@ -23,4 +24,18 @@ it("knows an error from another copy of the core", () => {
     [false, false, true],
   ]);
   expect(isLayerCancelledError({ name: "LayerCancelledError" })).toBe(false);
+});
+
+it("does not take an app's own error with the same name for one", () => {
+  const own = (name: string) => Object.assign(new Error("own"), { name });
+  expect(isLayerCancelledError(own("LayerCancelledError"))).toBe(false);
+  expect(isLayerKeyError(own("LayerKeyError"))).toBe(false);
+  expect(isPayloadValidationError(own("PayloadValidationError"))).toBe(false);
+});
+
+it("knows a subclass that has a name of its own", () => {
+  class Stopped extends LayerCancelledError {
+    override name = "Stopped";
+  }
+  expect(isLayerCancelledError(new Stopped())).toBe(true);
 });
