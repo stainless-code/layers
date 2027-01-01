@@ -242,8 +242,8 @@ export function startStage(stage: HTMLElement): () => void {
     });
   };
 
-  const watch = new IntersectionObserver(([entry]) => {
-    isSeen = entry!.isIntersecting;
+  const watch = new IntersectionObserver((entries) => {
+    isSeen = entries.at(-1)!.isIntersecting;
     frame?.rest(!isSeen);
     if (frame) wake();
   });

@@ -1,0 +1,278 @@
+---
+import data from "blume:data";
+import { contentHref } from "blume/components/content/base-href.ts";
+
+import { version } from "../../../packages/core/package.json";
+import PageLayout from "../components/blume/PageLayout.astro";
+import { FACES, show } from "./_cases/code.ts";
+import type { FaceName } from "./_cases/code.ts";
+import { cases } from "./_cases/content.ts";
+import callerSource from "./_cases/shown/cancel-booking.ts?raw";
+import undoSource from "./_cases/shown/delete-file.ts?raw";
+import exportSource from "./_cases/shown/export-invoices.ts?raw";
+import dialogSource from "./_cases/shown/faces/dialog.ts?raw";
+import drawerSource from "./_cases/shown/faces/drawer.ts?raw";
+import terminalSource from "./_cases/shown/faces/terminal.ts?raw";
+import testSource from "./_cases/shown/faces/test.ts?raw";
+import toastSource from "./_cases/shown/faces/toast.ts?raw";
+import { share } from "./_signature/index.ts";
+
+const { config } = data;
+const title = "Cases: three things that come and go, with Layers";
+const description =
+  "One question with five looks, an export that goes on when you leave the page, and a delete that you can take back. Each runs here, beside its code.";
+
+const changes = "the only part that changes";
+const faces = {
+  dialog: show("faces/dialog.ts", changes, dialogSource),
+  drawer: show("faces/drawer.ts", changes, drawerSource),
+  toast: show("faces/toast.ts", changes, toastSource),
+  terminal: show("faces/terminal.ts", changes, terminalSource),
+  test: show("cancel-booking.test.ts", "answers without a screen", testSource),
+};
+const callers = {
+  faces: show("cancel-booking.ts", "never changes", callerSource, "await confirm.open"),
+  export: show("export-invoices.ts", "a plain function", exportSource, "card.update({ done }"),
+  undo: show("delete-file.ts", "waits for the click or the time", undoSource, "await undo.open"),
+};
+const pictures: Record<FaceName, string> = {
+  dialog:
+    '<rect x="1" y="1" width="38" height="26" rx="3"/><rect class="thing" x="11" y="8" width="18" height="12" rx="2"/>',
+  drawer:
+    '<rect x="1" y="1" width="38" height="26" rx="3"/><path class="thing" d="M25 2h11a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H25z"/>',
+  toast:
+    '<rect x="1" y="1" width="38" height="26" rx="3"/><rect class="thing" x="19" y="18" width="17" height="6" rx="2"/>',
+  terminal:
+    '<rect x="1" y="1" width="38" height="26" rx="3"/><path class="stroke" d="m7 9 5 5-5 5M16 19h9"/>',
+  test: '<path stroke-dasharray="3 3" d="M4 1h32a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3z"/><path class="stroke" d="m13 14 5 5 9-10"/>',
+};
+const apps = {
+  faces: {
+    name: "Marlow & Pike",
+    place: "Tool hire, bookings",
+    mark: "M3 16V7l7-4 7 4v9h-4v-5H7v5z",
+  },
+  export: {
+    name: "Kestrel Bay Water",
+    place: "Office",
+    mark: "M10 2c4 5 6 7.600 6 10.500a6 6 0 0 1-12 0C4 9.600 6 7 10 2z",
+  },
+  undo: {
+    name: "Alder Finch",
+    place: "Architects, Mill House",
+    mark: "M4 17V3h5v14zM11 17V8h5v9z",
+  },
+};
+---
+
+<PageLayout
+  analytics={config.analytics}
+  appleIcon={config.appleIcon}
+  banner={config.banner}
+  favicon={config.favicon}
+  fontCssVars={data.fontCssVars}
+  logo={config.logo}
+  navigation={data.navigation}
+  ogImage={share.home.src}
+  ogImageAlt={share.home.alt}
+  ogImageSize={{ width: share.home.width, height: share.home.height }}
+  page={{ description, route: "/cases", title }}
+  searchEnabled={config.search.enabled}
+  site={{ description: config.description, title: config.title }}
+  siteUrl={config.site}
+  themeMode={config.theme.mode}
+  x={config.x}
+>
+  <div class="cases" data-cases>
+    <header class="top">
+      <h1>Things that <span>come and go.</span></h1>
+      <div>
+        <p class="lead">
+          A question, a running export, a last chance to undo. They don’t belong
+          to one part of your page, so a line of code opens them, and Layers
+          keeps them until they’re done.
+        </p>
+        <p class="real">
+          What is real here: Layers {version} runs all three, and the code you
+          see is the code that runs, without its imports. The companies and the
+          server are invented, and the export is slowed down so that you can
+          watch.
+        </p>
+        <noscript is:inline
+          ><p class="real">
+            The three run in your browser, so they need JavaScript. Words and
+            code are here without it.
+          </p></noscript
+        >
+      </div>
+    </header>
+
+    {
+      cases.map(({ answer, guide, hint, id, job, name, problem }, index) => (
+        <section
+          aria-labelledby={`${id}-name`}
+          class:list={["case", id === "export" && "flip"]}
+          id={id}
+        >
+          <div class="head">
+            <h2 id={`${id}-name`}>
+              <i>{index + 1}</i>
+              {name}
+            </h2>
+            <p>
+              <b>The problem</b>
+              {problem}
+            </p>
+            <p>
+              <b>With Layers</b>
+              {answer}
+            </p>
+          </div>
+          {id === "faces" && (
+            <div aria-label="What the question looks like" class="pick" role="group">
+              {(Object.keys(FACES) as FaceName[]).map((face) => (
+                <button
+                  aria-pressed={face === "dialog" ? "true" : "false"}
+                  data-face={face}
+                  type="button"
+                >
+                  <svg aria-hidden="true" set:html={pictures[face]} viewBox="0 0 40 28" />
+                  {FACES[face]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div class="bench">
+            <div class="stage">
+              <div class="app">
+                <div class="bar">
+                  <svg aria-hidden="true" viewBox="0 0 20 20">
+                    <path d={apps[id].mark} />
+                  </svg>
+                  <b>{apps[id].name}</b>
+                  <span>{apps[id].place}</span>
+                </div>
+                <div class="body" />
+              </div>
+              {id === "faces" && <div class="screen" hidden />}
+              <div class="outlet" />
+              <p class="sr-only" data-status role="status" />
+            </div>
+            <div class="side">
+              {[
+                { code: callers[id], face: undefined },
+                ...(id === "faces"
+                  ? (Object.keys(faces) as FaceName[]).map((face) => ({
+                      code: faces[face],
+                      face,
+                    }))
+                  : []),
+              ].map(({ code, face }) => (
+                <div
+                  class="code"
+                  data-caller={face ? undefined : ""}
+                  data-face-code={face}
+                  hidden={face !== undefined && face !== "dialog"}
+                >
+                  <p>
+                    <b>{code.file}</b>
+                    <span>{code.note}</span>
+                  </p>
+                  <pre aria-label={code.file} role="region" tabindex="0">{code.lines.map((line, place) => (<span class="l" data-marked={place === code.marked ? "" : undefined}><Fragment set:html={line || " "} />{place === code.marked && <em />}</span>))}</pre>
+                </div>
+              ))}
+              {id !== "faces" && (
+                <div class="held">
+                  <p>
+                    <b>What Layers holds now</b>
+                    <span>{hint}</span>
+                  </p>
+                  <ul><li data-is="none"><em>Nothing is open, and no line waits.</em></li></ul>
+                  <p aria-hidden="true" class="past" />
+                </div>
+              )}
+            </div>
+          </div>
+          <div class="foot">
+            {id === "faces" && (
+              <div class="held">
+                <p>
+                  <b>What Layers holds now</b>
+                  <span>{hint}</span>
+                </p>
+                <ul><li data-is="none"><em>Nothing is open, and no line waits.</em></li></ul>
+                <p aria-hidden="true" class="past" />
+              </div>
+            )}
+            <p class="job">
+              <b>Stays your job</b>
+              {job}{" "}
+              <a href={contentHref(guide.href)}>{guide.label}</a>
+            </p>
+          </div>
+        </section>
+      ))
+    }
+    <div aria-label="Running export" class="corner" role="region"></div>
+  </div>
+</PageLayout>
+
+<style is:global>
+  @import "./_cases/cases.css";
+</style>
+
+<style>
+  .top {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    align-items: end;
+    gap: 1.5rem 3rem;
+    padding-bottom: 4rem;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.75rem, 6.2vw, 5.5rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+  }
+
+  h1 span {
+    display: block;
+    color: var(--sc-ghost);
+  }
+
+  .lead {
+    color: var(--sc-label-strong);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .top .real {
+    margin-top: 0.875rem;
+    color: var(--sc-label);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  @media (max-width: 62.5rem) {
+    .top {
+      grid-template-columns: minmax(0, 1fr);
+      padding-bottom: 2.5rem;
+    }
+  }
+</style>
+
+<script>
+  import { startCases } from "./_cases/start.ts";
+
+  let stop: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    const page = document.querySelector<HTMLElement>("[data-cases]");
+    stop = page ? startCases(page) : undefined;
+  });
+  document.addEventListener("astro:before-swap", () => stop?.());
+</script>

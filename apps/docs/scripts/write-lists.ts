@@ -1,13 +1,21 @@
 /**
- * The home page, the changelog and the roadmap have a layout of their own, and Blume
- * writes a Markdown file only for the pages in `content/`. This writes the three for
+ * The home page, the cases, the changelog and the roadmap have a layout of their own, and Blume
+ * writes a Markdown file only for the pages in `content/`. This writes the four for
  * agents. Without it, `index.md` would be the list of pages, which is `llms.txt`.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { cases } from "../pages/_cases/content";
 import { compare } from "../pages/_changelog/releases";
-import { asks, choices, facts, steps, ways } from "../pages/_home/content";
+import {
+  asks,
+  choices,
+  facts,
+  steps,
+  truths,
+  ways,
+} from "../pages/_home/content";
 import { parts, STATES } from "../pages/_roadmap/parts";
 import type { State } from "../pages/_roadmap/parts";
 import { product } from "../product";
@@ -28,9 +36,9 @@ const example = readFileSync(
 const [, code = ""] =
   /\/\/ #region code\n([\s\S]*?)\n\/\/ #endregion/u.exec(example) ?? [];
 write("index", [
-  `# ${product.name}: can my code wait for an answer?`,
+  `# ${product.name}: can I open it from here?`,
   "",
-  "Layers opens dialogs, drawers and toasts from any line of your code, and brings the answer back to that line. For React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine.",
+  "Yes, from any line of your code. Layers keeps it until it’s done, whether it’s a dialog, a toast or an upload that still runs, and brings the answer back to the line that waits. For React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine.",
   "",
   `Start with ${linkOf("your first dialog", product.start)}, or read ${linkOf("what Layers is", "/start/introduction")}. All pages for agents are in [llms.txt](${HOME}/llms.txt).`,
   "",
@@ -39,6 +47,13 @@ write("index", [
   "```",
   "",
   ways.withLayers.text,
+  "",
+  "## What it doesn’t know",
+  "",
+  ...truths.map(
+    ({ title, text, href, link }) =>
+      `- **${title}.** ${text} ${linkOf(link, href)}`,
+  ),
   "",
   "## You choose",
   "",
@@ -89,6 +104,33 @@ write("changelog", [
     ({ day, description, version }) =>
       `- [${version}](${HOME}/changelog/${version.replaceAll(".", "-")}.md), ${day}: ${description}`,
   ),
+]);
+
+const CALLERS = {
+  faces: "cancel-booking",
+  export: "export-invoices",
+  undo: "delete-file",
+} as const;
+write("cases", [
+  `# ${product.name}: three things that come and go`,
+  "",
+  `Each one runs on the page ${HOME}/cases. The code is the code that runs there, without its imports.`,
+  ...cases.flatMap(({ answer, guide, id, job, name, problem }) => [
+    "",
+    `## ${name}`,
+    "",
+    `**The problem.** ${problem}`,
+    "",
+    `**With ${product.name}.** ${answer}`,
+    "",
+    "```ts",
+    readFileSync(join(app, `pages/_cases/shown/${CALLERS[id]}.ts`), "utf8")
+      .replace(/^(?:import [^;]*;\n)+\n?/u, "")
+      .trimEnd(),
+    "```",
+    "",
+    `**Stays your job.** ${job} ${linkOf(guide.label, guide.href)}`,
+  ]),
 ]);
 
 write("roadmap", [
