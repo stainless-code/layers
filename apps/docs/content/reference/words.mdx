@@ -26,7 +26,7 @@ search:
 | **Mode** | What [`dismissAll`](/guides/close-everything) does with a layer that says no |
 | **Outlet** | Draws the layers of a stack, where you put it |
 | **Payload** | What you pass to `open`, and what your component gets |
-| **Phase** | [How far a layer is](/concepts/life-of-a-layer#phase): waiting, loading, open, failed or closed |
+| **Phase** | [How far a layer is](/concepts/life-of-a-layer#phase): waiting (`"queued"`), loading (`"pending"`), open (`"active"`), failed (`"error"`) or closed (`"dismissed"`) |
 | **Provider** | Gives the client to all components inside of it |
 | **Queue** | The line of layers that [wait for their turn](/guides/one-at-a-time) |
 | **Register** | [A type of TypeScript](/concepts/keys-and-types#one-type-for-all-errors) that your app extends (“augments”) to name its own class of errors |

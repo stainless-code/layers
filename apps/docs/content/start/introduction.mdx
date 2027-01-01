@@ -20,7 +20,15 @@ const ok = await confirm.open({ title: "Delete this project?" });
 
 The dialog opens, somebody answers, and the next line has the answer. It works from a button, a store, a route or a request, because this line needs no component around it.
 
-A **layer** is anything that appears on top of your page: a dialog, a drawer, a toast, a sheet. Layers keeps track of what is open, what waits, and who gets which answer. Your components draw it.
+A **layer** is anything that comes and goes on top of your page: a dialog, a drawer, a toast, a running upload. Such a thing belongs to no single component. So a line of code opens it, and then the line goes on, waits for the answer, or keeps changing what is open. Layers keeps track of what is open, what waits, and who gets which answer. Your components draw it.
+
+## What it knows, and what it doesn’t
+
+- **It doesn’t know what a layer looks like.** It keeps what you gave it, and which line waits. [One question with five looks](/cases#faces).
+- **Any code can answer.** The dialog, another file or a test can [answer, change or close](/guides/open-from-anywhere) what is open.
+- **Closing is an answer.** What you close it with goes to the line that waits.
+- **It has no clock.** A [toast](/examples/toast) that goes by itself brings its own timer.
+- **A reload clears everything.** What is open lives in memory. To bring something back, [open it from your state](/guides/open-from-state).
 
 ## You choose three things
 
@@ -55,6 +63,8 @@ export const confirm = layerOptions({
   component: ConfirmDialog,
 });
 ```
+
+The attribute `open` keeps this short. In your app, `showModal()` also takes care of the focus and of Escape: see [the dialog element](/ui/dialog-element).
 
 Your editor knows both ends: a missing title is an error where you ask, a wrong answer is an error in the dialog.
 

@@ -10,7 +10,7 @@ import withLayers from "../../examples/home/react/with-layers.tsx?raw";
 import { product } from "../product.ts";
 import sizes from "../sizes.json";
 import PageLayout from "../components/blume/PageLayout.astro";
-import { asks, choices, facts, steps, ways } from "./_home/content.ts";
+import { asks, choices, facts, steps, truths, ways } from "./_home/content.ts";
 import Install from "./_home/Install.astro";
 import { share } from "./_signature/index.ts";
 import Stage from "./_signature/Stage.astro";
@@ -86,6 +86,21 @@ const codeThemes = {
           ))
         }
       </div>
+    </section>
+
+    <section>
+      <h2>It holds them, you draw them</h2>
+      <ul class="plates">
+        {
+          truths.map(({ title: truth, text, href, link }) => (
+            <li class="sc-plate">
+              <h3>{truth}</h3>
+              <p>{text}</p>
+              <a href={contentHref(href)}>{link}</a>
+            </li>
+          ))
+        }
+      </ul>
     </section>
 
     <section>
