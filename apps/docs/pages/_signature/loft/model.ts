@@ -78,8 +78,8 @@ export const buildLoft = async (fonts: {
   const group = new THREE.Group();
   const pale = (options: Parameters<typeof steel>[0] = {}) =>
     steel({
-      color: "#d2d0ca",
-      metalness: 0.94,
+      color: "#b9b7b1",
+      metalness: 1,
       roughness: 0.36,
       scale: 1,
       ...options,
@@ -163,7 +163,7 @@ export const buildLoft = async (fonts: {
   add(
     mesh(
       plate(strip.width + 0.5, DECK - 0.25, 0.1, 0.2, 0.03),
-      steel({ color: "#fbf9f3", metalness: 0.45, scale: 1 / 20 }),
+      steel({ color: "#e6e4de", metalness: 0.75, scale: 1 / 20 }),
     ),
     0,
     -DECK / 2,
@@ -178,8 +178,8 @@ export const buildLoft = async (fonts: {
 
   // Four posts, a gallery where the loft begins, and a wide head for the lines.
   await breathe();
-  const post = pale({ color: "#d9d7d1", scale: 1 / 9 });
-  const thin = pale({ color: "#c6c4be" });
+  const post = pale({ color: "#bcbab4", scale: 0.4, turned: true });
+  const thin = pale({ color: "#a3a19b" });
   for (const x of [-HALF, HALF]) {
     for (const z of [-POST, POST]) {
       add(block(0.95, TOP, 0.95, post), x, TOP / 2, z);
@@ -188,7 +188,7 @@ export const buildLoft = async (fonts: {
     add(block(0.45, 0.45, POST * 2, thin), x, SIZE.loft, 0);
   }
   add(block(HALF * 2, 0.45, 0.45, thin), 0, SIZE.loft, -POST);
-  const beam = pale({ color: "#dcdad4", scale: 1 / 20 });
+  const beam = pale({ color: "#d0cec8", scale: 0.5 });
   for (const z of [-POST, POST])
     add(block(ARM * 2, 1.35, 0.8, beam, 0.1), 0, TOP + 0.4, z);
   for (const z of [-2, 2])
@@ -231,8 +231,8 @@ export const buildLoft = async (fonts: {
     mesh(
       plate(WIDE, QUESTION, 0.8, 0.5, 0.13),
       steel({
-        color: "#f6f4ee",
-        metalness: 0.62,
+        color: "#e2e0da",
+        metalness: 0.8,
         roughness: 0.38,
         scale: 1 / 16,
       }),
@@ -303,7 +303,7 @@ export const buildLoft = async (fonts: {
   /** An arch with bars: the way in is closed. */
   const gate = new THREE.Group();
   {
-    const metal = steel({ color: "#dddbd5", roughness: 0.34, scale: 1 });
+    const metal = steel({ color: "#b5b3ad", roughness: 0.34, scale: 1 });
     const radius = 4.5;
     const foot = -9.9;
     const spring = -radius - 0.5;
@@ -393,7 +393,7 @@ export const buildLoft = async (fonts: {
     const wheels = ends.map((place) => {
       const made = mesh(
         wheel.clone(),
-        steel({ color: "#efede7", roughness: 0.3, scale: 1 }),
+        steel({ color: "#c9c7c1", roughness: 0.3, scale: 0.25 }),
       );
       add(made, place, WHEEL.y, z);
       for (const face of [-1, 1])
@@ -428,7 +428,7 @@ export const buildLoft = async (fonts: {
           SLAB - 0.1,
           3.2,
           steel({
-            color: place % 2 ? "#bdbbb5" : "#d6d4ce",
+            color: place % 2 ? "#94928c" : "#bfbdb7",
             roughness: 0.34,
             scale: 1,
           }),

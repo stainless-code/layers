@@ -20,6 +20,8 @@ const box = [
   `--foot-left: ${foot.left.toFixed(4)}`,
   `--foot-right: ${foot.right.toFixed(4)}`,
   `--foot-end: ${foot.bottom.toFixed(4)}`,
+  `--arms-left: ${arms.left.toFixed(4)}`,
+  `--arms-right: ${arms.right.toFixed(4)}`,
   `--arms-top: ${arms.top.toFixed(4)}`,
   `--arms-end: ${arms.bottom.toFixed(4)}`,
 ].join(";");
@@ -154,27 +156,38 @@ const box = [
     grid-area: 1 / 3 / 4 / 4;
   }
 
-  /* Its foot stands between the words and the panel. The arms reach over both, above them:
-     the weights end above the question and above the lines of code. */
+  /* Its foot stands between the words and the panel, and its arms reach over both, above
+     them. Where the window is tall enough, all of it stands above them, and is larger. */
   .box {
     --top: 4rem;
     --from: calc(var(--edge) + var(--text) + 1rem);
     --to: calc(100cqw - var(--edge) - var(--panel) - 1.5rem);
-    --width: min(
+    --middle: calc((var(--from) + var(--to)) / 2);
+    --foot-middle: calc((var(--foot-left) + var(--foot-right)) / 2);
+    --high: calc((var(--foot-end) - var(--arms-top)) / var(--aspect));
+    /* What is left above the words and the panel. */
+    --above: calc(100cqh - var(--top) - 25.5rem);
+    --between: min(
       (var(--to) - var(--from)) / (var(--foot-right) - var(--foot-left)),
-      (100cqh - var(--top) - 7.5rem) * var(--aspect) /
-        (var(--foot-end) - var(--arms-top)),
+      (100cqh - var(--top) - 7.5rem) / var(--high),
       (100cqh - var(--top) - 23.5rem) * var(--aspect) /
         (var(--arms-end) - var(--arms-top))
     );
+    /* Right of the maker's plate. */
+    --over: min(
+      var(--above) / var(--high),
+      (var(--middle) - var(--edge) - 13.5rem) /
+        (var(--foot-middle) - var(--arms-left)),
+      (100cqw - var(--middle) - 1.5rem) /
+        (var(--arms-right) - var(--foot-middle))
+    );
+    --width: max(var(--between), var(--over));
     position: absolute;
     top: calc(
-      var(--top) - var(--arms-top) * var(--width) / var(--aspect)
+      var(--top) - var(--arms-top) * var(--width) / var(--aspect) +
+        max(0px, (var(--above) - var(--high) * var(--width)) / 2)
     );
-    left: calc(
-      (var(--from) + var(--to)) / 2 - (var(--foot-left) + var(--foot-right)) /
-        2 * var(--width)
-    );
+    left: calc(var(--middle) - var(--foot-middle) * var(--width));
     width: var(--width);
     aspect-ratio: var(--aspect);
   }

@@ -36,7 +36,7 @@ export const ASPECT = 1.34;
 const AWAY = 150;
 const TURN = 0.4;
 const RISE = 0.2;
-const AT: Point = [0, 16.6, 0];
+const AT: Point = [0, 15.7, 0];
 export const HOME: View = {
   eye: [
     AWAY * Math.cos(RISE) * Math.sin(TURN),
@@ -44,7 +44,7 @@ export const HOME: View = {
     AWAY * Math.cos(RISE) * Math.cos(TURN),
   ],
   at: AT,
-  fov: 17.2,
+  fov: 18.4,
 };
 
 const minus = (a: Point, b: Point): Point => [

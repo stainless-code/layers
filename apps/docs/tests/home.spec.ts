@@ -146,6 +146,11 @@ test("nothing covers the object, at any width", async ({ page }) => {
     [1280, 1000],
     [1366, 768],
     [1440, 900],
+    [1440, 1100],
+    [1440, 1600],
+    [1280, 1400],
+    [820, 1180],
+    [390, 1200],
     [1680, 1050],
     [1920, 1080],
     [2560, 1100],
@@ -156,6 +161,9 @@ test("nothing covers the object, at any width", async ({ page }) => {
     const places = OUTLINE.map((point) => project(HOME, ASPECT, point));
     const found = await page.evaluate((outline) => {
       const box = document.querySelector("[data-box]")!.getBoundingClientRect();
+      const screen = document
+        .querySelector("[data-stage]")!
+        .getBoundingClientRect();
       const others = [
         ...document.querySelectorAll(
           ".desk > *, .words > *, .start > *, .maker, header a, header button",
@@ -194,10 +202,22 @@ test("nothing covers the object, at any width", async ({ page }) => {
           )
           .map(({ name }) => String(name)),
         outside: points.some(({ x }) => x < 0 || x > innerWidth),
+        // The edges of the canvas and of the first screen cut what goes over them.
+        cut: points.some(
+          ({ x, y }) =>
+            x < box.left ||
+            x > box.right ||
+            y < Math.max(box.top, screen.top) ||
+            y > Math.min(box.bottom, screen.bottom),
+        ),
+        aspect: box.width / box.height,
         scrolls: document.documentElement.scrollWidth > innerWidth,
       };
     }, places);
     if (found.covered.length > 0) problems.push(`${at}: ${found.covered}`);
+    if (found.cut) problems.push(`${at}: cut off`);
+    if (Math.abs(found.aspect - ASPECT) > 0.01)
+      problems.push(`${at}: the box has another shape than the picture`);
     if (found.outside) problems.push(`${at}: outside of the window`);
     if (found.scrolls) problems.push(`${at}: wider than the window`);
     if (found.width < Math.min(width, 440) * 0.9)

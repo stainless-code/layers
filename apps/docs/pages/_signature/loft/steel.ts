@@ -24,7 +24,7 @@ const brushed = (use: "surface" | "color"): THREE.CanvasTexture => {
     const tone = Math.trunc(
       isColor ? (random() < 0.5 ? 110 : 255) : random() * 255,
     );
-    const alpha = isColor ? 0.02 + random() * 0.06 : 0.05 + random() * 0.16;
+    const alpha = isColor ? 0.03 + random() * 0.11 : 0.05 + random() * 0.16;
     context.fillStyle = `rgba(${tone},${tone},${tone},${alpha})`;
     const [x, y, length] = [
       random() * 1024,

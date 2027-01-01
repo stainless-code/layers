@@ -40,7 +40,7 @@ const ours: Stand = {
   percent: 35,
 };
 /** The first and the last view. There is a picture of it, see `Story.astro`. */
-const START: View = { ...HOME, fov: 18 };
+const START: View = { ...HOME, fov: 18.9 };
 
 export const TOUR = {
   start: { stand: ours, view: START },

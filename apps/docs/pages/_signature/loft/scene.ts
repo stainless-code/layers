@@ -78,6 +78,21 @@ export const openFrame = async (
   });
   sun.position.set(-13, 66, 26);
   const paper = new THREE.ShadowMaterial({ opacity: 0.36 });
+  // The shadow is gone before the canvas ends, so that no edge cuts it.
+  paper.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec2 onGround;\nvoid main() {")
+      .replace(
+        "#include <fog_vertex>",
+        "#include <fog_vertex>\nonGround = (modelMatrix * vec4(position, 1.0)).xz;",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", "varying vec2 onGround;\nvoid main() {")
+      .replace(
+        "opacity * ( 1.0 - getShadowMask() )",
+        "opacity * (1.0 - getShadowMask()) * (1.0 - smoothstep(13.0, 27.0, length(onGround)))",
+      );
+  };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), paper);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = SIZE.floor;
@@ -135,8 +150,8 @@ export const openFrame = async (
   };
   const light = (): void => {
     const isDark = document.documentElement.dataset.theme === "dark";
-    scene.environmentIntensity = isDark ? 0.5 : 0.92;
-    sun.intensity = isDark ? 0.7 : 1.5;
+    scene.environmentIntensity = isDark ? 0.52 : 0.9;
+    sun.intensity = isDark ? 0.8 : 1.7;
     paper.opacity = isDark ? 0.55 : 0.14;
     ask();
   };
