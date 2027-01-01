@@ -11,6 +11,7 @@
     "check:reference": "bun scripts/check-reference.ts",
     "dev": "blume dev",
     "examples": "bun scripts/examples.ts && bun scripts/package-texts.ts",
+    "pictures": "bun pages/_signature/loft/pictures.ts",
     "preview": "blume preview",
     "sizes": "bun scripts/sizes.ts",
     "test": "bun test pages scripts",
@@ -30,6 +31,7 @@
     "@playwright/test": "1.65.2",
     "@types/react": "19.2.17",
     "@types/react-dom": "19.2.3",
-    "@types/three": "0.187.0"
+    "@types/three": "0.187.0",
+    "sharp": "0.35.6"
   }
 }

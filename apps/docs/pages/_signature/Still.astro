@@ -1,92 +1,39 @@
 ---
 /**
- * The object of the home page with one scene on it, as it is before anybody touches it.
- * `Stage.astro` brings it to life. On its own it is a picture.
+ * A picture of the object as the page opens. It stands there until the object in 3D has
+ * been drawn, and stays where a browser can't draw it. Its box is the one of the canvas,
+ * so the change can't be seen. `bun run pictures` makes the files.
  */
-import { bodyPath, answerPath } from "../../components/brand/drawings.ts";
-import type { Scene } from "../_home/scenes.ts";
+import dark from "./loft/still-dark.webp";
+import light from "./loft/still-light.webp";
 
-interface Props {
-  scene: Scene;
-  /** Which lines wait for an answer, with their question on the screen. */
-  open?: readonly number[];
-  /** A picture next to a text that says the same. */
-  decorative?: boolean;
-}
-
-const { scene, open = [0], decorative = false } = Astro.props;
+/** The browser asks for its picture before it has read the styles. */
+const early = [
+  [light, "light"],
+  [dark, "dark"],
+] as const;
 ---
 
-<div
-  aria-hidden={decorative ? "true" : undefined}
-  class="slab"
-  data-scene={scene.id}
-  data-slab
-  inert={decorative}
->
-  {
-    Array.from({ length: 10 }, (_, index) => (
-      <i class="edge" style={`--slice: ${10 - index}`} />
-    ))
-  }
-  <div class="face">
-    <i class="screw"></i><i class="screw"></i><i class="screw"></i><i
-      class="screw"></i>
-    <p aria-hidden="true" class="name">
-      <svg viewBox="4 4 40 40">
-        <path d={bodyPath("layers")}></path>
-        <path d={answerPath("layers")}></path>
-      </svg>
-      Layers
-    </p>
-    <div class="code" data-lines>
-      {
-        scene.lines.map(({ ask, code, file }, index) => (
-          <button
-            class="line"
-            data-is={open.includes(index) ? "waiting" : "idle"}
-            data-line={index}
-            disabled={!ask}
-            type="button"
-          >
-            <span class="file">{file}</span>
-            <code>{code}</code>
-            <span class="state">{open.includes(index) ? "waiting" : "run"}</span>
-          </button>
-        ))
-      }
-    </div>
-    <div aria-hidden="true" class="channels" data-channels>
-      {
-        scene.lines.map((_, index) => (
-          <i data-is={open.includes(index) ? "waiting" : "idle"} />
-        ))
-      }
-    </div>
-    <div class="screen" data-screen>
-      <i class="bar"></i>
-      {
-        open.map((index) => {
-          const ask = scene.lines[index]!.ask!;
-          return (
-            <div class="card" data-line={index} data-still>
-              <p class="title">{ask.title}</p>
-              {ask.text && <p class="text">{ask.text}</p>}
-              <div class="answers">
-                {ask.answers.map(({ label, main }) => (
-                  <button class:list={[main && "main"]} type="button">
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })
-      }
-    </div>
-  </div>
-</div>
+{
+  early.map(([{ src }, theme]) => (
+    <link
+      as="image"
+      href={src}
+      media={`(prefers-color-scheme: ${theme})`}
+      rel="preload"
+    />
+  ))
+}
+<div aria-hidden="true" class="still" data-still></div>
 
-<style is:global>
-  @import "./placeholder/slab.css";
+<style>
+  .still {
+    position: absolute;
+    inset: 0;
+    background: url("./loft/still-light.webp") center / 100% 100% no-repeat;
+  }
+
+  :global(:root[data-theme="dark"]) .still {
+    background-image: url("./loft/still-dark.webp");
+  }
 </style>

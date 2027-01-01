@@ -12,14 +12,13 @@ import sizes from "../sizes.json";
 import PageLayout from "../components/blume/PageLayout.astro";
 import { asks, choices, facts, steps, ways } from "./_home/content.ts";
 import Install from "./_home/Install.astro";
-import { scenes } from "./_home/scenes.ts";
 import { share } from "./_signature/index.ts";
 import Stage from "./_signature/Stage.astro";
 
 const { config } = data;
 // The server sends /layers to /layers/. Every other address has no slash at the end.
 const homeUrl = `${config.site}${import.meta.env.BASE_URL.replace(/\/?$/, "/")}`;
-const headline = ["Can my code", "wait for an answer?"];
+const headline = ["Can I open it", "from here?"];
 /** For search results: what kind of tool it is. A shared link asks the question. */
 const title = "Layers: open a dialog and await the answer";
 const docs = contentHref("/start/introduction");
@@ -46,7 +45,7 @@ const codeThemes = {
   ogImage={share.home.src}
   ogImageAlt={share.home.alt}
   ogImageSize={{ width: share.home.width, height: share.home.height }}
-  ogTitle={`Layers: ${headline.join(" ").replace(/^C/, "c")}`}
+  ogTitle={`Layers: ${headline.join(" ").replace(/^C/u, "c")}`}
   page={{ description: config.description, route: "/", title }}
   searchEnabled={config.search.enabled}
   site={{ description: config.description, title: config.title }}
@@ -54,16 +53,16 @@ const codeThemes = {
   themeMode={config.theme.mode}
   x={config.x}
 >
-  <Stage scenes={scenes}>
+  <Stage>
     <h1 class="headline">{headline[0]} <span>{headline[1]}</span></h1>
     <p class="lead">
-      Layers opens dialogs, drawers and toasts from any line of your code, and
-      brings the answer back to that line.
+      Yes, from any line of your code. Layers keeps it until it’s done, whether
+      it’s a dialog, a toast or an upload that still runs.
     </p>
     <p class="works">
       For React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine.
     </p>
-    <div class="go">
+    <div class="go" slot="start">
       <Install />
       <a class="sc-key" href={docs}>Read the docs</a>
     </div>
@@ -180,7 +179,6 @@ const codeThemes = {
 
 <style>
   .headline {
-    max-width: 11.5ch;
     margin: 0;
     font-size: clamp(min(2.875rem, 13.5vw), min(5vw, 8.8svh), 5.75rem);
     font-weight: 800;

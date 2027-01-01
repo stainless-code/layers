@@ -1,8 +1,23 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
+import { ASPECT, HOME, project } from "../pages/_signature/loft/layout";
 import { product } from "../product";
+import {
+  anyGraphics,
+  atRest,
+  contextsOf,
+  drawsOf,
+  noGraphics,
+  OUTLINE,
+  watchGraphics,
+} from "./object";
 
-test.beforeEach(({ page }) => page.goto(`${product.base}/`));
+const home = `${product.base}/`;
+const stateOf = (page: Page, file: string) =>
+  page.getByRole("button", { name: new RegExp(`^${file}`, "u") }).locator("em");
+const key = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
 
 for (const [name, viewport] of [
   ["desktop", { width: 1440, height: 900 }],
@@ -11,42 +26,305 @@ for (const [name, viewport] of [
   test.describe(name, () => {
     test.use({ viewport });
 
-    test("each answer goes back to its line", async ({ page }) => {
-      const stage = page.getByRole("region", { name: "Try it on this page" });
-      await stage.getByRole("button", { name: "Several at once" }).click();
-      const got = stage.locator("[data-got]");
-      for (const [answer, value, file] of [
-        ["Stay", "false", "router.ts"],
-        ["Edit", '"edit"', "share.ts"],
-        ["Keep them", "false", "files.ts"],
-      ] as const) {
-        await stage.getByRole("button", { name: answer, exact: true }).click();
-        await expect(got).toContainText(value);
-        await expect(got).toContainText(file);
-      }
+    test("each answer goes back to its line, and then the next one asks", async ({
+      page,
+    }) => {
+      await page.addInitScript(noGraphics);
+      await page.goto(home);
+      await expect(stateOf(page, "session.ts")).toHaveText("in line");
+      await key(page, "Keep").click();
+      await expect(stateOf(page, "files.ts")).toHaveText("= false");
+      await expect(page.locator("[data-big]")).toHaveText("Who is it?");
+      await key(page, "I’m Ada").click();
+      await expect(stateOf(page, "session.ts")).toHaveText('= "Ada"');
+      await expect(stateOf(page, "files.ts")).toHaveText("= false");
+      await expect(page.locator("[data-big]")).toHaveText("Run a line");
     });
   });
 }
 
-test("plays one question on its own, then waits", async ({ page }) => {
-  const got = page.locator("[data-got]");
-  await expect(got).toContainText("files.ts waits");
-  await expect(got).toContainText("true", { timeout: 5000 });
-  await expect(
-    page.getByRole("dialog", { name: "What may Ada do?" }),
-  ).toBeVisible({ timeout: 5000 });
+test("one goes by itself, one changes, and the question stays", async ({
+  page,
+}) => {
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  const upload = stateOf(page, "upload.ts");
+  // Any line starts the clocks. This one is open already.
+  await page.getByRole("button", { name: /^files\.ts/u }).click();
+  await expect(upload).not.toHaveText("35 %");
+  await expect(stateOf(page, "save.ts")).toHaveText("open");
+  await expect(stateOf(page, "save.ts")).toHaveText("run", { timeout: 8000 });
+  await expect(page.locator("[data-seen]")).toHaveText(
+    "Open: remove, upload. In line: login.",
+  );
+  await expect(stateOf(page, "files.ts")).toHaveText("waits");
+  await key(page, "Stop upload").click();
+  await expect(upload).toHaveText("run");
+  await upload.click();
+  await expect(upload).toHaveText(/^[1-9] %$/u);
 });
 
-test("a line runs from the keyboard, and Escape comes back to it", async ({
+test("with less motion, nothing changes before you press something", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
-  const line = page.getByRole("button", { name: /^router\.ts/u });
-  await line.focus();
+  await page.goto(home);
+  await page.waitForTimeout(6500);
+  await expect(stateOf(page, "save.ts")).toHaveText("open");
+  await expect(stateOf(page, "upload.ts")).toHaveText("35 %");
+  await expect(stateOf(page, "files.ts")).toHaveText("waits");
+});
+
+test("the keyboard gives every answer, and keeps its place", async ({
+  page,
+}) => {
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  const status = page.getByRole("status").first();
+  await key(page, "Stop upload").press("Enter");
+  await expect(key(page, "Delete")).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Stay" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(line).toBeFocused();
-  await expect(page.locator("[data-got]")).toContainText("false");
+  await expect(status).toContainText("files.ts got true.");
+  await expect(status).toContainText("Who is it? session.ts waits.");
+  await expect(key(page, "I’m Ada")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText('session.ts got "Ada".');
+  await expect(key(page, "Start again")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(stateOf(page, "session.ts")).toHaveText("in line");
+});
+
+test("says what is open without a script", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(home);
+  await expect(page.locator("[data-still]")).toBeVisible();
+  await expect(page.getByText("Open: saved, remove, upload.")).toBeVisible();
+  await expect(page.locator("[data-yes]")).toBeHidden();
+  await context.close();
+});
+
+test("without graphics, the picture stays as long as it is true, and then words come", async ({
+  page,
+}) => {
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  await page.waitForLoadState("networkidle");
+  const facts = page.locator(".facts");
+  await expect(page.locator("[data-still]")).toBeVisible();
+  await key(page, "Delete").click();
+  await expect(page.locator("[data-still]")).toBeHidden();
+  const question = facts.getByRole("listitem").filter({ hasText: "3 files" });
+  await expect(question).toContainText("up in the loft");
+  await expect(
+    facts.getByRole("listitem").filter({ hasText: "Sign in" }),
+  ).toContainText("down over the page");
+  await expect(facts).toContainText("const ok = true");
+  await expect(facts).toBeInViewport({ ratio: 0.9 });
+  await key(page, "Start again").click();
+  await expect(facts).toContainText("const ok = await remove.open()");
+});
+
+test("nothing covers the object, at any width", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(noGraphics);
+  await page.goto(`${product.base}/`);
+  await page.evaluate(() => document.fonts.ready);
+  const problems: string[] = [];
+  for (const [width, height] of [
+    [320, 568],
+    [360, 740],
+    [390, 844],
+    [430, 932],
+    [600, 900],
+    [768, 1024],
+    [1024, 768],
+    [1180, 820],
+    [1279, 800],
+    [1280, 720],
+    [1280, 1000],
+    [1366, 768],
+    [1440, 900],
+    [1680, 1050],
+    [1920, 1080],
+    [2560, 1100],
+    [2560, 1440],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const at = `${width}x${height}`;
+    const places = OUTLINE.map((point) => project(HOME, ASPECT, point));
+    const found = await page.evaluate((outline) => {
+      const box = document.querySelector("[data-box]")!.getBoundingClientRect();
+      const others = [
+        ...document.querySelectorAll(
+          ".desk > *, .words > *, .start > *, .maker, header a, header button",
+        ),
+      ]
+        .flatMap((other) => {
+          // A heading is as wide as its letters, not as its place.
+          const areas = [other, ...other.querySelectorAll("*")]
+            .flatMap(({ childNodes }) => [...childNodes])
+            .filter(({ nodeType }) => nodeType === Node.TEXT_NODE)
+            .flatMap((text) => {
+              const letters = document.createRange();
+              letters.selectNode(text);
+              return [...letters.getClientRects()];
+            });
+          if (!other.matches("h1")) areas.push(other.getBoundingClientRect());
+          const name = other.className || other.tagName;
+          return areas.map((area) => ({ area, name }));
+        })
+        .filter(({ area }) => area.width > 2);
+      const points = outline.map(({ x, y }) => ({
+        x: box.left + x * box.width,
+        y: box.top + y * box.height,
+      }));
+      return {
+        width: box.width,
+        covered: others
+          .filter(({ area }) =>
+            points.some(
+              ({ x, y }) =>
+                x > area.left &&
+                x < area.right &&
+                y > area.top &&
+                y < area.bottom,
+            ),
+          )
+          .map(({ name }) => String(name)),
+        outside: points.some(({ x }) => x < 0 || x > innerWidth),
+        scrolls: document.documentElement.scrollWidth > innerWidth,
+      };
+    }, places);
+    if (found.covered.length > 0) problems.push(`${at}: ${found.covered}`);
+    if (found.outside) problems.push(`${at}: outside of the window`);
+    if (found.scrolls) problems.push(`${at}: wider than the window`);
+    if (found.width < Math.min(width, 440) * 0.9)
+      problems.push(`${at}: only ${found.width} wide`);
+  }
+  expect(problems).toEqual([]);
+});
+
+/**
+ * With the object in 3D. Where the processor draws it, a single picture can take seconds, so
+ * the window is small and each step has time.
+ */
+const openDrawn = async (page: Page): Promise<void> => {
+  page.setDefaultTimeout(30_000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(anyGraphics);
+  await page.addInitScript(watchGraphics);
+  await page.goto(home);
+  await expect(page.locator("[data-stage]")).toHaveAttribute(
+    "data-shows",
+    "frame",
+    { timeout: 60_000 },
+  );
+};
+
+test("an answer moves the object, and a line that is open already doesn't", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const problems: string[] = [];
+  page.on("pageerror", ({ message }) => problems.push(message));
+  await openDrawn(page);
+  await expect(page.locator("[data-still]")).toBeHidden({ timeout: 30_000 });
+  const canvas = page.locator("[data-stage] canvas");
+  const picture = async () => {
+    await atRest(page);
+    // Away from the header, always at the same place.
+    await page.evaluate(() => scrollTo({ top: 260, behavior: "instant" }));
+    return canvas.screenshot();
+  };
+  // The upload would change the picture all the time.
+  await key(page, "Stop upload").click();
+  await expect(stateOf(page, "upload.ts")).toHaveText("run");
+  await expect(stateOf(page, "save.ts")).toHaveText("run", { timeout: 30_000 });
+  const before = await picture();
+  await page.getByRole("button", { name: /^files\.ts/u }).click();
+  expect((await picture()).equals(before), "open already").toBe(true);
+  await key(page, "Delete").click();
+  await expect(page.locator("[data-big]")).toHaveText("Who is it?");
+  expect((await picture()).equals(before), "answered").toBe(false);
+  expect(problems).toEqual([]);
+});
+
+test("nothing is drawn out of sight", async ({ page }) => {
+  test.setTimeout(180_000);
+  await openDrawn(page);
+  await page.evaluate(() => scrollTo({ top: 3000, behavior: "instant" }));
+  await page.waitForTimeout(800);
+  const draws = await drawsOf(page);
+  await page.waitForTimeout(1500);
+  expect(await drawsOf(page), "out of sight").toBe(draws);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect
+    .poll(() => drawsOf(page), { timeout: 20_000 })
+    .toBeGreaterThan(draws);
+});
+
+test("everything is given back when you leave the page", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openDrawn(page);
+  expect((await contextsOf(page)).alive).toBe(1);
+  await page.getByRole("link", { name: "Read the docs" }).first().click();
+  await expect(page).toHaveURL(/introduction$/u);
+  await expect.poll(async () => (await contextsOf(page)).alive).toBe(0);
+});
+
+test("a key that is pressed before the script arrives still counts", async ({
+  page,
+}) => {
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.addInitScript(noGraphics);
+  await page.route(/Stage\.astro.*\.js$/u, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(home, { waitUntil: "commit" });
+  await key(page, "Keep").click();
+  await expect(stateOf(page, "files.ts")).toHaveText("waits");
+  release();
+  await expect(stateOf(page, "files.ts")).toHaveText("= false");
+});
+
+test("the focus goes down the page on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  const heights = await page
+    .locator("[data-stage] :is(a, button):visible")
+    .evaluateAll((all) =>
+      all.map((one) => Math.round(one.getBoundingClientRect().top / 8)),
+    );
+  expect(heights.length).toBeGreaterThan(8);
+  expect(heights).toEqual(heights.toSorted((a, b) => a - b));
+});
+
+test("a screen reader hears the question first, and where each thing hangs", async ({
+  page,
+}) => {
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  const stage = page.locator("[data-stage]");
+  const text = (await stage.innerText()).replaceAll(/\s+/gu, " ");
+  expect(text.indexOf("Can I open it")).toBeLessThan(
+    text.indexOf("a tall steel frame"),
+  );
+  await expect(stage.locator("[data-piece]")).toHaveText([
+    /Saved\s+down over the page/u,
+    /Delete 3 files\?\s+down over the page/u,
+    /35 percent\s+down over the page/u,
+    /Sign in\s+ready, in line/u,
+  ]);
+  await expect(
+    page.getByRole("button", {
+      name: "save.ts Opens it and goes on saved.open() open",
+    }),
+  ).toBeVisible();
 });
