@@ -6,12 +6,12 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { compare } from "../pages/_changelog/releases";
 import { asks, choices, facts, steps, ways } from "../pages/_home/content";
 import { parts, STATES } from "../pages/_roadmap/parts";
 import type { State } from "../pages/_roadmap/parts";
 import { product } from "../product";
 import sizes from "../sizes.json";
-import { newestFirst } from "./releases";
 
 const HOME = product.site + product.base;
 const app = join(import.meta.dirname, "..");
@@ -81,7 +81,7 @@ const releases = readdirSync(join(app, "content/changelog"))
     };
     return { ...changelog, day: String(date).slice(0, 10), description };
   })
-  .toSorted(newestFirst);
+  .toSorted((a, b) => compare(b.version, a.version));
 write("changelog", [
   `# ${product.name} changelog`,
   "",

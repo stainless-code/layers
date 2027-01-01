@@ -20,6 +20,20 @@ export const story = {
     "Why Layers stands in a fly loft: a fire in Vienna, an opera moved by water, and a London stage where one person could bring in a whole scene.",
 };
 
+/** What /changelog and /roadmap say about their drawings. */
+export const changelog = {
+  lead: "Every plate is a release.",
+  /** Only where you can choose. */
+  pick: "Pick the one you have, and each one after it comes down. That is what’s new for you. The number is the one of the core.",
+};
+export const roadmap = {
+  lead: "What hangs low is in Layers today. Dashed plates are ideas, and you can say which one you need.",
+  /** Only where that shows its text beside the drawing. */
+  press: "Press one to read more.",
+  /** Only while something is being made. */
+  made: "The green one is being made right now.",
+};
+
 /** For shared links. */
 export const share: { home: Picture; story: Picture } = {
   home: {
