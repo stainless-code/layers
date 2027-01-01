@@ -1,0 +1,459 @@
+---
+/**
+ * How the object came to be. It turns while you scroll. What is said about the past is in
+ * the four sources at the end.
+ */
+import { withBase } from "blume/components/islands/base-path.ts";
+
+import { ROOMS } from "./loft/tour.ts";
+
+const BRITANNICA =
+  "https://en.wikisource.org/wiki/1911_Encyclop%C3%A6dia_Britannica/Theatre";
+const SURVEY =
+  "https://www.british-history.ac.uk/survey-london/vol35/pp86-108";
+const PATENT = "https://patents.google.com/patent/US943651";
+const SAILORS =
+  "https://web.archive.org/web/2018/https://www.stolaf.edu/nbs/NBS_Dec_14/Article1/Article1.html";
+const chapters = [
+  { id: "start", name: "The fly loft" },
+  { id: "fire", name: "After a fire" },
+  { id: "water", name: "Moved by water" },
+  { id: "weight", name: "A weight instead" },
+  { id: "roof", name: "The roof goes up" },
+  { id: "nicety", name: "One person" },
+  { id: "gang", name: "Elsewhere, a gang" },
+  { id: "sailors", name: "It wasn’t the sailors" },
+  { id: "ours", name: "What we changed" },
+  { id: "end", name: "Your turn" },
+];
+const roomOf = (name: "narrow" | "wide"): string => {
+  const { width, height, x, y } = ROOMS[name];
+  const size = `min(${width * 100}cqw, ${height * ROOMS.aspect * 100}cqh)`;
+  return `--${name}: ${size}; --${name}-x: ${x * 100}%; --${name}-y: ${y * 100}%`;
+};
+---
+
+<div class="story" data-story>
+  <div class="stage">
+    <div
+      aria-hidden="true"
+      class="picture"
+      style={`${roomOf("wide")}; ${roomOf("narrow")}; --aspect: ${ROOMS.aspect}`}
+    >
+    </div>
+    <canvas aria-hidden="true"></canvas>
+    <nav aria-label="Chapters">
+      {
+        chapters.map(({ id, name }) => (
+          <a aria-label={name} data-mark href={`#${id}`}>
+            <span aria-hidden="true">{name}</span>
+          </a>
+        ))
+      }
+    </nav>
+  </div>
+
+  <section data-chapter="start" id="start">
+    <div class="open">
+      <h1>The story <span>behind the fly loft.</span></h1>
+      <p>
+        Above a theatre stage there is a second room that nobody in the seats
+        can see. A street, a forest or a sky hangs there. On a cue it comes
+        down, stays as long as the scene needs it, and goes up again.
+      </p>
+      <p class="hint">
+        <span class="still-hint">Scroll to read on.</span>
+        <span class="drawn-hint">Scroll. The loft turns with you.</span>
+      </p>
+    </div>
+  </section>
+
+  <section data-chapter="fire" id="fire">
+    <div class="sc-plate">
+      <p class="when">After a fire in Vienna</p>
+      <h2>A stage that burns</h2>
+      <p>Many theatre fires began on the stage. After the old Ring Theatre in Vienna had burned down, engineers in Austria and Germany asked how a stage should be built.</p>
+      <p>They wanted less that burns, and machines in place of so much pulling by hand.</p>
+    </div>
+  </section>
+
+  <section data-chapter="water" id="water">
+    <div class="sc-plate">
+      <p class="when">Budapest</p>
+      <blockquote>
+        <h2>“… expensive and impracticable.”</h2>
+      </blockquote>
+      <p>The first answer was water under pressure. At the opera house in Budapest, it moved the floor of the stage and everything that hung above it.</p>
+      <p>The architect Edwin O. Sachs looked back on such stages in 1911. His judgement is the line above.</p>
+    </div>
+  </section>
+
+  <section data-chapter="weight" id="weight">
+    <div class="sc-plate">
+      <p class="when">Wiesbaden</p>
+      <h2>A weight instead of a machine</h2>
+      <p>Another way was much simpler. Brandt hung a weight on the other end of the line, as heavy as the scenery. When one goes down, the other goes up, and a hand is enough to start it.</p>
+      <p>Sachs wrote that such a loft “requires the least possible manual labour”.</p>
+    </div>
+  </section>
+
+  <section data-chapter="roof" id="roof">
+    <div class="sc-plate">
+      <p class="when">London, 1899 to 1901</p>
+      <h2>The roof goes up by 20 feet</h2>
+      <p>For the Royal Opera House in Covent Garden, Sachs had the old stage taken out almost completely. The roof was raised by some 20 feet, so that whole scenes had room above the stage.</p>
+      <p>Up there he put Brandt’s weights, with about ten lines over each part of the stage.</p>
+    </div>
+  </section>
+
+  <section data-chapter="nicety" id="nicety">
+    <div class="sc-plate">
+      <p class="when">Covent Garden</p>
+      <blockquote>
+        <h2>“… every scene being counter-weighted to a nicety, so that one man can easily handle it.”</h2>
+      </blockquote>
+      <p>Everything that hung there could be worked from the stage or from the galleries above it. No other machine was needed.</p>
+      <p>After five years, an overhaul was ordered. The workers “could not find anything to do in the way of repairs”.</p>
+    </div>
+  </section>
+
+  <section data-chapter="gang" id="gang">
+    <div class="sc-plate">
+      <p class="when">New York, 1908</p>
+      <blockquote>
+        <h2>“… the muscular power of a gang of several men pulling together …”</h2>
+      </blockquote>
+      <p>That is what two inventors still saw in other theatres, for a single piece of scenery. Each rope had its own pulley, and when a play was over, the weights had to come off by hand.</p>
+      <p>So they applied for a patent for something better.</p>
+    </div>
+  </section>
+
+  <section data-chapter="sailors" id="sailors">
+    <div class="sc-plate">
+      <h2>It wasn’t the sailors</h2>
+      <p>People often say that sailors brought their ropes and knots to the theatre. It would have been a good story for this page.</p>
+      <p>Rick Boychuk, who wrote a book about these weights, looked for proof. He calls it a myth: the sailors came late, and the ropes were there before them.</p>
+    </div>
+  </section>
+
+  <section data-chapter="ours" id="ours">
+    <div class="sc-plate">
+      <h2>What we changed</h2>
+      <p>Theatres hide the loft behind walls. Ours is open, so that you see where things come from. All of its bars are steel, and some of theirs were wood.</p>
+      <p>The page at the foot is ours, and so is the plate that waits for an answer. Nobody ever asked a piece of scenery a question.</p>
+    </div>
+  </section>
+
+  <section data-chapter="end" id="end">
+    <div class="open">
+      <h2 class="large">Your turn. <span>Give a cue.</span></h2>
+      <p>
+        On the home page, four things hang in the loft. Bring one down, and
+        watch its weight.
+      </p>
+      <div class="go">
+        <a class="sc-key" href={withBase("/")}>Go to the loft</a>
+      </div>
+      <p class="sources">
+        Sources: Edwin O. Sachs in the <a href={BRITANNICA}
+          >Encyclopædia Britannica, 1911</a
+        > (Vienna, Budapest, Wiesbaden and Covent Garden), the <a href={SURVEY}
+          >Survey of London</a
+        > (the roof), <a href={PATENT}>US patent 943,651</a> (New York), and{" "}<a href={SAILORS}>Rick Boychuk</a> (the sailors).
+      </p>
+    </div>
+  </section>
+</div>
+
+<style>
+  .story {
+    --edge: max(var(--gutter), (100vw - 85rem) / 2);
+    position: relative;
+    margin-top: -4rem;
+  }
+
+  .stage {
+    container-type: size;
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    margin-bottom: -100svh;
+    overflow: clip;
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  [data-drawn] canvas {
+    visibility: visible;
+  }
+
+  [data-drawn] .picture {
+    visibility: hidden;
+  }
+
+  /* The first view of the canvas, so that one can take the place of the other. */
+  .picture {
+    position: absolute;
+    top: var(--wide-y);
+    left: var(--wide-x);
+    width: var(--wide);
+    aspect-ratio: var(--aspect);
+    background: url("./loft/story-light.webp") center / 100% 100% no-repeat;
+    transform: translate(-50%, -50%);
+  }
+
+  :global(:root[data-theme="dark"]) .picture {
+    background-image: url("./loft/story-dark.webp");
+  }
+
+  section {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 130svh;
+    padding: 6rem var(--edge);
+    pointer-events: none;
+  }
+
+  section:first-of-type,
+  section:last-of-type {
+    min-height: 100svh;
+  }
+
+  section > div {
+    width: 27rem;
+    max-width: 100%;
+    pointer-events: auto;
+  }
+
+  /* It has no card, so it stays left of the object. */
+  section > .open {
+    width: min(34rem, 35.5vw - var(--edge));
+  }
+
+  .drawn-hint,
+  [data-drawn] .still-hint {
+    display: none;
+  }
+
+  [data-drawn] .drawn-hint {
+    display: inline;
+  }
+
+  .sc-plate {
+    padding: 1.875rem 2rem;
+  }
+
+  h1,
+  .large {
+    margin: 0;
+    font-size: clamp(2.875rem, 6.2vw, 5.5rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+    text-wrap: balance;
+  }
+
+  h1 span,
+  .large span {
+    display: block;
+    color: var(--sc-ghost);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  blockquote {
+    margin: 0;
+  }
+
+  blockquote h2 {
+    font-size: 1.625rem;
+    line-height: 1.16;
+  }
+
+  p {
+    margin: 0.875rem 0 0;
+    color: var(--sc-label-strong);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  .open > p {
+    max-width: 27rem;
+    margin-top: 1.25rem;
+    font-size: 1.125rem;
+  }
+
+  .when {
+    margin: 0 0 0.375rem;
+    color: var(--blume-accent);
+    font: 700 0.9375rem var(--blume-font-mono);
+  }
+
+  .open > .hint,
+  .open > .sources {
+    color: var(--sc-label);
+    font-size: 0.875rem;
+  }
+
+  p a {
+    color: var(--sc-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--sc-ghost);
+    text-underline-offset: 0.25em;
+  }
+
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .go a {
+    padding: 0.8125rem 1.125rem;
+    font-weight: 650;
+  }
+
+  /* A notch for each chapter. */
+  nav {
+    position: absolute;
+    top: 50%;
+    right: calc(var(--gutter) / 2);
+    z-index: 1;
+    display: grid;
+    padding: 0.5rem 0;
+    border-radius: 1.25rem;
+    background: var(--sc-steel);
+    box-shadow:
+      inset 0 1px 0 var(--sc-highlight),
+      0 6px 14px -6px rgb(0 0 0 / 0.5);
+    transform: translateY(-50%);
+  }
+
+  nav a {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 1.625rem;
+  }
+
+  nav a::before {
+    content: "";
+    width: 0.875rem;
+    height: 0.375rem;
+    border-radius: 0.125rem;
+    background: var(--sc-key);
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.28),
+      0 1px 0 rgb(255 255 255 / 0.35);
+  }
+
+  nav a[data-on]::before {
+    background: #0fa389;
+  }
+
+  nav a[aria-current]::before {
+    outline: 2px solid var(--sc-ink);
+    outline-offset: 2px;
+  }
+
+  nav span {
+    position: absolute;
+    right: calc(100% + 0.625rem);
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    background: var(--sc-ink);
+    color: var(--sc-paper);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  nav a:is(:hover, :focus-visible) span {
+    opacity: 1;
+  }
+
+  @media (max-width: 68rem) {
+    .picture {
+      top: var(--narrow-y);
+      left: var(--narrow-x);
+      width: var(--narrow);
+    }
+
+    section {
+      align-items: flex-end;
+      padding-block: 58svh 3rem;
+    }
+
+    section > div,
+    section > .open {
+      width: 100%;
+    }
+
+    /* Here the text passes in front of the object, so it gets a card, too. */
+    .open {
+      padding: 1.375rem;
+      border-radius: 1.25rem;
+      background: var(--sc-plate);
+      box-shadow: var(--sc-plate-shadow);
+    }
+
+    .sc-plate {
+      padding: 1.375rem 1.375rem 1.5rem;
+    }
+
+    h2:not(.large) {
+      font-size: 1.625rem;
+    }
+
+    blockquote h2:not(.large) {
+      font-size: 1.3125rem;
+    }
+
+    nav {
+      top: 4.25rem;
+      right: 50%;
+      grid-auto-flow: column;
+      padding: 0 0.5rem;
+      transform: translateX(50%);
+    }
+
+    nav a {
+      width: 1.75rem;
+      height: 1.75rem;
+    }
+
+    nav span {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  import { startStory } from "./loft/story.ts";
+
+  let stop: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    const page = document.querySelector<HTMLElement>("[data-story]");
+    stop = page ? startStory(page) : undefined;
+  });
+  document.addEventListener("astro:before-swap", () => stop?.());
+</script>

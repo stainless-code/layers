@@ -37,7 +37,7 @@ const brands: readonly {
     ],
     links: [
       ["Brand page", contentHref("/brand")],
-      ...(story ? [[story.label, contentHref(story.href)] as const] : []),
+      [story.label, contentHref(story.href)] as const,
     ],
   },
 ];

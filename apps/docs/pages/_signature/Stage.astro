@@ -10,7 +10,6 @@ import { ASPECT, EDGES } from "./loft/layout.ts";
 import { lineOf, wordsFor } from "./loft/stand.ts";
 import Plate from "./Plate.astro";
 import Still from "./Still.astro";
-import { story } from "./index.ts";
 
 const states = (["open", "open", "open", "in line"] as const).map(
   (is): CueState => ({ is, percent: BEGUN }),
@@ -91,7 +90,7 @@ const box = [
     <p class="sr-only" data-say role="status"></p>
   </div>
   <div class="start"><slot name="start" /></div>
-  {story && <div class="maker"><Plate /></div>}
+  <div class="maker"><Plate /></div>
   <script is:inline>
     // A key that is pressed before the page is ready. `loft/stage.ts` presses it again.
     {

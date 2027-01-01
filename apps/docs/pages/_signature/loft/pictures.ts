@@ -66,6 +66,10 @@ for (const theme of ["light", "dark"] as const) {
       { route: "/", theme, width: 1000, height: 900, scale: 2 },
       "[data-box]",
     ),
+    [`story-${theme}`]: await cutOut(
+      { route: "/story", theme, width: 1440, height: 900, scale: 2 },
+      ".picture",
+    ),
   };
   for (const [name, picture] of Object.entries(files)) {
     const { size } = await sharp(picture)
@@ -112,4 +116,5 @@ const share = async (
   await page.context().close();
 };
 await share("home", ["Can I open it", "from here?"]);
+await share("story", ["The story", "behind<br>the fly loft."]);
 await browser.close();

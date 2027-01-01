@@ -1,0 +1,35 @@
+---
+/** Where the object of the home page comes from. What it is, only its folder knows. */
+import data from "blume:data";
+
+import PageLayout from "../components/blume/PageLayout.astro";
+import { share, story } from "./_signature/index.ts";
+import Story from "./_signature/Story.astro";
+
+const { config } = data;
+---
+
+<PageLayout
+  analytics={config.analytics}
+  appleIcon={config.appleIcon}
+  banner={config.banner}
+  favicon={config.favicon}
+  fontCssVars={data.fontCssVars}
+  logo={config.logo}
+  navigation={data.navigation}
+  ogImage={share.story.src}
+  ogImageAlt={share.story.alt}
+  ogImageSize={{ width: share.story.width, height: share.story.height }}
+  page={{
+    description: story.description,
+    route: story.href,
+    title: story.title,
+  }}
+  searchEnabled={config.search.enabled}
+  site={{ description: config.description, title: config.title }}
+  siteUrl={config.site}
+  themeMode={config.theme.mode}
+  x={config.x}
+>
+  <Story />
+</PageLayout>
