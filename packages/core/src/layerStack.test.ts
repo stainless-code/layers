@@ -2397,6 +2397,26 @@ describe("one question at a time", () => {
       }
   });
 
+  it("a blocker that is asked after another one can close its own layer too", async () => {
+    for (const where of ["layer", "stack"]) {
+      const stack = new LayerStack<number, string>("s");
+      const layer = stack.open({ key: ["a"], payload: 1 });
+      layer.addBlocker(async () => true);
+      const closes = async () => {
+        await stack.dismiss(layer, "own");
+        return true;
+      };
+      if (where === "layer") layer.addBlocker(closes);
+      else stack.addBlocker(closes);
+      const closed = await Promise.race([
+        stack.dismiss(layer, "first"),
+        new Promise((r) => setTimeout(r, 50, "hangs")),
+      ]);
+      expect(closed).toBe(true);
+      expect(await layer.promise.promise).toBe("own");
+    }
+  });
+
   it("an owner that lets go meanwhile asks no second question", async () => {
     const { stack, questions, whileDismissing } = setup();
     const owner = {};
