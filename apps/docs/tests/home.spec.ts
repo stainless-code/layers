@@ -226,6 +226,74 @@ test("nothing covers the object, at any width", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("without graphics, the words in the frame are whole and uncovered, at any width", async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  await page.getByRole("button", { name: /^upload\.ts/u }).click();
+  await key(page, "Delete").click();
+  await expect(page.locator("[data-stage]")).toHaveAttribute(
+    "data-shows",
+    "facts",
+  );
+  const problems: string[] = [];
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+    [600, 900],
+    [768, 1024],
+    [1024, 768],
+    [1279, 800],
+    [1280, 720],
+    [1366, 768],
+    [1440, 900],
+    [1440, 1600],
+    [1920, 1080],
+    [2560, 1440],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const found = await page.evaluate(() => {
+      const areaOf = (one: Element) => one.getBoundingClientRect();
+      const meets = (a: DOMRect, b: DOMRect) =>
+        a.left < b.right - 1 &&
+        b.left < a.right - 1 &&
+        a.top < b.bottom - 1 &&
+        b.top < a.bottom - 1;
+      const frame = document.querySelector(".facts")!;
+      const own = [...frame.querySelectorAll("ul, li, code")];
+      const parts = own.filter((one) => !one.matches("ul"));
+      const others = document.querySelectorAll(
+        ".desk > *, .words > *, .start > *, .maker, header",
+      );
+      const wrong: string[] = [];
+      for (const one of own) {
+        const area = areaOf(one);
+        for (const other of others)
+          if (meets(area, areaOf(other)))
+            wrong.push(
+              `${other.className || other.tagName} covers ${one.textContent?.trim().slice(0, 20)}`,
+            );
+        if (
+          one.scrollWidth > one.clientWidth + 1 ||
+          one.scrollHeight > one.clientHeight + 1
+        )
+          wrong.push(`${one.textContent?.trim().slice(0, 20)} doesn’t fit`);
+      }
+      parts.forEach((one, index) => {
+        for (const other of parts.slice(index + 1))
+          if (meets(areaOf(one), areaOf(other)))
+            wrong.push("two of them overlap");
+      });
+      return wrong;
+    });
+    problems.push(...found.map((problem) => `${width}x${height}: ${problem}`));
+  }
+  expect(problems).toEqual([]);
+});
+
 /**
  * With the object in 3D. Where the processor draws it, a single picture can take seconds, so
  * the window is small and each step has time.
@@ -263,7 +331,13 @@ test("an answer moves the object, and a line that is open already doesn't", asyn
   await key(page, "Stop upload").click();
   await expect(stateOf(page, "upload.ts")).toHaveText("run");
   await expect(stateOf(page, "save.ts")).toHaveText("run", { timeout: 30_000 });
-  const before = await picture();
+  // The last shadow may still fade by a shade or two.
+  let before = await picture();
+  await expect(async () => {
+    const earlier = before;
+    before = await picture();
+    expect(before.equals(earlier), "at rest").toBe(true);
+  }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: /^files\.ts/u }).click();
   expect((await picture()).equals(before), "open already").toBe(true);
   await key(page, "Delete").click();

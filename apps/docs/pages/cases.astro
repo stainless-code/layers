@@ -4,7 +4,7 @@ import { contentHref } from "blume/components/content/base-href.ts";
 
 import { version } from "../../../packages/core/package.json";
 import PageLayout from "../components/blume/PageLayout.astro";
-import { FACES, show } from "./_cases/code.ts";
+import { FACES, SHARED, show, YOURS } from "./_cases/code.ts";
 import type { FaceName } from "./_cases/code.ts";
 import { cases } from "./_cases/content.ts";
 import callerSource from "./_cases/shown/cancel-booking.ts?raw";
@@ -15,6 +15,7 @@ import drawerSource from "./_cases/shown/faces/drawer.ts?raw";
 import terminalSource from "./_cases/shown/faces/terminal.ts?raw";
 import testSource from "./_cases/shown/faces/test.ts?raw";
 import toastSource from "./_cases/shown/faces/toast.ts?raw";
+import { product } from "../product.ts";
 import { share } from "./_signature/index.ts";
 
 const { config } = data;
@@ -35,6 +36,15 @@ const callers = {
   export: show("export-invoices.ts", "a plain function", exportSource, "card.update({ done }"),
   undo: show("delete-file.ts", "waits for the click or the time", undoSource, "await undo.open"),
 };
+const sources = import.meta.glob<string>("./_cases/shown/*.ts", {
+  eager: true,
+  import: "default",
+  query: "?raw",
+});
+const shared = Object.entries(SHARED).map(([file, note]) =>
+  show(file, note, sources[`./_cases/shown/${file}`]!),
+);
+const made = { faces: "confirm", export: "card", undo: "undo" };
 const pictures: Record<FaceName, string> = {
   dialog:
     '<rect x="1" y="1" width="38" height="26" rx="3"/><rect class="thing" x="11" y="8" width="18" height="12" rx="2"/>',
@@ -94,8 +104,8 @@ const apps = {
         </p>
         <p class="real">
           What is real here: Layers {version} runs all three, and the code you
-          see is the code that runs, without its imports. The companies and the
-          server are invented, and the export is slowed down so that you can
+          see is the code that runs. <a href="#files">The files they share</a>
+          stand below. The companies and the server are invented, and the export is slowed down so that you can
           watch.
         </p>
         <noscript is:inline
@@ -205,7 +215,11 @@ const apps = {
               </div>
             )}
             <p class="job">
-              <b>Stays your job</b>
+              <b>Where <code>{made[id]}</code> comes from</b>
+              One call of createLayer makes it, in{" "}
+              <a href="#files">layers.ts</a>
+              {id === "undo" && (<>. The toast and its clock are in <a href="#files">undo-toast.ts</a></>)}.
+              <b class="next">Stays your job</b>
               {job}{" "}
               <a href={contentHref(guide.href)}>{guide.label}</a>
             </p>
@@ -213,6 +227,33 @@ const apps = {
         </section>
       ))
     }
+
+    <section aria-labelledby="files-name" class="case files-shared" id="files">
+      <div class="head">
+        <h2 id="files-name">The files they share</h2>
+        <p>
+          <b>To try it in your app</b>
+          Copy a case with the files that it imports, and call drawStack once,
+          with a stack, a place on your page and what draws one layer:
+          <code>drawStack(undo.stack, place, undoToast)</code>. With React, Vue
+          or another framework, its adapter does that, and your components take
+          the place of outlet.ts and make.ts.
+        </p>
+        <p>
+          <b>Yours already</b>
+          {YOURS.join(", ")} stand for your data, your server and your test
+          runner. <a href={`${product.repository}/tree/main/apps/docs/pages/_cases/shown`}>All files are on GitHub</a>.
+        </p>
+      </div>
+      <div class="all">
+        {shared.map(({ file, lines, note }) => (
+          <div class="code">
+            <p><b>{file}</b><span>{note}</span></p>
+            <pre aria-label={file} role="region" tabindex="0">{lines.map((line) => (<span class="l"><Fragment set:html={line || " "} /></span>))}</pre>
+          </div>
+        ))}
+      </div>
+    </section>
     <div aria-label="Running export" class="corner" role="region"></div>
   </div>
 </PageLayout>

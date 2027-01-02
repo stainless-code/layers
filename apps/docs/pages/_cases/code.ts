@@ -1,4 +1,4 @@
-/** The code beside a case: the file that runs, without its imports. */
+/** The code beside a case: the file that runs, as it is. */
 import type { Face } from "./shown/face";
 
 export interface Shown {
@@ -25,10 +25,7 @@ export const show = (
   source: string,
   mark?: string,
 ): Shown => {
-  const lines = source
-    .replace(/^(?:import [^;]*;\n)+\n?/u, "")
-    .trimEnd()
-    .split("\n");
+  const lines = source.trimEnd().split("\n");
   const marked = mark ? lines.findIndex((line) => line.includes(mark)) : -1;
   if (mark && marked === -1) throw new Error(`${file} has no "${mark}"`);
   return {
@@ -38,6 +35,22 @@ export const show = (
     ...(marked !== -1 && { marked }),
   };
 };
+
+/** What the cases import, and what each file is for. The page shows all of them. */
+export const SHARED = {
+  "layers.ts": "makes confirm, card and undo",
+  "undo-toast.ts": "the toast, and its clock",
+  "outlet.ts": "draws what is open",
+  "face.ts": "what each look is given",
+  "make.ts": "a helper of this page, and no part of Layers",
+} as const;
+/** Stand for the app around it: its data, its server and its test runner. */
+export const YOURS = [
+  "bookings.ts",
+  "folder.ts",
+  "write-csv.ts",
+  "runner.ts",
+] as const;
 
 export const FACES = {
   dialog: "Dialog",

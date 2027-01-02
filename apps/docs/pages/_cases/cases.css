@@ -72,6 +72,31 @@
     white-space: nowrap;
   }
 
+  .job .next {
+    margin-top: 0.75rem;
+  }
+  .job code,
+  .head p code {
+    font: 600 0.875em var(--blume-font-mono);
+    overflow-wrap: anywhere;
+  }
+  .head p a,
+  .top .real a {
+    color: var(--sc-ink);
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--sc-ghost);
+    text-underline-offset: 0.25em;
+  }
+  .all {
+    columns: 2;
+    column-gap: 14px;
+  }
+  .all .code {
+    margin-bottom: 14px;
+    break-inside: avoid;
+  }
+
   .acts .sc-key,
   .title .sc-key {
     font-weight: 650;
@@ -822,6 +847,9 @@
     }
     .flip .side {
       order: 0;
+    }
+    .all {
+      columns: 1;
     }
     .flip .job {
       grid-column: 1;

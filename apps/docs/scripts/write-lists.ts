@@ -6,6 +6,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { SHARED, YOURS } from "../pages/_cases/code";
 import { cases } from "../pages/_cases/content";
 import { compare } from "../pages/_changelog/releases";
 import {
@@ -106,6 +107,8 @@ write("changelog", [
   ),
 ]);
 
+const shownFile = (file: string): string =>
+  readFileSync(join(app, "pages/_cases/shown", file), "utf8").trimEnd();
 const CALLERS = {
   faces: "cancel-booking",
   export: "export-invoices",
@@ -114,7 +117,7 @@ const CALLERS = {
 write("cases", [
   `# ${product.name}: three things that come and go`,
   "",
-  `Each one runs on the page ${HOME}/cases. The code is the code that runs there, without its imports.`,
+  `Each one runs on the page ${HOME}/cases. The code is the code that runs there, and the files that it imports stand at the end.`,
   ...cases.flatMap(({ answer, guide, id, job, name, problem }) => [
     "",
     `## ${name}`,
@@ -124,13 +127,25 @@ write("cases", [
     `**With ${product.name}.** ${answer}`,
     "",
     "```ts",
-    readFileSync(join(app, `pages/_cases/shown/${CALLERS[id]}.ts`), "utf8")
-      .replace(/^(?:import [^;]*;\n)+\n?/u, "")
-      .trimEnd(),
+    shownFile(`${CALLERS[id]}.ts`),
     "```",
     "",
     `**Stays your job.** ${job} ${linkOf(guide.label, guide.href)}`,
   ]),
+  "",
+  "## The files they share",
+  "",
+  `${YOURS.join(", ")} stand for your data, your server and your test runner. To draw what is open, call \`drawStack(undo.stack, place, undoToast)\`, or use the adapter of your framework.`,
+  ...Object.entries({ ...SHARED, "faces/dialog.ts": "one look" }).flatMap(
+    ([file, note]) => [
+      "",
+      `${file}: ${note}`,
+      "",
+      "```ts",
+      shownFile(file),
+      "```",
+    ],
+  ),
 ]);
 
 write("roadmap", [

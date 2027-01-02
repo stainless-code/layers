@@ -163,6 +163,40 @@ test("each deleted file has its own line, clock and way back", async ({
   await expect(part.getByText("5 files")).toBeVisible();
 });
 
+test("the keyboard takes back one file after the other, and never loses its place", async ({
+  page,
+}) => {
+  test.setTimeout(30_000);
+  const part = await open(page, "undo");
+  const rows = part.locator(".held li");
+  const focused = () =>
+    page.evaluate(() => document.activeElement?.getAttribute("data-file"));
+  const button = (name: string) =>
+    part.getByRole("button", { name: `Delete ${name}` });
+  await button("Stair detail.dwg").press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(rows).toHaveCount(2);
+  await page.keyboard.press("Control+z");
+  await expect(button("Window list.xlsx")).toBeVisible();
+  expect(await focused()).toBe("Site photos.zip");
+  await page.keyboard.press("Control+z");
+  await expect(button("Stair detail.dwg")).toBeVisible();
+  await expect(part.getByText("5 files")).toBeVisible();
+
+  // When the time is up, the list changes again.
+  await page.keyboard.press("Enter");
+  await expect(part.locator(".server")).toContainText("deleted 1", {
+    timeout: 9000,
+  });
+  expect(await focused()).toBe("Structural report.pdf");
+
+  // A click on an empty place takes the focus away, and the key still counts here.
+  await page.keyboard.press("Enter");
+  await part.locator("h3").click();
+  await page.keyboard.press("Control+z");
+  await expect(button("Structural report.pdf")).toBeVisible();
+});
+
 test("leaving the page ends everything, and it starts again", async ({
   page,
 }) => {
@@ -188,6 +222,9 @@ test("words and code are there without a script", async ({ browser }) => {
   await page.goto(address);
   await expect(page.locator("noscript .real")).toBeVisible();
   await expect(page.getByText("await undo.open")).toBeVisible();
+  await expect(
+    page.getByText("setTimeout(() => end(false), left)"),
+  ).toBeVisible();
   await expect(page.getByText("The clock. Layers has none")).toBeVisible();
   await context.close();
 });

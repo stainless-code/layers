@@ -31,7 +31,7 @@ export const cases = [
     problem:
       "An undo needs a timer, a list of what’s pending, and a callback for each.",
     answer:
-      "One line waits for the click or for the end of the time. Delete three files, and three lines wait, each for its own.",
+      "One line waits until the toast is closed, by a click or by its clock. Delete three files, and three lines wait, each for its own.",
     job: "The clock. Layers has none: it’s in the toast, and stands still while you point at it or tab into it. Close the page before the time is up, and the server never hears of it.",
     hint: "one for each file",
     guide: { href: "/examples/toast", label: "Build a toast" },

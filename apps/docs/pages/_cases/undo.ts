@@ -1,49 +1,11 @@
 /** Delete, with a way back: each toast has its own clock, and each line its own answer. */
 import { find, isLeaving, sayAt, startList } from "./parts";
-import type { State } from "./parts";
 import { deleteFile } from "./shown/delete-file";
 import { folder, removed } from "./shown/folder";
 import { undo } from "./shown/layers";
-import type { Undo } from "./shown/layers";
 import { make, raw } from "./shown/make";
-
-/** The clock of a toast. It stands still while somebody points at it or is in it. */
-const drawToast = ({ id, payload }: State<Undo, boolean>): HTMLElement => {
-  let left = payload.time;
-  let since = performance.now();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const end = (answer: boolean): void => {
-    clearTimeout(timer);
-    void undo.dismiss(answer, { id });
-  };
-  const go = (): void => {
-    clearTimeout(timer);
-    since = performance.now();
-    timer = setTimeout(() => end(false), left);
-    element.classList.remove("held-still");
-  };
-  const stop = (): void => {
-    if (element.classList.contains("held-still")) return;
-    clearTimeout(timer);
-    left -= performance.now() - since;
-    element.classList.add("held-still");
-  };
-  const release = (): void => {
-    const isBusy =
-      element.matches(":hover") || element.contains(document.activeElement);
-    const isGone =
-      !element.isConnected || element.classList.contains("leaving");
-    if (!isBusy && !isGone) go();
-  };
-  const element = make`<section class="toast undo" role="group" aria-label="${payload.text}"><p>${payload.text}</p><button type="button" onclick=${() => end(true)}>Undo</button><i></i></section>`;
-  element.style.setProperty("--time", `${payload.time}ms`);
-  element.addEventListener("pointerenter", stop);
-  element.addEventListener("focusin", stop);
-  element.addEventListener("pointerleave", release);
-  element.addEventListener("focusout", () => setTimeout(release));
-  go();
-  return element;
-};
+import { drawStack } from "./shown/outlet";
+import { undoToast } from "./shown/undo-toast";
 
 export const startUndo = (root: HTMLElement, signal: AbortSignal): void => {
   const stage = find(".stage", root);
@@ -52,14 +14,18 @@ export const startUndo = (root: HTMLElement, signal: AbortSignal): void => {
   const status = find("[data-status]", stage);
   const say = sayAt(find("[data-caller]", root));
   const { stack } = undo;
-  const drawn = new Map<string, HTMLElement>();
 
   const reset = (): void => {
     // The lines that wait get their files back, and then nothing is missing.
     void stack.dismissAll(true);
     folder.reset();
   };
+  const buttons = (): HTMLElement[] => [
+    ...body.querySelectorAll<HTMLElement>("button"),
+  ];
   const list = (): void => {
+    const before = document.activeElement as HTMLElement | null;
+    const place = buttons().indexOf(before!);
     const files = folder.get().filter(({ isHidden }) => !isHidden);
     const gone = removed.get().length;
     const rows = files.map(
@@ -74,51 +40,54 @@ export const startUndo = (root: HTMLElement, signal: AbortSignal): void => {
       find(".title", body).append(
         make`<button type="button" class="sc-key" onclick=${reset}>Put all back</button>`,
       );
+    // Every change draws the list again. The focus stays at its file, or at its place.
+    if (place === -1) return;
+    const all = buttons();
+    const same = all.find(
+      ({ dataset }) => dataset.file === before!.dataset.file,
+    );
+    (same ?? all[Math.min(place, all.length - 1)])?.focus({
+      preventScroll: true,
+    });
   };
 
   body.addEventListener("click", ({ target }) => {
     const button = (target as Element).closest<HTMLElement>("[data-file]");
     if (!button) return;
     const name = button.dataset.file!;
-    const before = [...body.querySelectorAll("[data-file]")].indexOf(button);
+    // Safari gives a button no focus when it is clicked.
+    button.focus({ preventScroll: true });
     void deleteFile(name);
     status.textContent = `${name} deleted. You have 6 seconds to undo it.`;
-    const others = [...body.querySelectorAll<HTMLElement>("[data-file]")];
-    const next =
-      others[Math.min(before, others.length - 1)] ??
-      outlet.querySelector<HTMLElement>("button");
-    next?.focus({ preventScroll: true });
   });
-  stage.addEventListener("keydown", (event) => {
-    if (event.key !== "z" || !(event.metaKey || event.ctrlKey)) return;
-    event.preventDefault();
-    void undo.dismiss(true);
-  });
+  /** Whether the last click or focus was in this case. Then the key is meant for it. */
+  let isHere = false;
+  const notice = ({ target }: Event): void => {
+    isHere = stage.contains(target as Node);
+  };
+  document.addEventListener("pointerdown", notice, { signal });
+  document.addEventListener("focusin", notice, { signal });
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "z" || !(event.metaKey || event.ctrlKey)) return;
+      if (!isHere || stack.getSnapshot().every(isLeaving)) return;
+      event.preventDefault();
+      void undo.dismiss(true);
+    },
+    { signal },
+  );
 
   const update = (): void => {
     const layers = stack.getSnapshot();
     const open = layers.filter((layer) => !isLeaving(layer));
     const last = layers.findLast(isLeaving);
-    for (const [id, element] of drawn) {
-      if (layers.some((layer) => layer.id === id)) continue;
-      const hadFocus = element.contains(document.activeElement);
-      element.remove();
-      drawn.delete(id);
-      if (hadFocus)
-        (
-          outlet.querySelector<HTMLElement>("button") ??
-          body.querySelector<HTMLElement>("button")
-        )?.focus({ preventScroll: true });
-    }
-    for (const layer of layers) {
-      let element = drawn.get(layer.id);
-      if (!element) {
-        element = drawToast(layer);
-        drawn.set(layer.id, element);
-        outlet.append(element);
-      }
-      element.classList.toggle("leaving", isLeaving(layer));
-    }
+    // A toast that goes takes no focus with it.
+    if (outlet.querySelector(".leaving :focus"))
+      (
+        outlet.querySelector<HTMLElement>(".toast:not(.leaving) button") ??
+        buttons()[0]
+      )?.focus({ preventScroll: true });
     if (open.length > 0)
       say(open.length > 1 ? `${open.length} wait` : "waits", "waits");
     else if (last) say(`= ${String(last.response)}`, "got");
@@ -127,6 +96,7 @@ export const startUndo = (root: HTMLElement, signal: AbortSignal): void => {
   const stops = [
     folder.subscribe(list),
     removed.subscribe(list),
+    drawStack(stack, outlet, undoToast),
     stack.subscribe(update),
   ];
   signal.addEventListener("abort", () => stops.forEach((stop) => stop()));
