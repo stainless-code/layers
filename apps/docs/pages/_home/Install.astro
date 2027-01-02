@@ -65,7 +65,7 @@ const managers = PACKAGE_MANAGERS.map((manager) => ({
 
   /* Room for the longest name, so that nothing moves when another one is chosen. */
   .name {
-    min-width: calc(30ch + 1.75em);
+    min-width: calc(30ch + 1.75rem);
   }
 
   .adds::before {
@@ -75,7 +75,7 @@ const managers = PACKAGE_MANAGERS.map((manager) => ({
 
   select {
     --arrow: var(--blume-accent);
-    width: calc(var(--letters, 5) * 1ch + 1.25em);
+    width: calc(var(--letters, 5) * 1ch + 1.25rem);
     height: 2rem;
     margin-inline: 0.125rem;
     padding: 0 0 0 0.25rem;
@@ -96,7 +96,7 @@ const managers = PACKAGE_MANAGERS.map((manager) => ({
   /* Quieter than the framework, and as wide as the longest of them. */
   [data-manager] {
     --arrow: var(--sc-key-label);
-    width: calc(8ch + 1.375em);
+    width: calc(8ch + 1.375rem);
     margin-inline: 0;
     background-color: color-mix(in srgb, var(--sc-ink) 7%, transparent);
     color: inherit;

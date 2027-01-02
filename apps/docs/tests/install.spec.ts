@@ -74,6 +74,20 @@ test("each package manager, with two frameworks: shown, copied, and nothing move
             });
           }),
         );
+        // The arrow of a picker takes 13 pixels at its end, and its text begins after 4.
+        const isTight = await page
+          .locator("install-command select")
+          .evaluateAll((all) =>
+            all.some((one) => {
+              const pen = document.createElement("canvas").getContext("2d")!;
+              const { font } = getComputedStyle(one);
+              pen.font = font;
+              const { selectedOptions } = one as HTMLSelectElement;
+              const text = selectedOptions[0]!.textContent!.trim();
+              return pen.measureText(text).width + 17 > one.clientWidth;
+            }),
+          );
+        if (isTight) problems.push(`${at}: the arrow covers a letter`);
         if (isCut) problems.push(`${at}: cut off`);
       }
     if (
