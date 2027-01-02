@@ -117,6 +117,43 @@ test("hiding the card in the corner keeps the focus", async ({ page }) => {
   ).toBeFocused();
 });
 
+test("the button that starts the export keeps the focus", async ({ page }) => {
+  const part = await open(page, "export");
+  const start = part.getByRole("button", { name: /^Export/u }).first();
+  await start.press("Enter");
+  await expect(part.locator(".card")).toBeVisible();
+  await expect(start).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(part.locator(".held li")).toHaveCount(1);
+});
+
+test("a second question answers the first one with a no", async ({ page }) => {
+  const faces = await open(page, "faces");
+  await expect(faces.locator(".dialog")).toBeVisible();
+  await faces.getByRole("button", { name: "Toast" }).click();
+  await faces.getByRole("button", { name: "Cancel 2046" }).click();
+  await expect(faces.locator(".toast:not(.leaving)")).toContainText(
+    "Cancel booking 2046?",
+  );
+  await faces.getByRole("button", { exact: true, name: "Yes" }).click();
+  await expect(
+    faces.getByRole("button", { name: "Book again 2046" }),
+  ).toBeFocused();
+  await expect(
+    faces.getByRole("button", { name: "Cancel 2047" }),
+  ).toBeVisible();
+});
+
+test("the terminal takes a capital letter, and forgets a wrong one", async ({
+  page,
+}) => {
+  const faces = await open(page, "faces");
+  await expect(faces.locator(".dialog")).toBeVisible();
+  await faces.getByRole("button", { name: "Terminal" }).click();
+  await faces.getByLabel("Cancel booking 2047?").pressSequentially("xY");
+  await expect(marked(faces)).toHaveText("= true");
+});
+
 test("closing the card stops the export", async ({ page }) => {
   const part = await open(page, "export");
   const start = part.getByRole("button", { name: "Export all" });

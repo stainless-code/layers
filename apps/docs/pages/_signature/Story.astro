@@ -101,7 +101,7 @@ const roomOf = (name: "narrow" | "wide"): string => {
     <div class="sc-plate">
       <p class="when">London, 1899 to 1901</p>
       <h2>The roof goes up by 20 feet</h2>
-      <p>For the Royal Opera House in Covent Garden, Sachs had the old stage taken out almost completely. The roof was raised by some 20 feet, so that whole scenes had room above the stage.</p>
+      <p>For the Royal Opera House in Covent Garden, Sachs had the old stage taken out almost completely. The roof was raised by some 20 feet.</p>
       <p>Up there he put Brandt’s weights, with about ten lines over each part of the stage.</p>
     </div>
   </section>
@@ -123,7 +123,7 @@ const roomOf = (name: "narrow" | "wide"): string => {
       <blockquote>
         <h2>“… the muscular power of a gang of several men pulling together …”</h2>
       </blockquote>
-      <p>That is what two inventors still saw in other theatres, for a single piece of scenery. Each rope had its own pulley, and when a play was over, the weights had to come off by hand.</p>
+      <p>That is what two inventors still saw in other theatres, for a single piece of scenery. Each rope had its own pulley, and when the run of a play ended, the weights had to come off by hand.</p>
       <p>So they applied for a patent for something better.</p>
     </div>
   </section>
@@ -233,8 +233,11 @@ const roomOf = (name: "narrow" | "wide"): string => {
   }
 
   /* It has no card, so it stays left of the object. */
+  /* In a wide window it may begin further left than the cards, so that its lines have room. */
   section > .open {
-    width: min(34rem, 35.5vw - var(--edge));
+    --room: min(34rem, 35.5vw - var(--gutter));
+    width: var(--room);
+    margin-inline-start: min(0px, 35.5vw - var(--edge) - var(--room));
   }
 
   .drawn-hint,
@@ -406,6 +409,7 @@ const roomOf = (name: "narrow" | "wide"): string => {
     section > div,
     section > .open {
       width: 100%;
+      margin-inline-start: 0;
     }
 
     /* Here the text passes in front of the object, so it gets a card, too. */

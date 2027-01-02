@@ -58,7 +58,8 @@ export const startFaces = (root: HTMLElement, signal: AbortSignal): void => {
     find(`[data-id="${id}"]`, body).focus({ preventScroll: true });
 
   const run = async (id: number): Promise<void> => {
-    if (isOpen()) return;
+    // Only one question at a time. The one before is answered with a no.
+    if (isOpen()) await confirm.dismiss(false);
     from = id;
     say("waits", "waits");
     print(`$ hire cancel ${id}`);

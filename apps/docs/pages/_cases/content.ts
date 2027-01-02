@@ -17,7 +17,7 @@ export const cases = [
     problem:
       "The progress lives in the page that started it. Leave the page, and it’s gone.",
     answer:
-      "A plain function opens the card and keeps changing it. Go to another page, hide it, scroll on: it’s still there.",
+      "A plain function opens the card and keeps changing it. Go to another tab of the app, hide it, scroll on: it’s still there.",
     job: "The work itself. Layers keeps the card, not the export: reload the page, and both are gone. Closing the card stops the work only because the code says so, with closed.then.",
     hint: "the page isn’t in here",
     guide: {

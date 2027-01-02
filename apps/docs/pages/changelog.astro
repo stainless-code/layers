@@ -56,7 +56,7 @@ const count = (points: readonly string[]) =>
     </header>
 
     <div class="side">
-      <div class="panel" data-panel hidden>
+      <div class="panel" data-panel>
         <label>
           <span>You have</span>
           <span class="sc-key">
@@ -254,9 +254,15 @@ const count = (points: readonly string[]) =>
     box-shadow: var(--sc-steel-shadow);
   }
 
-  .panel[hidden],
   .panel [hidden] {
     display: none;
+  }
+
+  /* It only answers with a script. */
+  @media (scripting: none) {
+    .panel {
+      display: none;
+    }
   }
 
   label {
@@ -604,8 +610,7 @@ const count = (points: readonly string[]) =>
     page.dataset.ready = "";
     const find = <T extends HTMLElement>(name: string) =>
       page.querySelector<T>(`[data-${name}]`)!;
-    const [panel, have, answer, before, update] = [
-      find("panel"),
+    const [have, answer, before, update] = [
       find<HTMLSelectElement>("have"),
       find("answer"),
       find("before"),
@@ -707,7 +712,6 @@ const count = (points: readonly string[]) =>
         state.textContent = "Copy";
       }, 1600);
     });
-    panel.hidden = false;
     show();
   };
 

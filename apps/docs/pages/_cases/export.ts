@@ -64,8 +64,8 @@ export const startExport = (
     card.update({ isHidden: false });
   }}></button>`;
   const begin = make`<button type="button" class="sc-key main" onclick=${() => {
-    void exportInvoices("December");
-  }}></button>` as HTMLButtonElement;
+    if (!card.current) void exportInvoices("December");
+  }}></button>`;
   const nav = make`<nav aria-label="Kestrel Bay Water">${raw(
     Object.keys(PAGES)
       .map(
@@ -114,7 +114,8 @@ export const startExport = (
     const isLive = layer !== undefined && !isLeaving(layer);
     const isRunning = isLive && !layer.payload.file;
     begin.textContent = isRunning ? "Exporting…" : "Export all";
-    begin.disabled = isLive;
+    // It keeps the focus, which a button that is `disabled` loses.
+    begin.setAttribute("aria-disabled", String(isLive));
     if (!layer) {
       const hadFocus = shown?.element.contains(document.activeElement);
       shown?.element.remove();

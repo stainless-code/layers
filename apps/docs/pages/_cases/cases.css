@@ -116,7 +116,7 @@
     color: #ffffff;
   }
 
-  .sc-key:disabled {
+  .sc-key[aria-disabled="true"] {
     opacity: 0.55;
     cursor: default;
   }
