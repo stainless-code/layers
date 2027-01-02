@@ -1,5 +1,13 @@
 # @stainless-code/svelte-layers
 
+## 0.3.2
+
+### Patch Changes
+
+- [#124](https://github.com/stainless-code/layers/pull/124) [`1bc1061`](https://github.com/stainless-code/layers/commit/1bc1061275e09970abe7933c996281ac567fdf70) Thanks [@SutuSebastian](https://github.com/SutuSebastian)! - The READMEs, the agent skills and the links on npm lead to the new documentation, and the descriptions on npm say what each package does. Their examples are the tested ones from there, with the same names everywhere.
+- Updated dependencies [[`1bc1061`](https://github.com/stainless-code/layers/commit/1bc1061275e09970abe7933c996281ac567fdf70)]:
+  - @stainless-code/layers@0.3.2
+
 ## 0.3.1
 
 ### Patch Changes

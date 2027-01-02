@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/layers-devtools",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "See every open dialog, drawer and toast of Layers, and what waits, in a panel for TanStack Devtools.",
   "keywords": [
     "debug",

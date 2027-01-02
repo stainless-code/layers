@@ -1,6 +1,6 @@
 {
   "name": "@stainless-code/react-layers-devtools",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "See every open dialog, drawer and toast of Layers, and what waits, in a panel for TanStack Devtools in React.",
   "keywords": [
     "debug",
@@ -78,7 +78,7 @@
     "vitest": "4.1.12"
   },
   "peerDependencies": {
-    "@stainless-code/react-layers": ">=0.3.1",
+    "@stainless-code/react-layers": ">=0.3.2",
     "@tanstack/react-devtools": ">=0.10.0",
     "react": "^18.0.0 || ^19.0.0"
   },

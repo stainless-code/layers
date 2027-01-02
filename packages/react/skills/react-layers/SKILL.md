@@ -11,7 +11,7 @@ keywords:
   - typescript
 metadata:
   library: "@stainless-code/react-layers"
-  library_version: "0.3.1"
+  library_version: "0.3.2"
   framework: "react"
 sources:
   - https://stainless-code.com/layers/frameworks/react
