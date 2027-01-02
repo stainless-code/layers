@@ -29,7 +29,7 @@ const faces = {
   drawer: show("faces/drawer.ts", changes, drawerSource),
   toast: show("faces/toast.ts", changes, toastSource),
   terminal: show("faces/terminal.ts", changes, terminalSource),
-  test: show("cancel-booking.test.ts", "answers without a screen", testSource),
+  test: show("faces/test.ts", "answers without a screen", testSource),
 };
 const callers = {
   faces: show("cancel-booking.ts", "never changes", callerSource, "await confirm.open"),
@@ -104,7 +104,7 @@ const apps = {
         </p>
         <p class="real">
           What is real here: Layers {version} runs all three, and the code you
-          see is the code that runs. <a href="#files">The files they share</a>
+          see is the code that runs. <a href="#files">The files they share</a>{" "}
           stand below. The companies and the server are invented, and the export is slowed down so that you can
           watch.
         </p>

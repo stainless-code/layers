@@ -26,7 +26,7 @@ A **layer** is anything that comes and goes on top of your page: a dialog, a dra
 
 - **Your design, your components.** Layers is headless and brings no styles. Draw with Base UI, React Aria, Radix, UI SDK or your own components. Change the look while it’s open, and your code doesn’t notice: [one question with five looks](/cases#faces).
 - **Any code can answer.** The dialog, another file or a test can [answer, change or close](/guides/open-from-anywhere) what is open.
-- **Closing is an answer.** What you close it with goes to the line that waits. Only when you [cancel it](/guides/close-everything), or when the dialog around it closes, does the line get [an error](/guides/errors) instead.
+- **Closing is an answer.** What you close it with goes to the line that waits. It gets [an error](/guides/errors) instead when you [cancel it](/guides/close-everything), when the dialog around it closes, or when its data doesn’t load or doesn’t fit.
 - **It has no clock.** A [toast](/examples/toast) that goes by itself brings its own timer.
 - **A reload clears everything.** What is open lives in memory. To bring something back, [open it from your state](/guides/open-from-state).
 
