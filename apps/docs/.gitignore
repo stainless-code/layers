@@ -1,4 +1,4 @@
-# Blume generated runtime, isolated verify output, and build output
+# Generated docs runtime, isolated verify output, and build output
 .blume/
 .blume-verify/
 dist/
@@ -8,3 +8,4 @@ content/reference/api/**/*.mdx
 content/reference/api/**/*.md
 !content/reference/api/meta.ts
 !content/reference/api/index.mdx
+test-results/

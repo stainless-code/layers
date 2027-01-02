@@ -1,0 +1,208 @@
+---
+title: Stay open while saving
+seo:
+  title: Keep a dialog open while saving
+description: Keep the dialog open until the server has answered. Close when it worked, show the error when it didn’t.
+search:
+  boost: 2
+  keywords: ["mutation", "submit", "loading button", "pending", "useMutationFlow", "server error in modal", "optimistic", "async submit", "close after save"]
+related:
+  - /examples/form-dialog
+  - /guides/load-data
+  - /guides/ask-before-closing
+  - /guides/errors
+---
+
+Somebody clicks **Save**. If the dialog closes at once and the server says no, their text is gone. So wait for the server first:
+
+```ts
+await run(() => saveName(name)).orEnd(name);
+```
+
+`run` does the work. When it succeeds, the dialog closes and answers with `name`. When it fails, the dialog stays, and the error comes out here.
+
+<Live example="save-before-closing" text="Change the name and save. The first try fails on purpose: the text stays, and the dialog says so. The second try closes it. No server is asked." />
+
+## The whole program
+
+<ReactOnly same="`useMutationFlow` is the same" />
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: save-before-closing/react */}
+
+```tsx title="rename.tsx"
+import { layerOptions, useMutationFlow } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { Modal } from "./Modal";
+import { saveName } from "./server";
+
+function RenameDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ name: string }, string | undefined>) {
+  const { pending, run } = useMutationFlow(call);
+  const [name, setName] = useState(payload.name);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setError("");
+    try {
+      await run(() => saveName(name)).orEnd(name);
+    } catch {
+      setError("That didn’t work. Try again.");
+    }
+  }
+
+  function close() {
+    if (!pending) void call.end();
+  }
+
+  return (
+    <Modal title="Rename the project" onClose={close}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <label>
+          Name{" "}
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" disabled={pending} onClick={close}>
+          Cancel
+        </button>
+        <button disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      </form>
+    </Modal>
+  );
+}
+
+export const rename = layerOptions({
+  key: ["rename"],
+  component: RenameDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { rename } from "./rename";
+
+function Project() {
+  const dialog = useLayer(rename);
+  const [name, setName] = useState("Website");
+
+  async function change() {
+    const saved = await dialog.open({ name });
+    if (saved !== undefined) setName(saved);
+  }
+
+  return (
+    <>
+      <button onClick={change}>Rename</button>
+      <p role="status">{`The project is called ${name}.`}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```ts title="server.ts"
+let calls = 0;
+
+/** Stands for your server. The first call fails, so that you see what happens then. */
+export async function saveName(name: string): Promise<void> {
+  calls += 1;
+  const fails = calls === 1;
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  if (fails) throw new Error(`${name} wasn't saved`);
+}
+```
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser stops only once. Then open it again, and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+## What happens when
+
+- **`pending` is `true` while it saves.** Use it to disable the buttons and to change the word on them.
+- **Escape doesn’t close while it saves,** because `close` looks at `pending`. Without that line, somebody could close the dialog and never learn whether it worked.
+- **A failure is yours to show.** `orEnd` hands the error on, so catch it. Nothing appears by itself.
+- **The outside can see it too.** While `run` works, `actionStatus` of the layer is `"running"`, for example for a list of open work.
+
+## Save in the code that asks
+
+Often the dialog doesn’t need to know the server. It gives you the values, and you save them:
+
+```ts
+const name = await dialog.open({ name: "Website" });
+if (name !== undefined) await saveName(name);
+```
+
+That is less code. But the dialog is gone when an error comes, so show it somewhere else. Take the first way when somebody would have to type again.

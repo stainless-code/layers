@@ -1,21 +1,27 @@
 {
   "name": "@stainless-code/lit-layers",
   "version": "0.3.1",
-  "description": "Lit adapter for @stainless-code/layers — call a layer like an async function and await its response.",
+  "description": "Open dialogs, drawers and toasts from any code and await the answer, in Lit.",
   "keywords": [
+    "await",
+    "confirm",
+    "custom-elements",
     "dialog",
     "drawer",
     "headless",
-    "layer",
     "lit",
     "modal",
+    "modal-manager",
     "popover",
+    "promise",
+    "sheet",
     "stack",
     "tanstack-intent",
+    "toast",
     "typescript",
     "web-components"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/lit",
+  "homepage": "https://stainless-code.com/layers/frameworks/lit",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

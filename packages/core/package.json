@@ -1,20 +1,26 @@
 {
   "name": "@stainless-code/layers",
   "version": "0.3.1",
-  "description": "Headless, UI-agnostic layer/stack manager for modal/dialog/drawer/popover/toast UI. Call a layer like an async function and await its response.",
+  "description": "Open dialogs, drawers and toasts from any code and await the answer, in plain JavaScript or a framework of your own. No dependencies.",
   "keywords": [
+    "await",
+    "confirm",
     "dialog",
     "drawer",
+    "framework-agnostic",
     "headless",
-    "layer",
     "modal",
+    "modal-manager",
     "popover",
+    "promise",
+    "sheet",
     "stack",
     "tanstack-intent",
     "toast",
-    "typescript"
+    "typescript",
+    "vanilla"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/core",
+  "homepage": "https://stainless-code.com/layers",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

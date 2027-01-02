@@ -1,0 +1,284 @@
+---
+title: Layers with UI SDK
+description: A confirm dialog, a drawer that slides out, and a dialog inside a dialog with UI SDK, opened with await from any code. Tested in React and Vue.
+sidebar:
+  label: UI SDK
+search:
+  boost: 2
+  keywords: ["@ui-sdk/react", "@ui-sdk/vue", "@ui-sdk/core", "ui-sdk", "uisdk", "vercel", "modal", "dialog", "alert dialog", "drawer", "sheet", "createConfirm", "OverlayHost"]
+related:
+  - /guides/one-inside-another
+  - /guides/animate
+  - /guides/escape
+  - /frameworks/vue
+---
+
+UI SDK calls itself [the layer underneath a UI library](https://ui-sdk.dev). It writes down once how a dialog behaves, and renders that in React, Vue, Svelte, Solid, Angular and web components. Layers opens the dialog from any code and brings the answer back. Neither of them knows how it looks.
+
+UI SDK is a beta. This page is tested with `@ui-sdk/react`, `@ui-sdk/vue` and `@ui-sdk/core` 0.1.0-beta.26, so install exactly that version, or try the keyboard again after an update.
+
+```package-install
+npm i @stainless-code/react-layers @ui-sdk/react@0.1.0-beta.26 @ui-sdk/core@0.1.0-beta.26
+```
+
+## A drawer, and a question inside of it
+
+**Settings** opens a drawer. In there, **Delete project** asks first. After a yes, both are gone, and the button that opened the drawer knows what happened. This is the whole program in React:
+
+{/* example: ui-sdk/react */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogContent,
+  AlertDialogTitle,
+} from "@ui-sdk/react/alert-dialog";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<Question, boolean>) {
+  return (
+    <AlertDialog
+      open={transition === "settled"}
+      onOpenChange={(open) => {
+        if (!open) void call.end(false);
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) call.settle();
+      }}
+    >
+      <AlertDialogBackdrop className="backdrop" />
+      <AlertDialogContent className="popup">
+        <AlertDialogTitle>{payload.title}</AlertDialogTitle>
+        <button onClick={() => void call.end(false)}>Keep it</button>
+        <button onClick={() => void call.end(true)}>{payload.action}</button>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+  enteringDelay: 1,
+  exitingDelay: 1000,
+});
+```
+
+```tsx title="settings.tsx"
+import { layerOptions, useLayerGroup } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerClose,
+  DrawerContent,
+  DrawerTitle,
+} from "@ui-sdk/react/drawer";
+
+import { confirm } from "./confirm";
+
+type Answer = "deleted" | undefined;
+
+function SettingsDrawer({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<{ project: string }, Answer>) {
+  const inside = useLayerGroup(call);
+
+  async function remove() {
+    const ok = await inside.open({
+      ...confirm,
+      payload: { title: `Delete ${payload.project}?`, action: "Delete" },
+    });
+    if (ok) void call.end("deleted");
+  }
+
+  return (
+    <Drawer
+      side="right"
+      open={transition === "settled"}
+      onOpenChange={(open) => {
+        if (!open) void call.end();
+      }}
+      onOpenChangeComplete={(open) => {
+        if (!open) call.settle();
+      }}
+    >
+      <DrawerBackdrop className="backdrop" />
+      <DrawerContent className="popup drawer">
+        <DrawerTitle>Settings of {payload.project}</DrawerTitle>
+        <button onClick={remove}>Delete project</button>
+        <DrawerClose>Close</DrawerClose>
+        <inside.Outlet />
+      </DrawerContent>
+    </Drawer>
+  );
+}
+
+export const settings = layerOptions({
+  key: ["settings"],
+  component: SettingsDrawer,
+  enteringDelay: 1,
+  exitingDelay: 1000,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { settings } from "./settings";
+
+import "./styles.css";
+
+function Project() {
+  const drawer = useLayer(settings);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function open() {
+    const answer = await drawer.open({ project: "Website" });
+    if (answer === "deleted") setStatus("The project is deleted.");
+  }
+
+  return (
+    <>
+      <button onClick={open}>Settings</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```css title="styles.css"
+@import "@ui-sdk/core/layer.css";
+
+.backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.popup {
+  box-sizing: border-box;
+  width: min(24rem, 100vw);
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.popup:not(.drawer) {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  margin: auto;
+  transition:
+    opacity 200ms,
+    translate 200ms;
+}
+
+.popup:not(.drawer):is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  translate: 0 1rem;
+}
+
+.drawer {
+  height: 100dvh;
+}
+```
+
+{/* end */}
+
+## How the two meet
+
+- **`open={transition === "settled"}`** is `false` for a moment, then `true`, and `false` again once there is an answer. UI SDK shows a drawer that is open from the start without its way in. So `enteringDelay: 1` lets it begin closed.
+- **`onOpenChange`** is where Escape, a press outside, the close button and a drag to the edge arrive. Each of them becomes an answer. A press outside doesn’t close an alert dialog.
+- **`onOpenChangeComplete`** says when the way out is over. `call.settle()` takes the layer away then. The `exitingDelay` of a second is only there in case that never comes.
+- **The question belongs to the drawer.** `<inside.Outlet />` draws it in `DrawerContent`, so UI SDK sees that it lies inside. Escape closes only the question, and the focus goes back to **Delete project**.
+- **No trigger is needed.** Without one, UI SDK gives the focus back to the element that had it before.
+
+## The same in Vue
+
+The parts of UI SDK have the same names. What changes is the import, and how Vue writes a prop and an event. This is the question:
+
+{/* example: ui-sdk/vue/ConfirmDialog.vue */}
+
+```vue title="ConfirmDialog.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import {
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogContent,
+  AlertDialogTitle,
+} from "@ui-sdk/vue/alert-dialog";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+defineProps<LayerComponentProps<Question, boolean>>();
+</script>
+
+<template>
+  <AlertDialog
+    :open="transition === 'settled'"
+    @open-change="(open) => !open && call.end(false)"
+    @open-change-complete="(open) => !open && call.settle()"
+  >
+    <AlertDialogBackdrop class="backdrop" />
+    <AlertDialogContent class="popup">
+      <AlertDialogTitle>{{ payload.title }}</AlertDialogTitle>
+      <button @click="call.end(false)">Keep it</button>
+      <button @click="call.end(true)">{{ payload.action }}</button>
+    </AlertDialogContent>
+  </AlertDialog>
+</template>
+```
+
+{/* end */}
+
+The drawer follows in the same way, with `useLayerGroup` from `@stainless-code/vue-layers`. The whole program is tested in Vue with the same steps, and lies [in the repository](https://github.com/stainless-code/layers/tree/main/apps/examples/ui-sdk/vue). The other frameworks of UI SDK aren’t tried here yet.
+
+## It can wait for an answer, too
+
+UI SDK has a `confirm()` that you can await, and a `createConfirm()` for a dialog of your own. Several questions wait in line there. The `open()` of its controllers gives a promise as well, with the value of the button that closed the dialog. If yes, no or the name of a button is all you need, and UI SDK draws everything, that is enough.
+
+Layers adds what goes beyond it:
+
+- an answer of any type, such as an object or a file, and your editor knows it
+- your own markup, and other libraries, in the same list as your dialogs
+- [a blocker](/guides/ask-before-closing) that may ask before something closes
+- [data that loads first](/guides/load-data)
+- [one call that closes everything](/guides/close-everything)
+
+## Two lists
+
+UI SDK keeps its own order of what lies on top, for Escape and the focus. Layers keeps who waits for which answer. They don’t get in each other’s way, because every change goes through `open` and `onOpenChange`.
+
+You can also open the `confirm()` of UI SDK over a drawer from Layers: Escape closes only the question, and the drawer stays. But Layers doesn’t know about that question. It isn’t in [the panel](/guides/inspect), and closing everything leaves it there. So open what has to be in one list with Layers.
+
+Hold Escape down, and it closes the drawer after the question. [A few lines for the whole app](/guides/escape) stop that.

@@ -1,0 +1,4 @@
+{
+  "files": ["Menu.vue", "menu.ts", "File.vue", "App.vue"],
+  "elsewhere": ["pop-up.ts", "menu.css"]
+}

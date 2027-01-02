@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Filter tasks</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <style>
+      .drawer {
+        width: min(20rem, 100vw);
+        height: 100dvh;
+        max-height: none;
+        margin: 0 0 0 auto;
+        transition: translate 250ms ease;
+      }
+
+      .drawer::backdrop {
+        transition: opacity 250ms ease;
+      }
+
+      .drawer[data-transition="exiting"] {
+        translate: 100% 0;
+      }
+
+      .drawer[data-transition="exiting"]::backdrop {
+        opacity: 0;
+      }
+
+      @starting-style {
+        .drawer {
+          translate: 100% 0;
+        }
+
+        .drawer::backdrop {
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .drawer,
+        .drawer::backdrop {
+          transition: none;
+        }
+      }
+    </style>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("tasks", () => ({
+          filter: "all",
+          async choose() {
+            this.filter = await this.$layers.open({
+              key: ["filter"],
+              payload: { filter: this.filter },
+              exitingDelay: 250,
+            });
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="tasks">
+    <button @click="choose">Filter</button>
+    <p role="status" x-text="`You see ${filter} tasks.`"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        class="drawer"
+        aria-label="Filter"
+        :data-transition="$layer.transition"
+        @cancel.prevent="$layer.call.end($layer.payload.filter)"
+      >
+        <h2>Filter</h2>
+        <button @click="$layer.call.end('all')">All tasks</button>
+        <button @click="$layer.call.end('open')">Open tasks</button>
+        <button @click="$layer.call.end('done')">Done tasks</button>
+      </dialog>
+    </template>
+  </body>
+</html>

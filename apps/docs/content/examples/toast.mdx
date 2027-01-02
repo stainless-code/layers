@@ -1,63 +1,922 @@
 ---
-title: Toast with auto-dismiss
-description: Fire a toast notification without awaiting a response.
+title: Show a toast
+seo:
+  title: Toasts from anywhere, with undo
+description: Show toasts from any code, several at once or one by one. They leave on their own, wait while you point at them, and can undo.
+sidebar:
+  label: Toast
 search:
-  tags: ["example"]
+  boost: 2
+  keywords: ["snackbar", "notification", "flash message", "undo", "toaster", "alert", "banner", "sonner"]
+related:
+  - /examples/progress
+  - /guides/one-at-a-time
+  - /guides/open-from-anywhere
+  - /guides/animate
 ---
 
-import toastSrc from "../../recipes/toast/react.tsx?raw";
-import toastWiringSrc from "../../recipes/toast/react.wiring.tsx?raw";
-import toastPreactSrc from "../../recipes/toast/preact.tsx?raw";
-import toastVueLayerSrc from "../../recipes/toast/vue.vue?raw";
-import toastVueHostSrc from "../../recipes/toast/vue-host.vue?raw";
-import toastSolidSrc from "../../recipes/toast/solid.tsx?raw";
-import toastSvelteRunesSrc from "../../recipes/toast/svelte-runes.svelte?raw";
-import toastSvelteStoreSrc from "../../recipes/toast/svelte-store.svelte?raw";
-import toastAngularSrc from "../../recipes/toast/angular.ts?raw";
+<Frameworks />
 
-Save feedback shouldn't block the UI. `useLayer(toast)` + `void toast.open(...)` fires without `await` — recipes below wire a fixed-key handle.
+A letter goes to the archive, and for five seconds somebody can take that back. A toast is a question too:
 
-:::note[Live]
-This demo runs the real `@stainless-code/react-layers` in your browser (React).
-Concurrent toasts here use per-click `client.open` keys; recipes below use a fixed-key handle.
-Integrations with React Aria and Base UI live under [Integrations](/integrations).
-:::
+```ts
+const undo = await open({ text: "Letter archived" });
+if (undo) restoreLetter();
+```
 
-<ToastExample />
+`undo` is `true` after a click, and `false` when the time is over. There is no id to remember and no callback to clean up.
 
-## Layers wiring
+<Live example="toast" text="Archive a letter, and a toast appears for five seconds. Undo brings the letter back. Archive several, and each toast has its own time. Point at one, and it stays. This one is the React version." />
 
-Fire-and-forget — `useLayer(toast)` + `void toast.open(payload)` with no `await`. The recipes below wrap it in a real toast.
+## The whole program
 
-<CodeBlock code={toastWiringSrc} lang="tsx" />
+The toasts have a stack of their own, with the name `toasts`, and an outlet of their own. So they don’t mix with your dialogs.
 
-## Recipes
+<View title="React">
 
-One complete recipe per framework adapter (live demo above is React).
+```package-install
+npm i @stainless-code/react-layers
+```
 
-<Tabs dropdown sync={false} hash={false}>
-  <Tab title="React"><CodeBlock code={toastSrc} lang="tsx" /></Tab>
-  <Tab title="Preact"><CodeBlock code={toastPreactSrc} lang="tsx" /></Tab>
-  <Tab title="Solid"><CodeBlock code={toastSolidSrc} lang="tsx" /></Tab>
-  <Tab title="Angular"><CodeBlock code={toastAngularSrc} lang="ts" /></Tab>
-  <Tab title="Vue"><CodeBlock code={toastVueLayerSrc} lang="vue" title="Toast.vue" /><CodeBlock code={toastVueHostSrc} lang="vue" title="App.vue" /></Tab>
-  <Tab title="Svelte (runes)"><CodeBlock code={toastSvelteRunesSrc} lang="svelte" /></Tab>
-  <Tab title="Svelte (store)"><CodeBlock code={toastSvelteStoreSrc} lang="svelte" /></Tab>
-</Tabs>
+{/* example: toast/react */}
 
-## Integrations
+```tsx title="toast.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useEffect, useState } from "react";
 
-<CardGroup cols={2}>
-  <Card title="Toast + React Aria" href="/integrations/react-aria/toast" icon="/icons/react-aria.svg" arrow />
-  <Card title="Toast + Base UI" href="/integrations/base-ui/toast" icon="/icons/base-ui.svg" arrow />
-</CardGroup>
+function Toast({
+  call,
+  payload,
+}: LayerComponentProps<{ text: string }, boolean>) {
+  const [isHeld, setIsHeld] = useState(false);
 
-## Variations
+  // `call` is a new object after each render, but the toast is the same. With it in the
+  // list, a second toast would start the time of the first one again.
+  useEffect(() => {
+    if (isHeld) return;
+    const timer = setTimeout(() => void call.end(false), 5000);
+    return () => clearTimeout(timer);
+  }, [isHeld]);
 
-- **Live payload updates** — animate progress while open; see [Progress](/examples/progress)
-- **Await a result** — typed `await confirm.open(...)` or `client.open(...)`; see [Awaiting results](/guides/awaiting-results)
+  return (
+    <div
+      className="toast"
+      onPointerEnter={() => setIsHeld(true)}
+      onPointerLeave={() => setIsHeld(false)}
+      onFocus={() => setIsHeld(true)}
+      onBlur={() => setIsHeld(false)}
+    >
+      {payload.text}
+      <button onClick={() => void call.end(true)}>Undo</button>
+    </div>
+  );
+}
 
-## Learn more
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: Toast,
+});
+```
 
-- [Awaiting results](/guides/awaiting-results) — when to await vs fire-and-forget
-- [Lifecycle](/concepts/lifecycle) — phases, transitions, and dismissal
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { toast } from "./toast";
+
+function Inbox() {
+  const { open } = useLayer(toast);
+  const [letters, setLetters] = useState(3);
+
+  async function archive() {
+    setLetters((count) => count - 1);
+    const undo = await open({ text: "Letter archived" });
+    if (undo) setLetters((count) => count + 1);
+  }
+
+  return (
+    <>
+      <button onClick={archive} disabled={letters === 0}>
+        Archive a letter
+      </button>
+      <p role="status">Letters in your inbox: {letters}.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Inbox />
+      <div className="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: toast/vue */}
+
+```vue title="Toast.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { ref, watchEffect } from "vue";
+
+const props = defineProps<LayerComponentProps<{ text: string }, boolean>>();
+const isHeld = ref(false);
+
+// `call` is read when the time is over. Read before, a second toast would start the time
+// of the first one again.
+watchEffect((onCleanup) => {
+  if (isHeld.value) return;
+  const timer = setTimeout(() => props.call.end(false), 5000);
+  onCleanup(() => clearTimeout(timer));
+});
+</script>
+
+<template>
+  <div
+    class="toast"
+    @pointerenter="isHeld = true"
+    @pointerleave="isHeld = false"
+    @focusin="isHeld = true"
+    @focusout="isHeld = false"
+  >
+    {{ payload.text }}
+    <button @click="call.end(true)">Undo</button>
+  </div>
+</template>
+```
+
+```ts title="toast.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import Toast from "./Toast.vue";
+
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: Toast,
+});
+```
+
+```vue title="Inbox.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { toast } from "./toast";
+
+const { open } = useLayer(toast);
+const letters = ref(3);
+
+async function archive() {
+  letters.value -= 1;
+  const undo = await open({ text: "Letter archived" });
+  if (undo) letters.value += 1;
+}
+</script>
+
+<template>
+  <button :disabled="letters === 0" @click="archive">Archive a letter</button>
+  <p role="status">Letters in your inbox: {{ letters }}.</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Inbox from "./Inbox.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Inbox />
+  <div class="toasts" aria-live="polite">
+    <StackOutlet stack="toasts" />
+  </div>
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: toast/svelte */}
+
+```svelte title="Toast.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import type { Message } from "./toast";
+
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Message, boolean>; payload: Message } = $props();
+
+  let isHeld = $state(false);
+
+  // `call` is read when the time is over. Read before, a second toast would start the
+  // time of the first one again.
+  $effect(() => {
+    if (isHeld) return;
+    const timer = setTimeout(() => call.end(false), 5000);
+    return () => clearTimeout(timer);
+  });
+</script>
+
+<div
+  class="toast"
+  role="group"
+  onpointerenter={() => (isHeld = true)}
+  onpointerleave={() => (isHeld = false)}
+  onfocusin={() => (isHeld = true)}
+  onfocusout={() => (isHeld = false)}
+>
+  {payload.text}
+  <button onclick={() => call.end(true)}>Undo</button>
+</div>
+```
+
+```ts title="toast.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Message {
+  text: string;
+}
+
+export const toast = layerOptions<Message, boolean>({
+  stack: "toasts",
+  key: ["toast"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { toast } from "./toast";
+  import type { Message } from "./toast";
+  import Toast from "./Toast.svelte";
+
+  setLayerClient();
+  const toasts = useStack({ stack: "toasts" });
+  const { open } = createLayer(toast);
+  let letters = $state(3);
+
+  async function archive() {
+    letters -= 1;
+    const undo = await open({ text: "Letter archived" });
+    if (undo) letters += 1;
+  }
+</script>
+
+<button onclick={archive} disabled={letters === 0}>Archive a letter</button>
+<p role="status">Letters in your inbox: {letters}.</p>
+
+<div class="toasts" aria-live="polite">
+  {#each toasts.current as layer (layer.id)}
+    {@const call = toasts.callFor(layer)}
+    {#if call}
+      <Toast
+        call={call as LayerCallContext<Message, boolean>}
+        payload={layer.payload as Message}
+      />
+    {/if}
+  {/each}
+</div>
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte#svelte-3-and-4) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: toast/solid */}
+
+```tsx title="toast.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+import { createEffect, createSignal, onCleanup } from "solid-js";
+
+function Toast(props: LayerComponentProps<{ text: string }, boolean>) {
+  const [isHeld, setIsHeld] = createSignal(false);
+
+  createEffect(() => {
+    if (isHeld()) return;
+    const timer = setTimeout(() => void props.call.end(false), 5000);
+    onCleanup(() => clearTimeout(timer));
+  });
+
+  return (
+    <div
+      class="toast"
+      onPointerEnter={() => setIsHeld(true)}
+      onPointerLeave={() => setIsHeld(false)}
+      onFocusIn={() => setIsHeld(true)}
+      onFocusOut={() => setIsHeld(false)}
+    >
+      {props.payload.text}
+      <button onClick={() => void props.call.end(true)}>Undo</button>
+    </div>
+  );
+}
+
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: Toast,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { toast } from "./toast";
+
+function Inbox() {
+  const { open } = useLayer(toast);
+  const [letters, setLetters] = createSignal(3);
+
+  async function archive() {
+    setLetters((count) => count - 1);
+    const undo = await open({ text: "Letter archived" });
+    if (undo) setLetters((count) => count + 1);
+  }
+
+  return (
+    <>
+      <button onClick={archive} disabled={letters() === 0}>
+        Archive a letter
+      </button>
+      <p role="status">Letters in your inbox: {letters()}.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Inbox />
+      <div class="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: toast/angular */}
+
+```ts title="toast.ts"
+import { Component, effect, input, signal } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
+
+@Component({
+  selector: "app-toast",
+  template: `
+    <div
+      class="toast"
+      (pointerenter)="isHeld.set(true)"
+      (pointerleave)="isHeld.set(false)"
+      (focusin)="isHeld.set(true)"
+      (focusout)="isHeld.set(false)"
+    >
+      {{ payload().text }}
+      <button (click)="call().end(true)">Undo</button>
+    </div>
+  `,
+})
+class Toast {
+  readonly call = input.required<LayerCallContext<{ text: string }, boolean>>();
+  readonly payload = input.required<{ text: string }>();
+  readonly isHeld = signal(false);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.isHeld()) return;
+      const timer = setTimeout(() => void this.call().end(false), 5000);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+}
+
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: Toast,
+});
+```
+
+```ts title="app.ts"
+import { Component, signal } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+} from "@stainless-code/angular-layers";
+
+import { LayerOutlet } from "./layer-outlet";
+import { toast } from "./toast";
+
+@Component({
+  selector: "app-inbox",
+  template: `
+    <button [disabled]="letters() === 0" (click)="archive()">
+      Archive a letter
+    </button>
+    <p role="status">Letters in your inbox: {{ letters() }}.</p>
+  `,
+})
+class Inbox {
+  readonly toast = injectLayer(toast);
+  readonly letters = signal(3);
+
+  async archive() {
+    this.letters.update((count) => count - 1);
+    const undo = await this.toast.open({ text: "Letter archived" });
+    if (undo) this.letters.update((count) => count + 1);
+  }
+}
+
+@Component({
+  selector: "app-root",
+  imports: [Inbox, LayerOutlet],
+  providers: [provideLayerClient()],
+  template: `
+    <app-inbox />
+    <div class="toasts" aria-live="polite"><layer-outlet stack="toasts" /></div>
+  `,
+})
+export class App {}
+```
+
+```ts title="layer-outlet.ts"
+import {
+  Component,
+  HostAttributeToken,
+  inject,
+  ViewContainerRef,
+} from "@angular/core";
+import { renderStack } from "@stainless-code/angular-layers";
+
+/** Draws the layers of a stack where it stands: `<layer-outlet stack="toasts" />`. */
+@Component({ selector: "layer-outlet", template: "" })
+export class LayerOutlet {
+  constructor() {
+    const stack = inject(new HostAttributeToken("stack"), { optional: true });
+    renderStack(inject(ViewContainerRef), stack ?? "default");
+  }
+}
+```
+
+{/* end */}
+
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: toast/preact */}
+
+```tsx title="toast.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+import { useEffect, useState } from "preact/hooks";
+
+function Toast({
+  call,
+  payload,
+}: LayerComponentProps<{ text: string }, boolean>) {
+  const [isHeld, setIsHeld] = useState(false);
+
+  // `call` is a new object after each render, but the toast is the same. With it in the
+  // list, a second toast would start the time of the first one again.
+  useEffect(() => {
+    if (isHeld) return;
+    const timer = setTimeout(() => void call.end(false), 5000);
+    return () => clearTimeout(timer);
+  }, [isHeld]);
+
+  return (
+    <div
+      class="toast"
+      onPointerEnter={() => setIsHeld(true)}
+      onPointerLeave={() => setIsHeld(false)}
+      onFocusIn={() => setIsHeld(true)}
+      onFocusOut={() => setIsHeld(false)}
+    >
+      {payload.text}
+      <button onClick={() => void call.end(true)}>Undo</button>
+    </div>
+  );
+}
+
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: Toast,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { toast } from "./toast";
+
+function Inbox() {
+  const { open } = useLayer(toast);
+  const [letters, setLetters] = useState(3);
+
+  async function archive() {
+    setLetters((count) => count - 1);
+    const undo = await open({ text: "Letter archived" });
+    if (undo) setLetters((count) => count + 1);
+  }
+
+  return (
+    <>
+      <button onClick={archive} disabled={letters === 0}>
+        Archive a letter
+      </button>
+      <p role="status">Letters in your inbox: {letters}.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Inbox />
+      <div class="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: toast/lit */}
+
+```ts title="app-toast.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property } from "lit/decorators.js";
+
+@customElement("app-toast")
+class AppToast extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<
+    { text: string },
+    boolean
+  >;
+  @property({ attribute: false }) payload!: { text: string };
+  timer?: ReturnType<typeof setTimeout>;
+
+  start() {
+    this.timer = setTimeout(() => void this.call.end(false), 5000);
+  }
+
+  hold() {
+    clearTimeout(this.timer);
+  }
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.start();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.hold();
+  }
+
+  render() {
+    return html`
+      <div
+        class="toast"
+        @pointerenter=${this.hold}
+        @pointerleave=${this.start}
+        @focusin=${this.hold}
+        @focusout=${this.start}
+      >
+        ${this.payload.text}
+        <button @click=${() => this.call.end(true)}>Undo</button>
+      </div>
+    `;
+  }
+}
+
+export const toast = layerOptions({
+  stack: "toasts",
+  key: ["toast"],
+  component: AppToast,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { toast } from "./app-toast";
+
+defineStackElements();
+
+@customElement("letter-inbox")
+export class LetterInbox extends LitElement {
+  toast = useLayer(this, toast);
+  @state() letters = 3;
+
+  async archive() {
+    this.letters -= 1;
+    const undo = await this.toast.open({ text: "Letter archived" });
+    if (undo) this.letters += 1;
+  }
+
+  render() {
+    return html`
+      <button ?disabled=${this.letters === 0} @click=${this.archive}>
+        Archive a letter
+      </button>
+      <p role="status">Letters in your inbox: ${this.letters}.</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <letter-inbox></letter-inbox>
+      <div class="toasts" aria-live="polite">
+        <stack-outlet stack="toasts"></stack-outlet>
+      </div>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: toast/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Archive a letter</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("inbox", () => ({
+          letters: 3,
+          async archive() {
+            this.letters -= 1;
+            const undo = await this.$layers.open({
+              stack: "toasts",
+              key: ["toast"],
+              payload: { text: "Letter archived" },
+            });
+            if (undo) this.letters += 1;
+          },
+        }));
+        Alpine.data("toast", () => ({
+          init() {
+            this.start();
+          },
+          destroy() {
+            this.hold();
+          },
+          start() {
+            this.timer = setTimeout(() => this.$layer.call.end(false), 5000);
+          },
+          hold() {
+            clearTimeout(this.timer);
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="inbox">
+    <button @click="archive" :disabled="letters === 0">Archive a letter</button>
+    <p role="status" x-text="`Letters in your inbox: ${letters}.`"></p>
+
+    <div class="toasts" aria-live="polite">
+      <template x-layer-outlet="'toasts'">
+        <div
+          x-data="toast"
+          class="toast"
+          @pointerenter="hold"
+          @pointerleave="start"
+          @focusin="hold"
+          @focusout="start"
+        >
+          <span x-text="$layer.payload.text"></span>
+          <button @click="$layer.call.end(true)">Undo</button>
+        </div>
+      </template>
+    </div>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page. The script of Layers has to stand before the one of Alpine.
+
+</View>
+
+## Put them in a corner
+
+The example leaves the look to you. This is enough for a start:
+
+```css
+.toasts {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.toast {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: CanvasText;
+  color: Canvas;
+}
+```
+
+## While a dialog is open
+
+An open `<dialog>` lies above everything else, and nothing outside of it can be clicked. A toast with **Undo** has to be inside of it then. Don’t draw a second outlet there: each toast would appear twice, and each copy would have its own five seconds. Move the box with the toasts instead. In React:
+
+{/* example: toast-in-dialog/react */}
+
+```ts title="on-top.ts"
+/** Keeps an element inside of the dialog on top, or in the page when none is open. */
+export function keepOnTop(element: HTMLElement): () => void {
+  const move = () => {
+    const dialogs = document.querySelectorAll("dialog:modal");
+    const place = [...dialogs].at(-1) ?? document.body;
+    if (element.parentElement !== place) place.append(element);
+  };
+
+  move();
+  // It runs before the browser paints, so nobody sees the element jump.
+  const observer = new MutationObserver(move);
+  observer.observe(document.body, {
+    attributeFilter: ["open"],
+    childList: true,
+    subtree: true,
+  });
+  return () => {
+    observer.disconnect();
+    element.remove();
+  };
+}
+```
+
+```tsx title="Toasts.tsx"
+import { StackOutlet } from "@stainless-code/react-layers";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { keepOnTop } from "./on-top";
+
+export function Toasts() {
+  const [place, setPlace] = useState<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const element = document.createElement("div");
+    element.className = "toasts";
+    element.ariaLive = "polite";
+    setPlace(element);
+    return keepOnTop(element);
+  }, []);
+
+  return place && createPortal(<StackOutlet stack="toasts" />, place);
+}
+```
+
+{/* end */}
+
+Put `<Toasts />` next to your other outlet, in the place of the box from the first example. The toast stays when the dialog closes, and its time goes on. `on-top.ts` knows no framework. It looks for each `<dialog>` that was opened with `showModal()`.
+
+## What happens when
+
+- **Each toast has its own five seconds.** A second toast doesn’t start the time of the first one again. For that, the timer must not depend on `call`, which is a new object after every change.
+- **Pointing at a toast holds it.** When the pointer leaves, it gets five seconds again.
+- **A screen reader reads it out,** because of `aria-live="polite"` on the box around the toasts. The box has to be on the page before the first toast.
+- **The focus holds it too,** so nobody has to hurry on **Undo**. But somebody has to get there first, and with the keyboard that can take more than five seconds. Offer the way back in another place as well.
+
+## A toast without a question
+
+Not every toast needs an answer. For those, write a second component without the Undo button. Open it, and don’t wait:
+
+```ts
+void open({ text: "Saved" });
+```
+
+## One toast at a time
+
+Give the stack `toasts` the strategy `serial`, and the others wait in line. [Show one at a time](/guides/one-at-a-time) has the few lines.

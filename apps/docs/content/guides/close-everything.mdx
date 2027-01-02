@@ -1,0 +1,66 @@
+---
+title: Close everything
+seo:
+  title: Close all dialogs, for example at logout
+description: "On logout or a new page: close all layers, ask those with unsaved work, or cancel them at once."
+search:
+  boost: 2
+  keywords: ["dismissAll", "cancelAll", "logout", "route change", "close all modals", "clear toasts", "force", "reset", "cleanup"]
+related:
+  - /guides/ask-before-closing
+  - /guides/errors
+  - /examples/unsaved-changes
+  - /reference/client
+---
+
+Somebody logs out while a dialog is open. Two calls clear a stack, and they differ in what the waiting code hears:
+
+| What | `dismissAll(stack, answer)` | `cancelAll(stack)` |
+| --- | --- | --- |
+| The code that waits | Gets your answer and goes on | Gets a [`LayerCancelledError`](/guides/errors) |
+| Unsaved work | [Is asked first](/guides/ask-before-closing) | Isn’t asked |
+| Animation | Plays | Doesn’t play |
+| For | A new page, “clear all toasts” | Logout, the end of a test |
+
+```ts
+await client.dismissAll("default", false);
+await client.cancelAll("default");
+```
+
+On a handle, the same functions are at `dialog.stack`, without the name: `dialog.stack.dismissAll(false)`.
+
+## Every stack
+
+Each call is for one stack. For all of them, loop over their names:
+
+```ts
+export async function leaveApp() {
+  await Promise.all(client.getStackIds().map((id) => client.cancelAll(id)));
+}
+```
+
+## When something has unsaved work
+
+`dismissAll` asks each layer that has [a blocker](/guides/ask-before-closing). What happens after a no is your choice:
+
+| `mode` | After a no |
+| --- | --- |
+| `"skipBlocked"` | That layer stays, and the others close. This is the default |
+| `"stopAtBlocked"` | That layer and all after it stay |
+| `"force"` | Nobody is asked, and everything closes |
+
+```ts
+await client.dismissAll("default", false, { mode: "stopAtBlocked" });
+const isEmpty = client.getStack().getSnapshot().length === 0;
+```
+
+The promise is there when every question is answered. Then look whether something is left, for example before you go to another page.
+
+A stack can have its own default: `defaultStackOptions: { default: { dismissAllMode: "force" } }`.
+
+## Good to know
+
+- **What waits in line is answered first,** without appearing. So nothing that waited opens while you close.
+- **One answer for all.** `dismissAll` gives everybody the same one. If the layers on a stack want different answers, leave it out: then they get `undefined`.
+- **It doesn’t lock anything.** Code that opens a layer afterwards still can. So can code that hears its answer and asks the next question.
+- **For a new page,** call it where your router tells you that the address has changed, for example in an effect that depends on it.

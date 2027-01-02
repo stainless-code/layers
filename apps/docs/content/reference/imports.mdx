@@ -1,0 +1,68 @@
+---
+title: All imports
+description: Every package and import of Layers, what is in it, the versions it runs with, and the name of the same thing in each framework.
+search:
+  boost: 2
+  keywords: ["packages", "npm", "install", "versions", "peer dependencies", "exports", "bundle size", "size", "kB", "kilobytes", "how big", "gzip", "subpath", "cdn", "esm"]
+related:
+  - /frameworks
+  - /reference/client
+  - /reference/api
+  - /changelog
+---
+
+Install the package of your framework. It exports everything from the core too, so you need no second import.
+
+| Import | For | Install beside it |
+| --- | --- | --- |
+| `@stainless-code/react-layers` | [React](/frameworks/react) 18 or 19 | `react` |
+| `@stainless-code/preact-layers` | [Preact](/frameworks/preact) 10.19 or newer | `preact` |
+| `@stainless-code/vue-layers` | [Vue](/frameworks/vue) 3.3 or newer | `vue` |
+| `@stainless-code/svelte-layers` | [Svelte](/frameworks/svelte) 5.7 or newer | `svelte` |
+| `@stainless-code/svelte-layers/store` | [Svelte with stores](/frameworks/svelte#svelte-3-and-4), 3 or newer | `svelte` |
+| `@stainless-code/solid-layers` | [Solid](/frameworks/solid) 1.6 or newer 1.x | `solid-js` |
+| `@stainless-code/angular-layers` | [Angular](/frameworks/angular) 17 or newer | `@angular/core` |
+| `@stainless-code/lit-layers` | [Lit](/frameworks/lit) 3.2 or newer | `lit`, `@lit/context` |
+| `@stainless-code/alpine-layers` | [Alpine](/frameworks/alpine) 3.13 or newer | `alpinejs` |
+| `@stainless-code/alpine-layers/cdn` | Alpine from a script tag. It registers itself | nothing |
+| `@stainless-code/layers` | [No framework](/frameworks/your-own) | nothing |
+| `@stainless-code/react-layers-devtools` | [The panel](/guides/inspect) in React | `@tanstack/react-devtools` |
+| `@stainless-code/layers-devtools` | [The panel](/guides/inspect) elsewhere | `@tanstack/devtools` |
+
+They are ES modules, and `require()` finds them too, from Node.js 22.12 on. Tools that build your app leave out what you don’t use.
+
+## Size
+
+| What | Minified and compressed |
+| --- | --- |
+| All of the core | 6.1 kB |
+| All of the package for React, without the core | 1.9 kB |
+| All that one confirm dialog in React needs, both packages together | 6.5 kB |
+
+The code of the dialog itself isn’t counted. [Next to other packages](/compare#size).
+
+## In every package
+
+`LayerClient`, `LayerStack`, `Layer`, `layerOptions`, `layerKey`, `createLayer`, `createLayerGroup`, `createCallContext`, `notifyManager`, `LayerCancelledError`, `isLayerCancelledError`, `PayloadValidationError`, `isPayloadValidationError`, `LayerKeyError` and `isLayerKeyError`.
+
+[Client, stacks and handles](/reference/client) explains the functions, [When something goes wrong](/guides/errors) the errors. In Svelte and Alpine, `createLayer` is the one for components, and the one of the core is `createLayerHandle`.
+
+A few more are there for those who write a package like these: `Subscribable`, `ControlledPromise`, `assertLayerKey`, `hashKey`, `keySignature`, `shallowArrayEqual`, `childStackId` and `ownerStack`. They are in the [API reference](/reference/api/core).
+
+## Only in one package
+
+| Package | Only here |
+| --- | --- |
+| React, Preact | `StackProvider`, `StackOutlet`, `StackSubscribe`, `useLayer`, `useStack`, `useQueuedStack`, `useLayerState`, `useLayerQueuedState`, `useStackHandles`, `useLayerGroup`, `useMutationFlow`, `useLayerClient`, `createStackHook` |
+| Vue | The same without `StackProvider`, and `provideLayerClient` |
+| Solid | The same as Vue, with `LayerClientContext` for `provideLayerClient`, and the other names `createStack`, `createQueuedStack`, `createLayerState` and `createLayerQueuedState` |
+| Svelte | `setLayerClient`, `createLayer`, `createLayerHandle`, `useStack`, `createQueuedStack`, `createLayerState`, `createLayerQueuedState`, `useLayerGroup`, `useMutationFlow`, `useLayerClient`. With stores also `callFor` |
+| Angular | `provideLayerClient`, `renderStack`, `injectLayer`, `injectStack`, `injectQueuedStack`, `injectLayerState`, `injectLayerQueuedState`, `useStackHandles`, `useLayerGroup`, `useMutationFlow`, `useLayerClient`, `createStackHook`, `LAYER_CLIENT`. The functions with `inject` also have the names with `use` |
+| Lit | `provideLayerClient`, `defineStackElements`, and the hooks of React, with the element as the first argument. The classes behind them are `LayerController`, `StackController`, `StackHandlesController`, `LayerGroupController`, `MutationFlowController`, `AppStackController`, `AppLayerController`, `LayerClientConsumer`, `StackProvider`, `StackOutlet`, `StackSubscribe` and `AppHostElement`. `layerClientContext` is the context |
+| Alpine | The plugin as `default` and as `layers`, `setLayerClient`, `getLayerClient`, `createLayer`, `createLayerHandle`, `useStack`, `useQueuedStack`, `createLayerState`, `createLayerQueuedState`, `useLayerGroup`, `useMutationFlow`, `createStackHook` |
+
+What each of them does is in the table on the page of the framework.
+
+## The panel
+
+Both packages for the panel have a second import, `/production`. It keeps the panel in a production build, where it is switched off otherwise.

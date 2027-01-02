@@ -1,0 +1,70 @@
+---
+title: Layers next to other ways to open a dialog
+seo:
+  title: Compare Layers, react-call, nice-modal-react, overlay-kit
+description: What each way to open a dialog gives back, and whether it can wait, load and ask before closing. Checked against the published code of each package.
+mode: center
+sidebar:
+  label: Compare
+search:
+  boost: 2
+  keywords: ["alternatives", "comparison", "versus", "vs", "react-call", "nice-modal-react", "NiceModal", "overlay-kit", "window.confirm", "modal manager", "useState", "size", "kB", "bundle size"]
+related:
+  - /start/quickstart
+  - /concepts/principles
+---
+
+Most dialogs begin with `useState` in the component around them. For a handful of dialogs that each open from their own button, stay with it. It gets long when a function outside of a component has to ask, when three things ask at once, or when somebody has unsaved text.
+
+Several packages solve the first part: open a dialog from any code and wait for its answer. They differ in what happens after that.
+
+## What differs
+
+| What | Layers | By hand, with `useState` | react-call | nice-modal-react | overlay-kit |
+| --- | --- | --- | --- | --- | --- |
+| **Frameworks** | Eight, or none | Yours | React | React | React |
+| **Ask from any code** | Yes | No | Yes | Yes | Yes |
+| **The type of the answer** | Comes from the dialog | None | Comes from the dialog | You say it where you ask | Comes from the dialog, or you say it where you ask |
+| **The same dialog twice at once** | Yes | You write it yourself | Yes | No, the second call shares the first | Yes |
+| **One after another** | Yes, and you see what waits | You write it yourself | You write it yourself | You write it yourself | You write it yourself |
+| **Ask before closing** | Yes, for Escape, buttons and your code. [Not when the dialog around it closes](/guides/ask-before-closing#who-asks-and-who-doesnt) | You write it yourself | In the dialog itself | In the dialog itself | In the dialog itself |
+| **Change what is open** | Some fields, or all | Yes | Some fields, or all | All, by opening again | From inside |
+| **Load data for it** | Yes, with error and retry | In the dialog itself | In the dialog itself | In the dialog itself | In the dialog itself |
+| **Stay open while saving** | Yes | You write it yourself | Yes | In the dialog itself | In the dialog itself |
+| **Time to slide out** | A time, or when you say so | You write it yourself | A time | When you say so | When you say so |
+| **Wait until it has gone** | No | You write it yourself | No | Yes, with `await modal.hide()` | No |
+| **Answer with an error** | No, a dialog can only answer | You write it yourself | No | Yes, with `modal.reject` | Yes, with `reject` |
+| **Close with the dialog around it** | Yes | Yes | You write it yourself | You write it yourself | You write it yourself |
+| **Close everything** | Yes, with one answer for all, stack by stack | You write it yourself | All of one kind | You write it yourself | Yes, but the code that waits isn’t told |
+| **A panel to look inside** | TanStack Devtools | React Devtools | React Devtools | React Devtools, or Redux DevTools with its reducer | React Devtools |
+
+None of them draws a dialog for you. The look comes from you or from your UI library, with Layers too.
+
+## Size
+
+What one confirm dialog adds to a React app, minified and compressed. The dialog itself is the same in all four, and isn’t counted:
+
+| Package | Size |
+| --- | --- |
+| react-call | 1.1 kB |
+| nice-modal-react | 2.1 kB |
+| overlay-kit | 2.6 kB |
+| Layers | 6.5 kB |
+
+If this is all that you need, take a small one. Layers is bigger because lines, blockers, loading, groups and the other frameworks come from the same core.
+
+## What they have and Layers doesn’t
+
+- **react-call** is the smallest. Its plugin for Vite keeps an open dialog on the page while you save its file.
+- **nice-modal-react** has ready lines for Material UI, Ant Design and Bootstrap, and can wait until a dialog has gone.
+- **nice-modal-react and overlay-kit** can end the waiting line with an error, straight from the dialog.
+
+Sizes, code and types checked with `react-call` 2.0.2, `@ebay/nice-modal-react` 1.2.13 and `overlay-kit` 1.9.0 on 30 December 2026. Something is wrong or out of date? [Say so on GitHub](https://github.com/stainless-code/layers/issues).
+
+## And `window.confirm`?
+
+It is the shortest of all, and it does wait: `if (confirm("Delete?"))`. But the whole page stands still, you can’t change its look, and its buttons only say OK and Cancel. Layers gives you the same one line with a dialog of your own. [See it](/examples/confirm-dialog).
+
+## What it costs
+
+Each of them is free and under the MIT licence. Layers is the youngest of them, and [before version 1.0](/concepts/principles#before-version-10).

@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+import { onBeforeRouteLeave } from "vue-router";
+
+import { drafts } from "./drafts";
+import { leave } from "./leave";
+
+const dialog = useLayer(leave);
+const text = ref(drafts.saved);
+
+onBeforeRouteLeave(async () => {
+  if (text.value === drafts.saved) return true;
+  const answer = await dialog.open();
+  if (answer === "save") drafts.saved = text.value;
+  return answer !== "stay";
+});
+</script>
+
+<template>
+  <label>Your letter <input v-model="text" /></label>
+  <RouterLink to="/inbox">Inbox</RouterLink>
+</template>

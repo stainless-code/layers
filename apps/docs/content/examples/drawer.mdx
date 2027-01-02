@@ -1,63 +1,1159 @@
 ---
-title: Drawer with slide-over panel
-description: Slide in a side panel and await a typed boolean result.
+title: A drawer that slides in and out
+description: Open a drawer from the side and let it slide out before it goes. Your code gets the answer at once, not after the animation.
+sidebar:
+  label: Drawer
 search:
-  tags: ["example"]
+  boost: 2
+  keywords: ["sheet", "side panel", "slide-over", "bottom sheet", "sidebar", "animation", "exit animation", "modal"]
+related:
+  - /guides/animate
+  - /examples/form-dialog
+  - /ui/base-ui
+  - /guides/one-inside-another
 ---
 
-import drawerSrc from "../../recipes/drawer/react.tsx?raw";
-import drawerWiringSrc from "../../recipes/drawer/react.wiring.tsx?raw";
-import drawerPreactSrc from "../../recipes/drawer/preact.tsx?raw";
-import drawerVueLayerSrc from "../../recipes/drawer/vue.vue?raw";
-import drawerVueHostSrc from "../../recipes/drawer/vue-host.vue?raw";
-import drawerSolidSrc from "../../recipes/drawer/solid.tsx?raw";
-import drawerSvelteRunesSrc from "../../recipes/drawer/svelte-runes.svelte?raw";
-import drawerSvelteStoreSrc from "../../recipes/drawer/svelte-store.svelte?raw";
-import drawerAngularSrc from "../../recipes/drawer/angular.ts?raw";
+<Frameworks />
 
-A settings gear opens a slide-over panel. `useLayer(drawer)` + `await drawer.open({ title })` returns save or discard.
+A drawer has to stay on the page while it slides out. Your code shouldn’t wait for that.
 
-:::note[Live]
-This demo runs the real `@stainless-code/react-layers` in your browser (React).
-Other frameworks are code-complete below; integrations with React Aria and Base UI
-live under [Integrations](/integrations).
-:::
+```ts
+const filter = await drawer.open({ filter: "all" });
+```
 
-<DrawerExample />
+The answer is there with the click. The drawer stays for another 250 milliseconds, and CSS moves it out.
 
-## Layers wiring
+<Live example="drawer" text="A drawer that slides in from the right. Pick a filter: the text changes at once, while the drawer is still on its way out. This one is the React version." />
 
-Same contract as confirm — `useLayer(drawer)` + `await drawer.open(payload)` for save vs. cancel, as a slide-over. The recipes below wrap it in a real drawer.
+## The whole program
 
-<CodeBlock code={drawerWiringSrc} lang="tsx" />
+Two things make it slide out: `exitingDelay` keeps the drawer on the page, and `transition` tells the CSS that it is leaving.
 
-## Recipes
+<View title="React">
 
-One complete recipe per framework adapter (live demo above is React).
+```package-install
+npm i @stainless-code/react-layers
+```
 
-<Tabs dropdown sync={false} hash={false}>
-  <Tab title="React"><CodeBlock code={drawerSrc} lang="tsx" /></Tab>
-  <Tab title="Preact"><CodeBlock code={drawerPreactSrc} lang="tsx" /></Tab>
-  <Tab title="Solid"><CodeBlock code={drawerSolidSrc} lang="tsx" /></Tab>
-  <Tab title="Angular"><CodeBlock code={drawerAngularSrc} lang="ts" /></Tab>
-  <Tab title="Vue"><CodeBlock code={drawerVueLayerSrc} lang="vue" title="Drawer.vue" /><CodeBlock code={drawerVueHostSrc} lang="vue" title="App.vue" /></Tab>
-  <Tab title="Svelte (runes)"><CodeBlock code={drawerSvelteRunesSrc} lang="svelte" /></Tab>
-  <Tab title="Svelte (store)"><CodeBlock code={drawerSvelteStoreSrc} lang="svelte" /></Tab>
-</Tabs>
+{/* example: drawer/react */}
 
-## Integrations
+```tsx title="filter.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useLayoutEffect, useRef } from "react";
 
-<CardGroup cols={2}>
-  <Card title="Drawer + React Aria" href="/integrations/react-aria/drawer" icon="/icons/react-aria.svg" arrow />
-  <Card title="Drawer + Base UI" href="/integrations/base-ui/drawer" icon="/icons/base-ui.svg" arrow />
-</CardGroup>
+import "./drawer.css";
 
-## Variations
+type Filter = "all" | "open" | "done";
 
-- **Centered dialog** — same await pattern, different layout; see [Confirm dialog](/examples/confirm-dialog)
-- **First integration** — declare, mount, open; see [Getting started](/guides/getting-started)
+function FilterDrawer({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<{ filter: Filter }, Filter>) {
+  const drawer = useRef<HTMLDialogElement>(null);
 
-## Learn more
+  useLayoutEffect(() => {
+    const element = drawer.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
-- [Getting started](/guides/getting-started) — declare, mount, open, await
-- [Identity and types](/concepts/identity-and-types) — keys, stacks, and typed contracts
+  return (
+    <dialog
+      ref={drawer}
+      className="drawer"
+      data-transition={transition}
+      aria-label="Filter"
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(payload.filter);
+      }}
+    >
+      <h2>Filter</h2>
+      <button onClick={() => void call.end("all")}>All tasks</button>
+      <button onClick={() => void call.end("open")}>Open tasks</button>
+      <button onClick={() => void call.end("done")}>Done tasks</button>
+    </dialog>
+  );
+}
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```css title="drawer.css"
+.drawer {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.drawer::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.drawer[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .drawer {
+    translate: 100% 0;
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { chooseFilter } from "./filter";
+
+function Tasks() {
+  const drawer = useLayer(chooseFilter);
+  const [filter, setFilter] = useState<"all" | "open" | "done">("all");
+
+  return (
+    <>
+      <button onClick={async () => setFilter(await drawer.open({ filter }))}>
+        Filter
+      </button>
+      <p role="status">You see {filter} tasks.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Tasks />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: drawer/vue */}
+
+```vue title="FilterDrawer.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { onBeforeUnmount, onMounted, useTemplateRef } from "vue";
+
+import type { Filter } from "./filter";
+
+defineProps<LayerComponentProps<{ filter: Filter }, Filter>>();
+
+const drawer = useTemplateRef("drawer");
+onMounted(() => drawer.value?.showModal());
+onBeforeUnmount(() => drawer.value?.close());
+</script>
+
+<template>
+  <dialog
+    ref="drawer"
+    class="drawer"
+    :data-transition="transition"
+    aria-label="Filter"
+    @cancel.prevent="call.end(payload.filter)"
+  >
+    <h2>Filter</h2>
+    <button @click="call.end('all')">All tasks</button>
+    <button @click="call.end('open')">Open tasks</button>
+    <button @click="call.end('done')">Done tasks</button>
+  </dialog>
+</template>
+
+<style>
+.drawer {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.drawer::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.drawer[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .drawer {
+    translate: 100% 0;
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}
+</style>
+```
+
+```ts title="filter.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import FilterDrawer from "./FilterDrawer.vue";
+
+export type Filter = "all" | "open" | "done";
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```vue title="Tasks.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { chooseFilter } from "./filter";
+import type { Filter } from "./filter";
+
+const drawer = useLayer(chooseFilter);
+const filter = ref<Filter>("all");
+
+async function choose() {
+  filter.value = await drawer.open({ filter: filter.value });
+}
+</script>
+
+<template>
+  <button @click="choose">Filter</button>
+  <p role="status">You see {{ filter }} tasks.</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Tasks from "./Tasks.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Tasks />
+  <StackOutlet />
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: drawer/svelte */}
+
+```svelte title="FilterDrawer.svelte"
+<script lang="ts">
+  import type {
+    LayerCallContext,
+    LayerTransition,
+  } from "@stainless-code/svelte-layers";
+
+  import type { Chosen, Filter } from "./filter";
+
+  let {
+    call,
+    payload,
+    transition,
+  }: {
+    call: LayerCallContext<Chosen, Filter>;
+    payload: Chosen;
+    transition: LayerTransition;
+  } = $props();
+
+  function modal(drawer: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    drawer.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    void call.end(payload.filter);
+  }
+</script>
+
+<dialog
+  {@attach modal}
+  class="drawer"
+  data-transition={transition}
+  aria-label="Filter"
+  oncancel={cancel}
+>
+  <h2>Filter</h2>
+  <button onclick={() => call.end("all")}>All tasks</button>
+  <button onclick={() => call.end("open")}>Open tasks</button>
+  <button onclick={() => call.end("done")}>Done tasks</button>
+</dialog>
+
+<style>
+  .drawer {
+    width: min(20rem, 100vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+    transition: translate 250ms ease;
+  }
+
+  .drawer::backdrop {
+    transition: opacity 250ms ease;
+  }
+
+  .drawer[data-transition="exiting"] {
+    translate: 100% 0;
+  }
+
+  .drawer[data-transition="exiting"]::backdrop {
+    opacity: 0;
+  }
+
+  @starting-style {
+    .drawer {
+      translate: 100% 0;
+    }
+
+    .drawer::backdrop {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .drawer,
+    .drawer::backdrop {
+      transition: none;
+    }
+  }
+</style>
+```
+
+```ts title="filter.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export type Filter = "all" | "open" | "done";
+
+export interface Chosen {
+  filter: Filter;
+}
+
+export const chooseFilter = layerOptions<Chosen, Filter>({
+  key: ["filter"],
+  exitingDelay: 250,
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { chooseFilter } from "./filter";
+  import type { Chosen, Filter } from "./filter";
+  import FilterDrawer from "./FilterDrawer.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const drawer = createLayer(chooseFilter);
+  let filter = $state<Filter>("all");
+
+  async function choose() {
+    filter = await drawer.open({ filter });
+  }
+</script>
+
+<button onclick={choose}>Filter</button>
+<p role="status">You see {filter} tasks.</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <FilterDrawer
+      call={call as LayerCallContext<Chosen, Filter>}
+      payload={layer.payload as Chosen}
+      transition={layer.transition}
+    />
+  {/if}
+{/each}
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte#svelte-3-and-4) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: drawer/solid */}
+
+```tsx title="filter.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+import { onCleanup, onMount } from "solid-js";
+
+import "./drawer.css";
+
+type Filter = "all" | "open" | "done";
+
+function FilterDrawer(props: LayerComponentProps<{ filter: Filter }, Filter>) {
+  let drawer!: HTMLDialogElement;
+
+  onMount(() => drawer.showModal());
+  onCleanup(() => drawer.close());
+
+  return (
+    <dialog
+      ref={drawer}
+      class="drawer"
+      data-transition={props.transition}
+      aria-label="Filter"
+      onCancel={(event) => {
+        event.preventDefault();
+        void props.call.end(props.payload.filter);
+      }}
+    >
+      <h2>Filter</h2>
+      <button onClick={() => void props.call.end("all")}>All tasks</button>
+      <button onClick={() => void props.call.end("open")}>Open tasks</button>
+      <button onClick={() => void props.call.end("done")}>Done tasks</button>
+    </dialog>
+  );
+}
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```css title="drawer.css"
+.drawer {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.drawer::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.drawer[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .drawer {
+    translate: 100% 0;
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { chooseFilter } from "./filter";
+
+function Tasks() {
+  const drawer = useLayer(chooseFilter);
+  const [filter, setFilter] = createSignal<"all" | "open" | "done">("all");
+
+  async function choose() {
+    setFilter(await drawer.open({ filter: filter() }));
+  }
+
+  return (
+    <>
+      <button onClick={choose}>Filter</button>
+      <p role="status">You see {filter()} tasks.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Tasks />
+      <StackOutlet />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: drawer/angular */}
+
+```ts title="filter.ts"
+import { Component, input, viewChild, ViewEncapsulation } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+import type {
+  LayerCallContext,
+  LayerTransition,
+} from "@stainless-code/angular-layers";
+
+export type Filter = "all" | "open" | "done";
+
+@Component({
+  selector: "filter-drawer",
+  encapsulation: ViewEncapsulation.None,
+  template: `
+    <dialog
+      #drawer
+      class="drawer"
+      aria-label="Filter"
+      [attr.data-transition]="transition()"
+      (cancel)="cancel($event)"
+    >
+      <h2>Filter</h2>
+      <button (click)="call().end('all')">All tasks</button>
+      <button (click)="call().end('open')">Open tasks</button>
+      <button (click)="call().end('done')">Done tasks</button>
+    </dialog>
+  `,
+  styles: `
+    .drawer {
+      width: min(20rem, 100vw);
+      height: 100dvh;
+      max-height: none;
+      margin: 0 0 0 auto;
+      transition: translate 250ms ease;
+    }
+
+    .drawer::backdrop {
+      transition: opacity 250ms ease;
+    }
+
+    .drawer[data-transition="exiting"] {
+      translate: 100% 0;
+    }
+
+    .drawer[data-transition="exiting"]::backdrop {
+      opacity: 0;
+    }
+
+    @starting-style {
+      .drawer {
+        translate: 100% 0;
+      }
+
+      .drawer::backdrop {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .drawer,
+      .drawer::backdrop {
+        transition: none;
+      }
+    }
+  `,
+})
+class FilterDrawer implements AfterViewInit, OnDestroy {
+  readonly call =
+    input.required<LayerCallContext<{ filter: Filter }, Filter>>();
+  readonly payload = input.required<{ filter: Filter }>();
+  readonly transition = input<LayerTransition>();
+  opener: HTMLElement | null = null;
+  readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>("drawer");
+
+  ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
+    this.drawer().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call().end(this.payload().filter);
+  }
+}
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```ts title="app.ts"
+import { Component, inject, signal, ViewContainerRef } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+  renderStack,
+} from "@stainless-code/angular-layers";
+
+import { chooseFilter } from "./filter";
+import type { Filter } from "./filter";
+
+@Component({
+  selector: "app-root",
+  providers: [provideLayerClient()],
+  template: `
+    <button (click)="choose()">Filter</button>
+    <p role="status">You see {{ filter() }} tasks.</p>
+  `,
+})
+export class App {
+  readonly drawer = injectLayer(chooseFilter);
+  readonly filter = signal<Filter>("all");
+
+  constructor() {
+    renderStack(inject(ViewContainerRef));
+  }
+
+  async choose() {
+    this.filter.set(await this.drawer.open({ filter: this.filter() }));
+  }
+}
+```
+
+{/* end */}
+
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: drawer/preact */}
+
+```tsx title="filter.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+import { useLayoutEffect, useRef } from "preact/hooks";
+
+import "./drawer.css";
+
+type Filter = "all" | "open" | "done";
+
+function FilterDrawer({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<{ filter: Filter }, Filter>) {
+  const drawer = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const element = drawer.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={drawer}
+      class="drawer"
+      data-transition={transition}
+      aria-label="Filter"
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(payload.filter);
+      }}
+    >
+      <h2>Filter</h2>
+      <button onClick={() => void call.end("all")}>All tasks</button>
+      <button onClick={() => void call.end("open")}>Open tasks</button>
+      <button onClick={() => void call.end("done")}>Done tasks</button>
+    </dialog>
+  );
+}
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```css title="drawer.css"
+.drawer {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.drawer::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.drawer[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .drawer {
+    translate: 100% 0;
+  }
+
+  .drawer::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    transition: none;
+  }
+}
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { chooseFilter } from "./filter";
+
+function Tasks() {
+  const drawer = useLayer(chooseFilter);
+  const [filter, setFilter] = useState<"all" | "open" | "done">("all");
+
+  return (
+    <>
+      <button onClick={async () => setFilter(await drawer.open({ filter }))}>
+        Filter
+      </button>
+      <p role="status">You see {filter} tasks.</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Tasks />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: drawer/lit */}
+
+```ts title="filter-drawer.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { css, html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+export type Filter = "all" | "open" | "done";
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+@customElement("filter-drawer")
+class FilterDrawer extends LitElement {
+  static styles = css`
+    .drawer {
+      width: min(20rem, 100vw);
+      height: 100dvh;
+      max-height: none;
+      margin: 0 0 0 auto;
+      transition: translate 250ms ease;
+    }
+
+    .drawer::backdrop {
+      transition: opacity 250ms ease;
+    }
+
+    .drawer[data-transition="exiting"] {
+      translate: 100% 0;
+    }
+
+    .drawer[data-transition="exiting"]::backdrop {
+      opacity: 0;
+    }
+
+    @starting-style {
+      .drawer {
+        translate: 100% 0;
+      }
+
+      .drawer::backdrop {
+        opacity: 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .drawer,
+      .drawer::backdrop {
+        transition: none;
+      }
+    }
+  `;
+
+  @property({ attribute: false }) call!: LayerCallContext<
+    { filter: Filter },
+    Filter
+  >;
+  @property({ attribute: false }) payload!: { filter: Filter };
+  @property({ attribute: false }) transition = "settled";
+  @query("dialog") drawer!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    this.drawer.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call.end(this.payload.filter);
+  }
+
+  render() {
+    return html`
+      <dialog
+        class="drawer"
+        aria-label="Filter"
+        data-transition=${this.transition}
+        @cancel=${this.cancel}
+      >
+        <h2>Filter</h2>
+        <button @click=${() => this.call.end("all")}>All tasks</button>
+        <button @click=${() => this.call.end("open")}>Open tasks</button>
+        <button @click=${() => this.call.end("done")}>Done tasks</button>
+      </dialog>
+    `;
+  }
+}
+
+export const chooseFilter = layerOptions({
+  key: ["filter"],
+  component: FilterDrawer,
+  exitingDelay: 250,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { chooseFilter } from "./filter-drawer";
+import type { Filter } from "./filter-drawer";
+
+defineStackElements();
+
+@customElement("task-list")
+export class TaskList extends LitElement {
+  drawer = useLayer(this, chooseFilter);
+  @state() filter: Filter = "all";
+
+  async choose() {
+    this.filter = await this.drawer.open({ filter: this.filter });
+  }
+
+  render() {
+    return html`
+      <button @click=${this.choose}>Filter</button>
+      <p role="status">You see ${this.filter} tasks.</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <task-list></task-list>
+      <stack-outlet></stack-outlet>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: drawer/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Filter tasks</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <style>
+      .drawer {
+        width: min(20rem, 100vw);
+        height: 100dvh;
+        max-height: none;
+        margin: 0 0 0 auto;
+        transition: translate 250ms ease;
+      }
+
+      .drawer::backdrop {
+        transition: opacity 250ms ease;
+      }
+
+      .drawer[data-transition="exiting"] {
+        translate: 100% 0;
+      }
+
+      .drawer[data-transition="exiting"]::backdrop {
+        opacity: 0;
+      }
+
+      @starting-style {
+        .drawer {
+          translate: 100% 0;
+        }
+
+        .drawer::backdrop {
+          opacity: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .drawer,
+        .drawer::backdrop {
+          transition: none;
+        }
+      }
+    </style>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("tasks", () => ({
+          filter: "all",
+          async choose() {
+            this.filter = await this.$layers.open({
+              key: ["filter"],
+              payload: { filter: this.filter },
+              exitingDelay: 250,
+            });
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="tasks">
+    <button @click="choose">Filter</button>
+    <p role="status" x-text="`You see ${filter} tasks.`"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        class="drawer"
+        aria-label="Filter"
+        :data-transition="$layer.transition"
+        @cancel.prevent="$layer.call.end($layer.payload.filter)"
+      >
+        <h2>Filter</h2>
+        <button @click="$layer.call.end('all')">All tasks</button>
+        <button @click="$layer.call.end('open')">Open tasks</button>
+        <button @click="$layer.call.end('done')">Done tasks</button>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page. The script of Layers has to stand before the one of Alpine.
+
+</View>
+
+## How the animation works
+
+- **In** is only CSS. `@starting-style` says where the drawer comes from. In a browser that doesn’t know it, the drawer is there at once.
+- **Out** needs a little time. After an answer, `transition` is `"exiting"`. The component puts it into `data-transition`, and the CSS moves the drawer.
+- **250 is in two places,** in `exitingDelay` and in the CSS. If they differ, the drawer goes too early or stays too long. [Let the animation say when it is done](/guides/animate) instead.
+- **Less motion for those who ask for it.** With `prefers-reduced-motion`, the drawer is there and gone without sliding.
+
+## From below, like a sheet
+
+The program stays the same. Change the CSS:
+
+```css
+.drawer {
+  width: 100vw;
+  max-width: none;
+  height: fit-content;
+  margin: auto 0 0;
+}
+
+.drawer[data-transition="exiting"] {
+  translate: 0 100%;
+}
+
+@starting-style {
+  .drawer {
+    translate: 0 100%;
+  }
+}
+```
+
+Layers doesn’t follow a finger that drags the sheet down. The drawer of a UI library can do that, and [Layers with UI SDK](/ui/ui-sdk) shows how to open one with `await`. In [Base UI](/ui/base-ui), the answer comes back in the same way.

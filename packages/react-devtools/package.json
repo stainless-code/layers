@@ -1,20 +1,19 @@
 {
   "name": "@stainless-code/react-layers-devtools",
   "version": "0.3.1",
-  "description": "React doorbell for @stainless-code/layers-devtools in TanStack Devtools.",
+  "description": "See every open dialog, drawer and toast of Layers, and what waits, in a panel for TanStack Devtools in React.",
   "keywords": [
+    "debug",
     "devtools",
     "dialog",
     "drawer",
-    "headless",
-    "layer",
     "modal",
     "react",
-    "stack",
-    "tanstack-intent",
+    "tanstack-devtools",
+    "toast",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/react",
+  "homepage": "https://stainless-code.com/layers/guides/inspect",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

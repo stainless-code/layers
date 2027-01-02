@@ -1,0 +1,15 @@
+.menu {
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-block;
+}
+
+@supports (position-area: bottom) {
+  .menu {
+    inset: auto;
+    margin: 0;
+  }
+}
+
+.menu:popover-open {
+  display: grid;
+}

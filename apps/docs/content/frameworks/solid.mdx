@@ -1,0 +1,147 @@
+---
+title: Layers in Solid
+seo:
+  title: Await a dialog in Solid
+description: Install Layers, open your first dialog, and find every function of the package for Solid 1, with accessors for Show, For and createEffect.
+sidebar:
+  label: Solid
+search:
+  boost: 2
+  keywords: ["solid", "solidjs", "solid-js", "signals", "accessor", "modal", "useLayer"]
+related:
+  - /examples/confirm-dialog
+  - /guides/open-from-state
+  - /guides/server
+  - /ui/dialog-element
+---
+
+For Solid 1.6 and newer versions of Solid 1. In a new app, install it with `npm i solid-js@1`, because without the number you get Solid 2.
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/solid */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+import { createUniqueId, onCleanup, onMount } from "solid-js";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog(props: LayerComponentProps<Question, boolean>) {
+  let dialog!: HTMLDialogElement;
+  const title = createUniqueId();
+
+  onMount(() => dialog.showModal());
+  onCleanup(() => dialog.close());
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void props.call.end(false);
+      }}
+    >
+      <h2 id={title}>{props.payload.title}</h2>
+      <button onClick={() => void props.call.end(false)}>Keep it</button>
+      <button onClick={() => void props.call.end(true)}>
+        {props.payload.action}
+      </button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = createSignal("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Project />
+      <StackOutlet />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+## What each part does
+
+- **`layerOptions`** describes the layer, and takes the types from the component.
+- **`ConfirmDialog`** draws the dialog, and `props.call.end(answer)` sends the answer back. Its props name both types: what it gets, and what it answers. Read `props.payload` where you need it, as with all props in Solid. Then a change with `update` arrives.
+- **`LayerClientContext.Provider`** holds what is open. Put it around your app.
+- **`StackOutlet`** draws what is open.
+- **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.
+
+On a server, make the client inside of `App` as here, and not in a file above it. [Why](/guides/server#a-client-in-a-file). Solid also has one copy for `require()` and one for `import`, and Layers uses the second. In CommonJS code, load Solid with `await import("solid-js")`, or the dialog never appears.
+
+## All functions and components
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `<LayerClientContext.Provider value={client}>` |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default`. The name is read once: a change does nothing |
+| Open a layer from a component | `useLayer(options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |
+| Know what waits | [`useQueuedStack`, `useLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Open from state or a route | [`createStackHook()`](/guides/open-from-state) |
+| Draw the layers yourself | [`useStackHandles(stack)`](/guides/draw-it-yourself) |
+| Read a stack inside JSX | `<StackSubscribe selector={…}>` |
+| Get the client | `useLayerClient()` |
+
+What they return is an accessor, so you call it: `dialog.top()` is the dialog on top, or `null`. `dialog.state()` and `dialog.queued()` are lists.
+
+```tsx
+<Show when={dialog.top()}>
+  <p>Waiting for an answer…</p>
+</Show>
+```
+
+`createStack`, `createQueuedStack`, `createLayerState` and `createLayerQueuedState` are other names for the four functions that start with `use`. Take the ones that fit your code.

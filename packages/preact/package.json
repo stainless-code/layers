@@ -1,20 +1,26 @@
 {
   "name": "@stainless-code/preact-layers",
   "version": "0.3.1",
-  "description": "Preact adapter for @stainless-code/layers — call a layer like an async function and await its response.",
+  "description": "Open dialogs, drawers and toasts from any code and await the answer, in Preact.",
   "keywords": [
+    "await",
+    "confirm",
     "dialog",
     "drawer",
     "headless",
-    "layer",
+    "hooks",
     "modal",
+    "modal-manager",
     "popover",
     "preact",
+    "promise",
+    "sheet",
     "stack",
     "tanstack-intent",
+    "toast",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/preact",
+  "homepage": "https://stainless-code.com/layers/frameworks/preact",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

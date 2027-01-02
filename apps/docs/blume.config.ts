@@ -1,79 +1,58 @@
 import { defineConfig } from "blume";
 import { orama } from "blume/search";
-import { filesystem, githubReleases } from "blume/sources";
+import { filesystem } from "blume/sources";
 
 import { CURATED_POPULAR } from "./components/curated-popular";
+import { FAQS } from "./components/seo/faqs";
+import { header, sidebar } from "./navigation";
+import { product } from "./product";
+import { VIEW_END } from "./scripts/views";
 
-const title = "Layers";
-/** Custom `.astro` pages have no frontmatter — name OG cards (else humanized segment). */
-const homeTitle = `${title} — open any layer from anywhere`;
-const notFoundTitle = "Page not found";
+const { base, color, description, name: title, repository, site } = product;
+const github = { owner: "stainless-code", repo: product.repo };
 
 export default defineConfig({
   title,
-  description:
-    "Headless modal/dialog/drawer/popover/toast manager — open any layer from anywhere. Zero-dep core + React, Preact, Solid, Angular, Vue, Lit, Alpine, and Svelte adapters.",
+  description,
 
-  logo: { image: "/logo.svg", text: "Layers" },
+  logo: { image: "/logo.svg", text: title },
 
-  github: {
-    owner: "stainless-code",
-    repo: "layers",
-    branch: "main",
-    dir: "apps/docs",
-  },
+  github: { ...github, branch: "main", dir: "apps/docs" },
 
   lastModified: "git",
 
+  variables: {
+    pkg: product.package,
+  },
+
   content: {
-    sources: [
-      filesystem({ root: "content" }),
-      githubReleases({
-        prefix: "changelog",
-        owner: "stainless-code",
-        repo: "layers",
-        limit: 100,
-      }),
-    ],
+    sources: [filesystem({ root: "content" })],
+  },
+
+  changelog: {
+    description: `Every ${title} release, newest first: what is new, and what to look at before you update.`,
   },
 
   navigation: {
-    tabs: [
-      { label: "Guides", path: "/guides" },
-      { label: "Examples", path: "/examples" },
-      {
-        label: "Integrations",
-        path: "/integrations",
-      },
-      { label: "Concepts", path: "/concepts" },
-      { label: "Adapters", path: "/adapters" },
-      { label: "Reference", path: "/reference" },
-    ],
-    featured: [
-      { label: "Changelog", href: "/changelog", icon: "sparkles" },
-      {
-        label: "GitHub",
-        href: "https://github.com/stainless-code/layers",
-        icon: "github",
-      },
-    ],
-    sidebar: { display: "flat" },
+    tabs: header,
+    sidebar: { display: "flat", items: sidebar },
   },
 
-  footer: {
-    links: [
-      { label: "Getting started", href: "/guides/getting-started" },
-      { label: "Core API", href: "/reference/core-api" },
-      { label: "Changelog", href: "/changelog" },
-    ],
-    socials: {
-      github: "https://github.com/stainless-code/layers",
+  // The full list of colors is in theme.css.
+  theme: {
+    accent: color.text,
+    background: { light: "#ededea", dark: "#111110" },
+    radius: "md",
+    mode: "system",
+    fonts: {
+      display: { name: "Inter Tight", weights: ["400..900"] },
+      body: { name: "Inter Tight", weights: ["400..900"] },
+      mono: "jetbrains-mono",
     },
   },
-
-  theme: { accent: "teal", radius: "md", mode: "system" },
   search: {
     provider: orama(),
+    // Cmd+K empty-state + shared with 404 via CURATED_POPULAR.
     popular: CURATED_POPULAR.map(({ route, label }) => ({
       href: route,
       label,
@@ -84,12 +63,11 @@ export default defineConfig({
     externalLinks: true,
     code: {
       icons: true,
-      theme: { light: "github-light", dark: "github-dark" },
+      theme: {
+        light: "github-light-high-contrast",
+        dark: "github-dark-default",
+      },
     },
-  },
-
-  variables: {
-    "svelte-runes-min": "5.7+",
   },
 
   toc: { minHeadingLevel: 2, maxHeadingLevel: 3 },
@@ -100,44 +78,51 @@ export default defineConfig({
     llmsTxt: true,
     agentReadability: true,
     markdownComponents: {
-      HeroDemo: () =>
-        "_Live hero demo: interactive confirm, toast, serial queue, and nested-confirm scenarios running the real React adapter. See the page for the rendered demo._",
-      ConfirmDialogExample: () =>
-        "_Live demo: open a confirm dialog from anywhere and await a typed boolean result. See the page for the rendered demo and full source._",
-      ToastExample: () =>
-        "_Live demo: fire-and-forget toast that auto-dismisses. See the page for the rendered demo and full source._",
-      ProgressExample: () =>
-        "_Live demo: progress overlay with live payload updates. See the page for the rendered demo and full source._",
-      DrawerExample: () =>
-        "_Live demo: slide-over drawer that awaits a boolean result. See the page for the rendered demo and full source._",
-      NestedConfirmExample: () =>
-        "_Live demo: a parent dialog opening a child confirm via a layer group. See the page for the rendered demo and full source._",
-      SerialOnboardingExample: () =>
-        "_Live demo: a serial-scope onboarding queue (one active layer at a time). See the page for the rendered demo and full source._",
-      RouteGuardExample: () =>
-        "_Live demo: a module-level LayerClient opening a layer from non-UI code. See the page for the rendered demo and full source._",
-      AnimatedEnterExitExample: () =>
-        "_Live demo: enter/exit CSS transitions driven by the transition axis and call.settle(). See the page for the rendered demo and full source._",
-      AsyncLoadFnExample: () =>
-        "_Live demo: a layer that loads its data via loadFn — pending spinner, then resolved profile. See the page for the rendered demo and full source._",
-      BlockersForceExample: () =>
-        "_Live demo: a dirty-form blocker that vetoes dismissal, with a discard-confirm child and a force-close bypass. See the page for the rendered demo and full source._",
+      FaqSection: () =>
+        FAQS.map(({ question, answer }) => `## ${question}\n\n${answer}`).join(
+          "\n\n",
+        ),
+      Frameworks: () => "",
+      Live: ({ props }) => `On the page, this runs: ${props.text}`,
+      ReactOnly: ({ props }) =>
+        `This program is in React. ${props.same} in every framework. How a dialog looks in yours: ${product.frameworks
+          .map((name) => `[${name}](/frameworks/${name.toLowerCase()})`)
+          .join(", ")}.`,
+      View: ({ children, props }) =>
+        `### ${props.title}\n\n${children}\n\n${VIEW_END}`,
     },
   },
 
   seo: {
     og: {
       enabled: true,
-      titles: { "/": homeTitle, "/404": notFoundTitle },
+      fonts: [
+        { name: "Inter Tight", weight: [400, 600] },
+        { name: "JetBrains Mono", weight: 400 },
+      ],
+      palette: {
+        accent: color.text.dark,
+        background: "#0b0b0a",
+        border: "#333331",
+        foreground: "#ededea",
+        muted: "#a3a39e",
+      },
+      titles: { "/404": "Page not found" },
     },
     rss: { enabled: true, types: ["changelog"] },
     sitemap: true,
-    robots: true,
+    // Crawlers only read the file at the root of the domain. The main site has it.
+    robots: false,
     structuredData: true,
+    software: {
+      license: "https://opensource.org/license/mit",
+      price: 0,
+      sameAs: [repository, product.npm],
+    },
   },
 
   deployment: {
-    site: "https://stainless-code.com",
-    base: "/layers",
+    site,
+    base,
   },
 });

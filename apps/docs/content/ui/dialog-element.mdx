@@ -1,0 +1,553 @@
+---
+title: Layers with the dialog element
+seo:
+  title: Native HTML dialog with await
+description: The browser’s own dialog element brings focus, Escape and a backdrop. How to connect it to Layers, and four things that are easy to miss.
+sidebar:
+  label: The dialog element
+search:
+  boost: 2
+  keywords: ["showModal", "native dialog", "html dialog", "modal", "::backdrop", "focus trap", "cancel event", "escape", "click outside", "light dismiss", "accessibility"]
+related:
+  - /examples/confirm-dialog
+  - /examples/drawer
+  - /guides/ask-before-closing
+  - /guides/animate
+---
+
+<Frameworks />
+
+The browser has a dialog of its own. `showModal()` puts it above everything else, keeps the focus inside, dims the page and listens to Escape. You need no package for that, and all examples here use it.
+
+Write it once as a small component, and every dialog is only its content:
+
+<View title="React">
+
+{/* example: modal/react */}
+
+```tsx title="Modal.tsx"
+import { useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser stops only once. Then open it again, and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+Use it as `<Modal title="Delete?" onClose={() => void call.end(false)}>`.
+
+</View>
+
+<View title="Vue">
+
+{/* example: modal/vue */}
+
+```vue title="Modal.vue"
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
+
+defineProps<{ title: string }>();
+const emit = defineEmits<{ close: [] }>();
+
+const dialog = useTemplateRef("dialog");
+const id = useId();
+
+onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+
+function cancel(event: Event) {
+  // A dialog or a file field inside of this one sends it, too.
+  if (event.target !== event.currentTarget) return;
+  if (!event.cancelable) return;
+  event.preventDefault();
+  emit("close");
+}
+
+// The browser stops only once. Then open it again, and ask.
+function closed() {
+  if (!dialog.value || dialog.value.open) return;
+  dialog.value.showModal();
+  emit("close");
+}
+</script>
+
+<template>
+  <dialog ref="dialog" :aria-labelledby="id" @cancel="cancel" @close="closed">
+    <h2 :id="id">{{ title }}</h2>
+    <slot />
+  </dialog>
+</template>
+```
+
+{/* end */}
+
+Use it as `<Modal title="Delete?" @close="call.end(false)">`.
+
+</View>
+
+<View title="Svelte">
+
+{/* example: modal/svelte */}
+
+```svelte title="Modal.svelte"
+<script lang="ts">
+  import type { Snippet } from "svelte";
+
+  let {
+    title,
+    onclose,
+    children,
+  }: { title: string; onclose: () => void; children: Snippet } = $props();
+
+  const id = $props.id();
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
+    if (!event.cancelable) return;
+    event.preventDefault();
+    onclose();
+  }
+
+  // The browser stops only once. Then open it again, and ask.
+  function closed({ currentTarget }: { currentTarget: HTMLDialogElement }) {
+    if (!currentTarget.isConnected || currentTarget.open) return;
+    currentTarget.showModal();
+    onclose();
+  }
+</script>
+
+<dialog {@attach modal} aria-labelledby={id} oncancel={cancel} onclose={closed}>
+  <h2 {id}>{title}</h2>
+  {@render children()}
+</dialog>
+```
+
+{/* end */}
+
+Use it as `<Modal title="Delete?" onclose={() => call.end(false)}>`. Svelte takes the element away before it cleans up, so `close()` would be too late. That is why it gives the focus back itself. `{@attach}` needs Svelte 5.29.
+
+</View>
+
+<View title="Solid">
+
+{/* example: modal/solid */}
+
+```tsx title="Modal.tsx"
+import { createUniqueId, onCleanup, onMount } from "solid-js";
+import type { ParentProps } from "solid-js";
+
+export function Modal(
+  props: ParentProps<{ title: string; onClose: () => void }>,
+) {
+  let dialog!: HTMLDialogElement;
+  const id = createUniqueId();
+
+  onMount(() => dialog.showModal());
+  onCleanup(() => dialog.close());
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        props.onClose();
+      }}
+      // The browser stops only once. Then open it again, and ask.
+      onClose={() => {
+        if (!dialog.isConnected || dialog.open) return;
+        dialog.showModal();
+        props.onClose();
+      }}
+    >
+      <h2 id={id}>{props.title}</h2>
+      {props.children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+Use it as `<Modal title="Delete?" onClose={() => void props.call.end(false)}>`.
+
+</View>
+
+<View title="Angular">
+
+{/* example: modal/angular */}
+
+```ts title="modal.ts"
+import { Component, input, output, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+
+@Component({
+  selector: "app-modal",
+  template: `
+    <dialog
+      #dialog
+      [attr.aria-label]="heading()"
+      (cancel)="cancel($event)"
+      (close)="reopen()"
+    >
+      <h2>{{ heading() }}</h2>
+      <ng-content />
+    </dialog>
+  `,
+})
+export class Modal implements AfterViewInit, OnDestroy {
+  readonly heading = input.required<string>();
+  readonly closed = output<void>();
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+  opener: HTMLElement | null = null;
+
+  ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
+    if (!event.cancelable) return;
+    event.preventDefault();
+    this.closed.emit();
+  }
+
+  /** The browser stops only once. Then open it again, and ask. */
+  reopen() {
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.isConnected || dialog.open) return;
+    dialog.showModal();
+    this.closed.emit();
+  }
+}
+```
+
+```ts title="layer-outlet.ts"
+import {
+  Component,
+  HostAttributeToken,
+  inject,
+  ViewContainerRef,
+} from "@angular/core";
+import { renderStack } from "@stainless-code/angular-layers";
+
+/** Draws the layers of a stack where it stands: `<layer-outlet stack="toasts" />`. */
+@Component({ selector: "layer-outlet", template: "" })
+export class LayerOutlet {
+  constructor() {
+    const stack = inject(new HostAttributeToken("stack"), { optional: true });
+    renderStack(inject(ViewContainerRef), stack ?? "default");
+  }
+}
+```
+
+{/* end */}
+
+Use it as `<app-modal heading="Delete?" (closed)="call.end(false)">`. Angular takes the element away before it cleans up, so the modal gives the focus back itself. `<layer-outlet>` draws a stack where you put it. Write it once for your app.
+
+</View>
+
+<View title="Preact">
+
+{/* example: modal/preact */}
+
+```tsx title="Modal.tsx"
+import type { ComponentChildren } from "preact";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+
+interface ModalProps {
+  title: string;
+  onClose: () => void;
+  children: ComponentChildren;
+}
+
+export function Modal({ title, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={id}
+      onCancel={(event) => {
+        // A dialog or a file field inside of this one sends it, too.
+        if (event.target !== event.currentTarget) return;
+        if (!event.cancelable) return;
+        event.preventDefault();
+        onClose();
+      }}
+      // The browser stops only once. Then open it again, and ask.
+      onClose={({ currentTarget }) => {
+        if (!currentTarget.isConnected || currentTarget.open) return;
+        currentTarget.showModal();
+        onClose();
+      }}
+    >
+      <h2 id={id}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+```
+
+{/* end */}
+
+Use it as `<Modal title="Delete?" onClose={() => void call.end(false)}>`.
+
+</View>
+
+<View title="Lit">
+
+{/* example: modal/lit */}
+
+```ts title="modal.ts"
+import { html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+/** Sends `closed` when somebody presses Escape. */
+@customElement("app-modal")
+export class Modal extends LitElement {
+  @property() heading = "";
+  @query("dialog") dialog!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    // A step that is skipped at once is gone before it is drawn.
+    if (this.isConnected) this.dialog.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    // A dialog or a file field inside of this one sends it, too.
+    if (event.target !== event.currentTarget) return;
+    if (!event.cancelable) return;
+    event.preventDefault();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  /** The browser stops only once. Then open it again, and ask. */
+  reopen() {
+    if (!this.isConnected || this.dialog.open) return;
+    this.dialog.showModal();
+    this.dispatchEvent(new Event("closed"));
+  }
+
+  render() {
+    return html`
+      <dialog
+        aria-labelledby="heading"
+        @cancel=${this.cancel}
+        @close=${this.reopen}
+      >
+        <h2 id="heading">${this.heading}</h2>
+        <slot></slot>
+      </dialog>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+Use it as `<app-modal heading="Delete?" @closed=${() => this.call.end(false)}>`. Lit takes the element away before it cleans up, so the modal gives the focus back itself.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: modal/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ask</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("page", () => ({
+          status: "Nothing was asked.",
+          async ask() {
+            const ok = await this.$layers.open({
+              key: ["confirm"],
+              payload: { title: "Are you sure?" },
+            });
+            this.status = ok ? "Yes." : "No.";
+          },
+        }));
+
+        Alpine.data("modal", (onClose) => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+          cancel(event) {
+            // A dialog or a file field inside of this one sends it, too.
+            if (event.target !== event.currentTarget) return;
+            if (!event.cancelable) return;
+            event.preventDefault();
+            onClose();
+          },
+          // The browser stops only once. Then open it again, and ask.
+          closed() {
+            if (!this.$el.isConnected || this.$el.open) return;
+            this.$el.showModal();
+            onClose();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="page">
+    <button @click="ask">Ask</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal(() => $layer.call.end(false))"
+        :aria-label="$layer.payload.title"
+        @cancel="cancel"
+        @close="closed"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <button @click="$layer.call.end(false)">No</button>
+        <button @click="$layer.call.end(true)">Yes</button>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+`modal` is made once, and each `<dialog>` says what closing means.
+
+</View>
+
+## Four things that are easy to miss
+
+1. **`showModal()` and not `open`.** The attribute `open` only makes it visible. Without `showModal()`, the page behind stays usable, and Escape does nothing.
+2. **`close()` before the element leaves the page.** Only then the browser gives the focus back to the button that opened it.
+3. **Escape sends `cancel`, and that has to become an answer.** Stop the event and call `call.end`. If the browser closes the dialog and you don’t answer, the code that asked waits for ever.
+4. **The browser stops only once.** After a second Escape without a click between, it closes the dialog even if you stopped the event. Usually that is fine. But when [a blocker wants to keep it](/guides/ask-before-closing), the dialog would be gone while its layer is still there. So `Modal` opens it again.
+
+With dialogs on top of each other, there is one more: [Escape that is held down closes them all](/guides/escape).
+
+## A click outside
+
+A click on the dimmed page arrives at the `<dialog>` itself. Give the dialog no padding, put its content into a box with padding, and compare:
+
+```tsx
+<dialog
+  ref={dialog}
+  onMouseDown={(event) => {
+    if (event.target === event.currentTarget) onClose();
+  }}
+>
+  <div className="content">{children}</div>
+</dialog>
+```
+
+`onMouseDown` and not `onClick`: somebody who selects text and lets go outside doesn’t want to close it.
+
+## What it looks like
+
+A `<dialog>` is an element like any other. The dimmed page behind it is `::backdrop`:
+
+```css
+dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+```
+
+[The drawer](/examples/drawer) shows how it moves in and out.

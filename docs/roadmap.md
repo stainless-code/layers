@@ -4,7 +4,7 @@ Forward-looking work only — not a mirror of `src/`. Shipped features live in [
 
 ## Backlog (grill before building)
 
-- **Devtools framework doorbells** — Vue/Solid/… thin packages mirroring `react-layers-devtools` (after React MVP).
+- **Devtools packages for other frameworks** — thin ones for Vue, Solid and others, like `react-layers-devtools`.
 - **Devtools bus commands / time-travel** — EventClient bidirectional + recorder (live-ref actions cover v1).
 - **`LayerStack.setOptions`** — mutate `scope`/`gcTime`/`dismissAllMode` post-construction so `handle.stack.setOptions(...)` works.
 - **Multi-TypeScript type-test matrix** — run `.test-d` across TS versions in CI to guard the inference surface (DataTag / overloads). Low effort, high ROI.
@@ -17,12 +17,15 @@ Forward-looking work only — not a mirror of `src/`. Shipped features live in [
 ## Adapters
 
 - **Qwik** + **Marko** + **Angular SSR** bindings if demand materializes.
-- A **`HostAdapter`** contract is deliberately **not** planned — `StackOutlet` renders inline; consumers wrap it in their own `createPortal` / RN `Modal` / root host if they need a different target. Keeping the core agnostic means no host/portal abstraction baked in. React Native uses `@stainless-code/react-layers` (no separate package); mount patterns are on the React adapter docs.
+- **React Native**: works on iOS with `@stainless-code/react-layers`, tried by hand on a simulator (guide: `/guides/react-native`). Android is untested. Nothing runs it automatically: `apps/examples/react-native` is only type-checked.
+- A **`HostAdapter`** contract is deliberately **not** planned — `StackOutlet` renders inline; consumers wrap it in their own `createPortal` / root host if they need a different target. Keeping the core agnostic means no host/portal abstraction baked in.
 
-## Docs site (`apps/docs/`, Blume)
+## Docs site (`apps/docs/`)
 
-- **MCP server + Ask AI** — require `deployment.output: "server"` + a deploy adapter + API key + rate limits on `/api/ask`. `llms.txt` / `llms-full.txt` / per-page `.md` mirrors / `agent-readability.json` already cover the static agent surface.
-- **`<Component>`/`examples/` consolidation** — collapse the React (and optionally Vue/Svelte) live-demo slice onto Blume's native `<Component path=…>` (live preview + source tabs from one file); keep Solid/Preact/Angular as `?raw` code tabs. Large restructure; defer until the recipe matrix stabilizes.
+What readers see as planned is on the [public roadmap](https://stainless-code.com/layers/roadmap) (`apps/docs/pages/_roadmap/parts.ts`). Only the maintainer decides what stands there, because it is a promise.
+
+- **Object on the home page**: a placeholder until one is chosen (`apps/docs/pages/_signature/`).
+- **MCP server and Ask AI**: need a server (`deployment.output: "server"`), an API key and rate limits. `llms.txt`, `llms-full.txt` and a Markdown file for every page and framework cover agents without one.
 
 ## Out of scope
 

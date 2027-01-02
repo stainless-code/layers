@@ -1,0 +1,39 @@
+---
+/**
+ * A picture of the object as the page opens. It stands there until the object in 3D has
+ * been drawn, and stays where a browser can't draw it. Its box is the one of the canvas,
+ * so the change can't be seen. `bun run pictures` makes the files.
+ */
+import dark from "./loft/still-dark.webp";
+import light from "./loft/still-light.webp";
+
+/** The browser asks for its picture before it has read the styles. */
+const early = [
+  [light, "light"],
+  [dark, "dark"],
+] as const;
+---
+
+{
+  early.map(([{ src }, theme]) => (
+    <link
+      as="image"
+      href={src}
+      media={`(prefers-color-scheme: ${theme})`}
+      rel="preload"
+    />
+  ))
+}
+<div aria-hidden="true" class="still" data-still></div>
+
+<style>
+  .still {
+    position: absolute;
+    inset: 0;
+    background: url("./loft/still-light.webp") center / 100% 100% no-repeat;
+  }
+
+  :global(:root[data-theme="dark"]) .still {
+    background-image: url("./loft/still-dark.webp");
+  }
+</style>

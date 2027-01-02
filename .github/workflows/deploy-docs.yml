@@ -34,15 +34,13 @@ jobs:
           persist-credentials: false
           # Closed PR checkout defaults to a dead merge ref — pin the merge commit on main.
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
-          # The smoke check reads release tags; PR/dispatch checkouts need them too.
-          fetch-tags: true
           # Sitemap lastmod uses `git log` per file.
           fetch-depth: 0
 
       - name: Setup Bun
         uses: ./.github/actions/setup
 
-      # Islands resolve workspace package `dist/` — same order as CI docs job.
+      # The live examples resolve workspace package `dist/` — same order as CI docs job.
       - name: Build packages
         run: bun run build
 
@@ -50,22 +48,43 @@ jobs:
         run: bun run docs:api
 
       # Same gates as CI `docs` — workflow_dispatch must not FTP an unaudited tree.
+      - name: Check the texts and the navigation
+        run: bun run docs:content --release
+
+      # The numbers on the home page, the comparison and three other pages.
+      - name: Check the sizes that the pages name
+        run: bun run docs:sizes --check
+
       - name: Validate docs links
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run docs:validate -- --strict
+
+      # Fails when a release has no page in content/changelog. Write it before
+      # the version PR is merged.
+      - name: Check that the reference names everything in the source
+        run: bun run docs:reference
 
       - name: Typecheck docs site
         run: bun run docs:check -- --isolated
 
       - name: Build docs site
-        env:
-          # Changelog github-releases source + avoid unauthenticated API rate limits.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun run docs:build
+
+      - name: Check the addresses of the site, and the links to it in the repository
+        run: bun run docs:addresses --release
 
       - name: Audit docs site
         run: bun run docs:audit
+
+      # The examples run in CI; this tries the files that are uploaded.
+      - name: Install the browser
+        run: bunx playwright install --with-deps chromium
+        working-directory: apps/docs
+
+      - name: Try the site itself
+        run: bun run docs:browser
+
+      - name: Write down which commit this is
+        run: git rev-parse HEAD > apps/docs/dist/commit.txt
 
       # FTP account root is already /layers — server-dir ./ is correct (not ./layers/).
       - name: Upload to /layers via FTP
@@ -84,22 +103,15 @@ jobs:
             **/.git*/**
             **/node_modules/**
 
-      # Fail-closed deploy proof: the live changelog is built from the releases
-      # API at build time, so only a fresh deploy can contain this run's tags.
-      # No tags on HEAD (docs PR, manual dispatch): assert liveness only.
-      - name: Verify live site serves this release
+      # Fail-closed deploy proof: only this deploy can serve this commit.
+      - name: Verify that the live site is this commit
         run: |
           SITE="https://stainless-code.com/layers"
-          TAGS="$(git tag --points-at HEAD)"
-          if [ -z "$TAGS" ]; then
-            curl -sSfL -o /dev/null "$SITE/"
-          else
-            for TAG in $TAGS; do
-              ATTEMPT=0
-              until curl -sSL "$SITE/changelog" | grep -qF "$TAG"; do
-                ATTEMPT=$((ATTEMPT + 1))
-                if [ "$ATTEMPT" -ge 3 ]; then exit 1; fi
-                sleep 30
-              done
-            done
-          fi
+          COMMIT="$(git rev-parse HEAD)"
+          curl -sSfL -o /dev/null "$SITE/"
+          for ATTEMPT in 1 2 3; do
+            if curl -sSfL "$SITE/commit.txt?$COMMIT" | grep -qxF "$COMMIT"; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::$SITE/commit.txt isn't $COMMIT"
+          exit 1

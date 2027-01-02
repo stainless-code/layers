@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Invite someone</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("team", () => ({
+          status: "Nobody is invited yet.",
+          async add() {
+            const person = await this.$layers.open({
+              key: ["invite"],
+              payload: { team: "Design" },
+            });
+            if (person) {
+              this.status = `${person.email} is invited as ${person.role}.`;
+            }
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="team">
+    <button @click="add">Invite someone</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        :aria-label="'Invite to ' + $layer.payload.team"
+        @cancel.prevent="$layer.call.end()"
+      >
+        <h2 x-text="'Invite to ' + $layer.payload.team"></h2>
+        <form
+          x-data="{ email: '', role: 'Reader' }"
+          @submit.prevent="$layer.call.end({ email, role })"
+        >
+          <label>Email <input x-model="email" type="email" required /></label>
+          <label>
+            Role
+            <select x-model="role">
+              <option>Reader</option>
+              <option>Editor</option>
+            </select>
+          </label>
+          <button type="button" @click="$layer.call.end()">Cancel</button>
+          <button>Invite</button>
+        </form>
+      </dialog>
+    </template>
+  </body>
+</html>

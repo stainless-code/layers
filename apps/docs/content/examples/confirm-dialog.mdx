@@ -1,103 +1,888 @@
 ---
-title: Confirm dialog with a typed result
-description: Open a confirm dialog from anywhere and await a typed boolean result.
+title: Ask before you delete
+seo:
+  title: Confirm dialog with await and a typed answer
+description: A confirm dialog that any function can call. The answer is true or false, and Escape counts as a no. For React, Vue, Svelte and five more.
+sidebar:
+  label: Confirm dialog
 search:
-  tags: ["example"]
-  keywords: [modal, dialog, confirm, promise]
   boost: 3
+  keywords: ["modal", "popup", "confirm", "alert", "window.confirm", "promise-based", "are you sure", "delete"]
 related:
-  - /guides/awaiting-results
-  - /examples/toast
-  - /reference/core-api
+  - /guides/ask-before-closing
+  - /guides/save-before-closing
+  - /examples/form-dialog
+  - /ui/dialog-element
 ---
 
-import confirmSrc from "../../recipes/confirm-dialog/react.tsx?raw";
-import confirmWiringSrc from "../../recipes/confirm-dialog/react.wiring.tsx?raw";
-import confirmPreactSrc from "../../recipes/confirm-dialog/preact.tsx?raw";
-import confirmVueLayerSrc from "../../recipes/confirm-dialog/vue.vue?raw";
-import confirmVueHostSrc from "../../recipes/confirm-dialog/vue-host.vue?raw";
-import confirmSolidSrc from "../../recipes/confirm-dialog/solid.tsx?raw";
-import confirmSvelteRunesSrc from "../../recipes/confirm-dialog/svelte-runes.svelte?raw";
-import confirmSvelteStoreSrc from "../../recipes/confirm-dialog/svelte-store.svelte?raw";
-import confirmAngularSrc from "../../recipes/confirm-dialog/angular.ts?raw";
-import confirmLitSrc from "../../recipes/confirm-dialog/lit.ts?raw";
-import confirmAlpineSrc from "../../recipes/confirm-dialog/alpine.html?raw";
+<Frameworks />
 
-A delete button in a sidebar needs a yes/no. `useLayer(confirm)` + `await confirm.open({ title })` returns the typed boolean.
+Someone clicks **Delete**. Your code has to stop, ask, and go on only after a yes. With Layers, that is one call:
 
-:::note[Live]
-This demo runs the real `@stainless-code/react-layers` in your browser (React).
-Other frameworks are code-complete below; integrations with React Aria and Base UI
-live under [Integrations](/integrations).
-:::
+```ts
+const ok = await dialog.open({
+  title: "Delete this project?",
+  action: "Delete",
+});
+```
 
-<ConfirmDialogExample />
+This line waits until somebody answers. Then `ok` is `true` or `false`, and the next line runs. You pass no flag down and get no callback back.
 
-## Layers wiring
+<Live example="confirm-dialog" text="A button that asks first. Delete, Keep it and Escape each send an answer back to the button. This one is the React version." />
 
-Declare a typed layer, bind it with `useLayer(confirm)` (or `createLayer` headless), then `await confirm.open(payload)` for a typed boolean. The recipes below wrap this contract in a real dialog.
+## The whole program
 
-<CodeBlock code={confirmWiringSrc} lang="tsx" />
+A confirm dialog, a button that uses it, and the outlet that draws it. The modal is the `<dialog>` element of the browser, so there is no other package to install.
 
-## Recipes
+<View title="React">
 
-One complete recipe per framework adapter (live demo above is React).
+```package-install
+npm i @stainless-code/react-layers
+```
 
-<Tabs dropdown sync={false} hash={false}>
-  <Tab title="React">
-    <CodeBlock code={confirmSrc} lang="tsx" />
-  </Tab>
-  <Tab title="Preact">
-    <CodeBlock code={confirmPreactSrc} lang="tsx" />
-  </Tab>
-  <Tab title="Solid">
-    <CodeBlock code={confirmSolidSrc} lang="tsx" />
-  </Tab>
-  <Tab title="Angular">
-    <CodeBlock code={confirmAngularSrc} lang="ts" />
-  </Tab>
-  <Tab title="Vue">
-    <CodeBlock code={confirmVueLayerSrc} lang="vue" title="ConfirmDialog.vue" />
-    <CodeBlock code={confirmVueHostSrc} lang="vue" title="App.vue" />
-  </Tab>
-  <Tab title="Lit">
-    <CodeBlock code={confirmLitSrc} lang="ts" />
-  </Tab>
-  <Tab title="Alpine">
-    <CodeBlock code={confirmAlpineSrc} lang="html" />
-  </Tab>
-  <Tab title="Svelte (runes)">
-    <CodeBlock code={confirmSvelteRunesSrc} lang="svelte" />
-  </Tab>
-  <Tab title="Svelte (store)">
-    <CodeBlock code={confirmSvelteStoreSrc} lang="svelte" />
-  </Tab>
-</Tabs>
+{/* example: confirm-dialog/react */}
 
-## Integrations
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
 
-<CardGroup cols={2}>
-  <Card
-    title="Confirm dialog + React Aria"
-    href="/integrations/react-aria/confirm-dialog"
-    icon="/icons/react-aria.svg"
-    arrow
-  />
-  <Card
-    title="Confirm dialog + Base UI"
-    href="/integrations/base-ui/confirm-dialog"
-    icon="/icons/base-ui.svg"
-    arrow
-  />
-</CardGroup>
+interface Question {
+  title: string;
+  action: string;
+}
 
-## Variations
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
 
-- **Fire-and-forget** — toast (no await); see Toast example
-- **Payload validation** — reject bad input before mount; see [Payload validation](/guides/payload-validation)
-- **Animated exit** — hold unmount until CSS finishes; see Animated enter/exit example
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
 
-## Learn more
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
 
-- [Getting started](/guides/getting-started) — declare, mount, open, await
-- [Identity and types](/concepts/identity-and-types) — keys, stacks, and typed contracts
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: confirm-dialog/vue */}
+
+```vue title="ConfirmDialog.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+defineProps<LayerComponentProps<Question, boolean>>();
+
+const dialog = useTemplateRef("dialog");
+const title = useId();
+
+onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    :aria-labelledby="title"
+    @cancel.prevent="call.end(false)"
+  >
+    <h2 :id="title">{{ payload.title }}</h2>
+    <button @click="call.end(false)">Keep it</button>
+    <button @click="call.end(true)">{{ payload.action }}</button>
+  </dialog>
+</template>
+```
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import ConfirmDialog from "./ConfirmDialog.vue";
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```vue title="Project.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { confirm } from "./confirm";
+
+const dialog = useLayer(confirm);
+const status = ref("The project is here.");
+
+async function remove() {
+  const ok = await dialog.open({
+    title: "Delete this project?",
+    action: "Delete",
+  });
+  status.value = ok ? "The project is deleted." : "You kept the project.";
+}
+</script>
+
+<template>
+  <button @click="remove">Delete project</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Project from "./Project.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Project />
+  <StackOutlet />
+</template>
+```
+
+{/* end */}
+
+`App.vue` provides the client, and `Project.vue` uses it. That can’t be one component: Vue gives a provided value only to the components inside.
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: confirm-dialog/svelte */}
+
+```svelte title="ConfirmDialog.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import type { Question } from "./confirm";
+
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Question, boolean>; payload: Question } =
+    $props();
+
+  const title = $props.id();
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    void call.end(false);
+  }
+</script>
+
+<dialog {@attach modal} aria-labelledby={title} oncancel={cancel}>
+  <h2 id={title}>{payload.title}</h2>
+  <button onclick={() => call.end(false)}>Keep it</button>
+  <button onclick={() => call.end(true)}>{payload.action}</button>
+</dialog>
+```
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Question {
+  title: string;
+  action: string;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import { createLayer, setLayerClient, useStack } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { confirm } from "./confirm";
+  import type { Question } from "./confirm";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const dialog = createLayer(confirm);
+  let status = $state("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    status = ok ? "The project is deleted." : "You kept the project.";
+  }
+</script>
+
+<button onclick={remove}>Delete project</button>
+<p role="status">{status}</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <ConfirmDialog
+      call={call as LayerCallContext<Question, boolean>}
+      payload={layer.payload as Question}
+    />
+  {/if}
+{/each}
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: confirm-dialog/solid */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+import { createUniqueId, onCleanup, onMount } from "solid-js";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog(props: LayerComponentProps<Question, boolean>) {
+  let dialog!: HTMLDialogElement;
+  const title = createUniqueId();
+
+  onMount(() => dialog.showModal());
+  onCleanup(() => dialog.close());
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void props.call.end(false);
+      }}
+    >
+      <h2 id={title}>{props.payload.title}</h2>
+      <button onClick={() => void props.call.end(false)}>Keep it</button>
+      <button onClick={() => void props.call.end(true)}>
+        {props.payload.action}
+      </button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = createSignal("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Project />
+      <StackOutlet />
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: confirm-dialog/angular */}
+
+```ts title="confirm.ts"
+import { Component, input, viewChild } from "@angular/core";
+import type { AfterViewInit, ElementRef, OnDestroy } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+import type { LayerCallContext } from "@stainless-code/angular-layers";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+@Component({
+  selector: "confirm-dialog",
+  template: `
+    <dialog
+      #dialog
+      [attr.aria-label]="payload().title"
+      (cancel)="cancel($event)"
+    >
+      <h2>{{ payload().title }}</h2>
+      <button (click)="call().end(false)">Keep it</button>
+      <button (click)="call().end(true)">{{ payload().action }}</button>
+    </dialog>
+  `,
+})
+class ConfirmDialog implements AfterViewInit, OnDestroy {
+  readonly call = input.required<LayerCallContext<Question, boolean>>();
+  readonly payload = input.required<Question>();
+  opener: HTMLElement | null = null;
+  readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>("dialog");
+
+  ngAfterViewInit() {
+    this.opener = document.activeElement as HTMLElement | null;
+    this.dialog().nativeElement.showModal();
+  }
+
+  ngOnDestroy() {
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call().end(false);
+  }
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```ts title="app.ts"
+import { Component, inject, signal, ViewContainerRef } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+  renderStack,
+} from "@stainless-code/angular-layers";
+
+import { confirm } from "./confirm";
+
+@Component({
+  selector: "app-root",
+  providers: [provideLayerClient()],
+  template: `
+    <button (click)="remove()">Delete project</button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+export class App {
+  readonly dialog = injectLayer(confirm);
+  readonly status = signal("The project is here.");
+
+  constructor() {
+    renderStack(inject(ViewContainerRef));
+  }
+
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    this.status.set(ok ? "The project is deleted." : "You kept the project.");
+  }
+}
+```
+
+{/* end */}
+
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: confirm-dialog/preact */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers
+```
+
+{/* example: confirm-dialog/lit */}
+
+```ts title="confirm-dialog.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+@customElement("confirm-dialog")
+class ConfirmDialog extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<Question, boolean>;
+  @property({ attribute: false }) payload!: Question;
+  @query("dialog") dialog!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    this.dialog.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call.end(false);
+  }
+
+  render() {
+    return html`
+      <dialog aria-labelledby="title" @cancel=${this.cancel}>
+        <h2 id="title">${this.payload.title}</h2>
+        <button @click=${() => this.call.end(false)}>Keep it</button>
+        <button @click=${() => this.call.end(true)}>
+          ${this.payload.action}
+        </button>
+      </dialog>
+    `;
+  }
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { confirm } from "./confirm-dialog";
+
+defineStackElements();
+
+@customElement("delete-project")
+export class DeleteProject extends LitElement {
+  dialog = useLayer(this, confirm);
+  @state() status = "The project is here.";
+
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    this.status = ok ? "The project is deleted." : "You kept the project.";
+  }
+
+  render() {
+    return html`
+      <button @click=${this.remove}>Delete project</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <delete-project></delete-project>
+      <stack-outlet></stack-outlet>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: confirm-dialog/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Delete a project</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("project", () => ({
+          status: "The project is here.",
+          async remove() {
+            const ok = await this.$layers.open({
+              key: ["confirm"],
+              payload: { title: "Delete this project?", action: "Delete" },
+            });
+            this.status = ok
+              ? "The project is deleted."
+              : "You kept the project.";
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="project">
+    <button @click="remove">Delete project</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        :aria-label="$layer.payload.title"
+        @cancel.prevent="$layer.call.end(false)"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <button @click="$layer.call.end(false)">Keep it</button>
+        <button
+          @click="$layer.call.end(true)"
+          x-text="$layer.payload.action"
+        ></button>
+      </dialog>
+    </template>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page. The script of Layers has to stand before the one of Alpine.
+
+</View>
+
+## What happens when
+
+- **Escape is a no.** The browser sends `cancel`, and the dialog answers `false`.
+- **The focus starts on the first button.** Put the safe answer there. When the dialog goes, the focus is back on the button that opened it.
+- **Asked twice, answered twice.** Two calls open two dialogs, and each line gets its own answer. You can also [show one at a time](/guides/one-at-a-time).
+- **Nobody answers?** The line waits as long as the dialog is open. When your app calls `cancelAll`, the line gets an error that you can [tell from a real failure](/guides/errors).
+
+Layers opens, waits and answers. The markup, the look and the words are yours, as you see above.
+
+## Three answers instead of two
+
+The second type is the answer. Any type works, and your editor knows it at both ends. In React:
+
+{/* example: parts/three-answers.tsx */}
+
+```tsx
+type Choice = "save" | "discard" | "stay";
+
+function LeaveDialog({ call }: LayerComponentProps<void, Choice>) {
+  return (
+    <dialog open aria-label="Save your changes?">
+      <button onClick={() => void call.end("stay")}>Stay here</button>
+      <button onClick={() => void call.end("discard")}>Don’t save</button>
+      <button onClick={() => void call.end("save")}>Save</button>
+    </dialog>
+  );
+}
+
+export const leave = layerOptions({
+  key: ["leave"],
+  component: LeaveDialog,
+});
+```
+
+{/* end */}
+
+`await dialog.open()` gives you `"save"`, `"discard"` or `"stay"`. A misspelled answer is a type error.
+
+## Ask from outside of a component
+
+A store, a router or a request has no hooks. Create the client yourself, and every function can ask. In React:
+
+{/* example: parts/from-anywhere.tsx */}
+
+```tsx
+export const client = new LayerClient();
+const dialog = createLayer(confirm, client);
+
+export async function removeProject(id: string) {
+  const ok = await dialog.open({
+    title: "Delete this project?",
+    action: "Delete",
+  });
+  if (ok) await api.removeProject(id);
+}
+
+export function App({ children }: { children: ReactNode }) {
+  return (
+    <StackProvider client={client}>
+      {children}
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+This client in a file is for the browser. [On a server](/guides/server#a-client-in-a-file), all visitors would share it.
+
+More about this is in [Open from any code](/guides/open-from-anywhere). On a server, [each request needs a client of its own](/guides/server).

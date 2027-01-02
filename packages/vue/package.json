@@ -1,20 +1,28 @@
 {
   "name": "@stainless-code/vue-layers",
   "version": "0.3.1",
-  "description": "Vue adapter for @stainless-code/layers — call a layer like an async function and await its response.",
+  "description": "Open dialogs, drawers and toasts from any code and await the answer, in Vue 3.",
   "keywords": [
+    "await",
+    "composables",
+    "confirm",
     "dialog",
     "drawer",
     "headless",
-    "layer",
     "modal",
+    "modal-manager",
     "popover",
+    "promise",
+    "sheet",
     "stack",
     "tanstack-intent",
+    "toast",
     "typescript",
-    "vue"
+    "vue",
+    "vue-modal",
+    "vue3"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/vue",
+  "homepage": "https://stainless-code.com/layers/frameworks/vue",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

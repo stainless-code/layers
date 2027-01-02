@@ -24,6 +24,8 @@ CI also runs an **offline markdown link check** (`bun run check:links` — relat
 
 For fast local iteration, the `:changes` variants run only on changed files (working tree + staged + untracked): **`format:changes`**, **`lint:changes`**, **`lint:fix:changes`**, and **`fix:changes`** (lint-fix + format).
 
+The programs on the docs site live in `apps/examples` and run in Chromium: `bunx playwright install chromium` once, then `bun run test:browser` (`ONLY=vue bunx playwright test --project vue` in that folder for one framework). `bun run docs:examples` writes them into the pages, the package READMEs and the skills; `bun run docs:content` fails when that was forgotten.
+
 The test suite is split by what it needs: `bun:test` for `packages/*/src/**/*.test.ts` (no DOM), and `vitest` + jsdom + each adapter's testing library for `packages/*/tests-dom/**` (real-renderer DOM suites per adapter). Adapter binding tests (`packages/<fw>/src/*.test.ts`) run under `bun:test` with the library or framework module mocked or scoped (`effectScope`/`createRoot`). Root scripts fan out across packages with `bun run --filter '*' <script>`. See [`docs/architecture.md § Test matrix`](../docs/architecture.md#test-matrix).
 
 ### `main` and pull requests
@@ -37,7 +39,7 @@ git checkout -b your-branch-name
 git push -u origin your-branch-name
 ```
 
-Then open a PR on GitHub into **`main`**. PRs that change the public docs site (`apps/docs/**`) should carry the **`docs`** label — merge deploys https://stainless-code.com/layers (see [`.github/workflows/deploy-docs.yml`](workflows/deploy-docs.yml)).
+Then open a PR on GitHub into **`main`**. PRs that change the public docs site (`apps/docs/**`, `apps/examples/**`) should carry the **`docs`** label — merge deploys https://stainless-code.com/layers (see [`.github/workflows/deploy-docs.yml`](workflows/deploy-docs.yml)).
 
 ### Git hooks
 

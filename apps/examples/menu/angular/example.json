@@ -1,0 +1,4 @@
+{
+  "files": ["menu.ts", "app.ts", "layer-outlet.ts"],
+  "elsewhere": ["pop-up.ts", "menu.css"]
+}

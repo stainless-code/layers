@@ -1,0 +1,292 @@
+---
+/**
+ * A release on /changelog: a plate on its line, and a weight on the other end. Down is what
+ * is new, up is what you have. The page sets `data-new` on the item, `data-first` on the
+ * newest one while nothing is chosen, and `--turn` for how long this one waits.
+ */
+interface Props {
+  version: string;
+  isSmall: boolean;
+}
+
+const { version, isSmall } = Astro.props;
+---
+
+<div aria-hidden="true" class:list={["place", isSmall && "small"]}>
+  <div class="stand">
+    <i class="beam"></i>
+    <i class="wheel near"></i>
+    <i class="wheel far"></i>
+    <i class="line"></i>
+    <div class="weight"><i></i><i></i><i></i></div>
+    <div class="piece">
+      <i class="rope"></i>
+      <i class="rope"></i>
+      <b>{version}</b>
+    </div>
+  </div>
+</div>
+
+<style>
+  .place {
+    --metal: linear-gradient(180deg, #ffffff, #d9d9d4 45%, #8b8b86);
+    --dull: linear-gradient(90deg, #83837e, #f2f2ee 45%, #6c6c67);
+    --wire: #83837e;
+    --hole: var(--sc-paper);
+    --guide: 2.25rem;
+    /* How far a plate comes down. */
+    --way: 2.75rem;
+    position: relative;
+  }
+
+  :global(:root[data-theme="dark"]) .place {
+    --metal: linear-gradient(180deg, #a2a29c, #5a5a56 45%, #2a2a28);
+    --dull: linear-gradient(90deg, #2a2a28, #8d8d88 45%, #2a2a28);
+    --wire: #8e8e89;
+  }
+
+  /* The guides of the weights join those of the next release. */
+  .place::before {
+    content: "";
+    position: absolute;
+    inset-block: calc(-1 * var(--gap));
+    inset-inline-start: 0.25rem;
+    width: calc(var(--guide) - 0.5rem);
+    border-inline: 3px solid var(--wire);
+  }
+
+  .stand {
+    position: sticky;
+    top: 5.5rem;
+    height: 8rem;
+  }
+
+  i {
+    position: absolute;
+    display: block;
+  }
+
+  .beam {
+    inset-inline: 0;
+    top: 1rem;
+    height: 0.625rem;
+    border-radius: 0.1875rem;
+    background: var(--metal);
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.45),
+      0 6px 8px -4px rgb(0 0 0 / 0.45);
+  }
+
+  .wheel {
+    top: 0;
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 50%, #1b1b1a 0 2px, transparent 2.5px),
+      radial-gradient(circle at 50% 22%, var(--hole) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 76% 42%, var(--hole) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 66% 74%, var(--hole) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 34% 74%, var(--hole) 0 2px, transparent 2.5px),
+      radial-gradient(circle at 24% 42%, var(--hole) 0 2px, transparent 2.5px),
+      var(--metal);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4);
+    transition: rotate 620ms cubic-bezier(0.3, 1.2, 0.5, 1);
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .near {
+    inset-inline-start: calc(var(--guide) / 2 - 1px);
+  }
+
+  .far {
+    inset-inline-end: 1.25rem;
+  }
+
+  /* From one wheel to the other. */
+  .line {
+    inset-inline: calc(var(--guide) / 2 + 0.625rem) 1.9375rem;
+    top: -1px;
+    height: 2px;
+    background: var(--wire);
+  }
+
+  .weight {
+    position: absolute;
+    inset-inline-start: 0.125rem;
+    top: 4.5rem;
+    display: grid;
+    gap: 2px;
+    width: calc(var(--guide) - 0.25rem);
+    transition: translate 620ms cubic-bezier(0.3, 1.2, 0.5, 1);
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .weight::before {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: 3.75rem;
+    background: var(--wire);
+    transition: height 620ms cubic-bezier(0.3, 1.2, 0.5, 1);
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .weight i {
+    position: static;
+    height: 0.5625rem;
+    border-radius: 0.125rem;
+    background: var(--dull);
+    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.5);
+  }
+
+  .piece {
+    position: absolute;
+    inset-inline: calc(var(--guide) + 1rem) 0;
+    top: 2.125rem;
+    transition: translate 620ms cubic-bezier(0.3, 1.2, 0.5, 1);
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .rope {
+    bottom: 100%;
+    width: 2px;
+    height: 0.5rem;
+    background: var(--wire);
+    transition: height 620ms cubic-bezier(0.3, 1.2, 0.5, 1);
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .rope:first-child {
+    inset-inline-start: 0.75rem;
+  }
+
+  .rope:nth-child(2) {
+    inset-inline-end: 0.75rem;
+  }
+
+  b {
+    display: grid;
+    place-items: center;
+    height: 2.75rem;
+    border-radius: 0.5rem;
+    background: var(--sc-steel);
+    box-shadow:
+      inset 0 1px 0 var(--sc-highlight),
+      inset 0 0 0 1px var(--sc-rule),
+      0 10px 14px -8px rgb(0 0 0 / 0.55);
+    color: var(--sc-ink);
+    font: 750 1.375rem / 1 var(--blume-font-mono);
+    letter-spacing: -0.05em;
+    transition:
+      background-color 200ms ease,
+      color 200ms ease;
+    transition-delay: var(--turn, 0ms);
+  }
+
+  .small b {
+    height: 2.25rem;
+    font-size: 1.0625rem;
+  }
+
+  .small .piece {
+    inset-inline-end: 1.5rem;
+  }
+
+  .small .far {
+    inset-inline-end: 2.75rem;
+  }
+
+  .small .line {
+    inset-inline-end: 3.4375rem;
+  }
+
+  :global(:is([data-new], [data-first])) .piece {
+    translate: 0 var(--way);
+  }
+
+  :global(:is([data-new], [data-first])) .rope {
+    height: calc(0.5rem + var(--way));
+  }
+
+  :global(:is([data-new], [data-first])) .weight::before {
+    height: calc(3.75rem - 0.875 * var(--way));
+  }
+
+  :global(:is([data-new], [data-first])) .weight {
+    translate: 0 calc(-0.875 * var(--way));
+  }
+
+  :global(:is([data-new], [data-first])) .wheel {
+    rotate: 160deg;
+  }
+
+  :global(:is([data-new], [data-first])) b {
+    background: #0a7a66;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 10px 14px -8px rgb(0 0 0 / 0.55);
+    color: #ffffff;
+  }
+
+  @media (max-width: 47rem) {
+    .place {
+      --guide: 1.25rem;
+      --way: 1.5rem;
+    }
+
+    .piece,
+    .small .piece {
+      inset-inline: calc(var(--guide) + 0.375rem) 0;
+    }
+
+    .wheel {
+      width: 1rem;
+      height: 1rem;
+      background: var(--metal);
+    }
+
+    .wheel.far,
+    .small .far {
+      inset-inline-end: 0.5rem;
+    }
+
+    .line,
+    .small .line {
+      inset-inline-end: 1rem;
+    }
+
+    .beam {
+      top: 0.75rem;
+      height: 0.5rem;
+    }
+
+    b,
+    .small b {
+      height: 1.875rem;
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+    }
+
+    .rope:first-child {
+      inset-inline-start: 0.5rem;
+    }
+
+    .rope:nth-child(2) {
+      inset-inline-end: 0.5rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wheel,
+    .weight,
+    .weight::before,
+    .rope,
+    .piece,
+    b {
+      transition: none;
+    }
+  }
+</style>

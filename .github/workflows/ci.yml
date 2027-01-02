@@ -224,9 +224,6 @@ jobs:
     needs: skip-ci
     if: needs['skip-ci'].outputs.skip != 'true'
     runs-on: ubuntu-latest
-    # Token for github-releases changelog — avoids BLUME_SOURCE_OFFLINE under --strict.
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
@@ -240,17 +237,55 @@ jobs:
         run: bun run build
       - name: Generate API reference (Markdown)
         run: bun run docs:api
+      # Also compares the READMEs and skills of the packages with the pages.
+      - name: Check the texts and the navigation
+        run: bun run docs:content --release
+      # The numbers on the home page, the comparison and three other pages.
+      - name: Check the sizes that the pages name
+        run: bun run docs:sizes --check
       # Site content graph (lychee excludes apps/docs). No --external (offline).
       - name: Validate docs links
         run: bun run docs:validate -- --strict
-      # Astro/pages/islands — recipes already gated by root typecheck:recipes.
+      # Astro pages and components. The examples have their own check in `typecheck`.
       - name: Typecheck docs site
         run: bun run docs:check -- --isolated
       - name: Build docs site
         run: bun run docs:build
+      - name: Check that the reference names everything in the source
+        run: bun run docs:reference
+      - name: Check the addresses of the site, and the links to it in the repository
+        run: bun run docs:addresses --release
       # Post-build; skips live in apps/docs `audit` script (+ lessons).
       - name: Audit docs site
         run: bun run docs:audit
+
+  # Every example of the docs in a real browser, against the packages of this commit.
+  # Compiling them isn't enough: it lets a dialog pass that never appears.
+  browser:
+    name: 🖥 Examples (browser)
+    needs: skip-ci
+    if: needs['skip-ci'].outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
+        with:
+          persist-credentials: false
+      - name: Setup
+        uses: ./.github/actions/setup
+      - name: Build packages
+        run: bun run build
+      - name: Install the browser
+        run: bunx playwright install --with-deps chromium
+        working-directory: apps/examples
+      - name: Test what the guides say
+        run: bun run --filter '@stainless-code/layers-examples' test
+      - name: Run the examples
+        run: bun run test:browser
+      - name: Build docs site
+        run: bun run docs:build
+      - name: Try the site itself
+        run: bun run docs:browser
 
   links:
     name: 🔗 Doc links
@@ -321,6 +356,7 @@ jobs:
         check-pack,
         size,
         docs,
+        browser,
         links,
         audit,
         deps,
@@ -340,6 +376,7 @@ jobs:
             needs['check-pack'].result != 'success' ||
             needs.size.result != 'success' ||
             needs.docs.result != 'success' ||
+            needs.browser.result != 'success' ||
             needs.links.result != 'success' ||
             needs.audit.result != 'success' ||
             needs.deps.result != 'success'

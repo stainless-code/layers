@@ -1,0 +1,206 @@
+---
+/**
+ * The install command, with the package manager and the framework of the visitor. Both are
+ * the choices of the docs, so their pages open with the same ones.
+ */
+import { PACKAGE_MANAGERS, toPackageCommands } from "blume/markdown";
+
+import { product } from "../../product.ts";
+
+const name = product.install.split(" ").at(-1)!;
+const [before, after] = name.split("react") as [string, string];
+const commands = toPackageCommands(name);
+/** "npm i", "pnpm add": what stands before the package. */
+const managers = PACKAGE_MANAGERS.map((manager) => ({
+  manager,
+  adds: commands[manager].replace(name, "").replace("install", "i").trim(),
+}));
+---
+
+<install-command class="sc-key" data-after={after} data-before={before}>
+  <code>
+    <span class="adds">
+      <select aria-label="Your package manager" data-manager>
+        {managers.map(({ adds, manager }) => <option value={manager}>{adds}</option>)}
+      </select>
+    </span>
+    <span class="name">{before}<select aria-label="Your framework" data-framework>
+      {
+        product.frameworks.map((name) => (
+          <option value={name}>{name.toLowerCase()}</option>
+        ))
+      }
+    </select>{after}</span>
+  </code>
+  <button data-copy={product.install} type="button">
+    <span data-copy-state>Copy</span>
+  </button>
+</install-command>
+
+<style>
+  install-command {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-height: 3.25rem;
+    padding: 0.25rem 0.375rem 0.25rem 1.0625rem;
+  }
+
+  /* It holds two controls, so it doesn't go down like a key. */
+  install-command:is(:hover, :active) {
+    transform: none;
+    box-shadow:
+      var(--sc-key-light),
+      0 3px 0 var(--sc-key-edge);
+  }
+
+  code {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0.125rem 0.75ch;
+    font: 500 0.875rem / 1.45 var(--blume-font-mono);
+    white-space: nowrap;
+  }
+
+  /* Room for the longest name, so that nothing moves when another one is chosen. */
+  .name {
+    min-width: calc(30ch + 1.75rem);
+  }
+
+  .adds::before {
+    content: "$ " / "";
+    color: var(--blume-accent);
+  }
+
+  select {
+    --arrow: var(--blume-accent);
+    width: calc(var(--letters, 5) * 1ch + 1.25rem);
+    height: 2rem;
+    margin-inline: 0.125rem;
+    padding: 0 0 0 0.25rem;
+    border-radius: 0.375rem;
+    appearance: none;
+    background:
+      linear-gradient(45deg, transparent 50%, var(--arrow) 50%) right
+        0.5625rem top 55% / 0.25rem 0.25rem no-repeat,
+      linear-gradient(-45deg, transparent 50%, var(--arrow) 50%) right
+        0.3125rem top 55% / 0.25rem 0.25rem no-repeat,
+      color-mix(in srgb, var(--blume-accent) 14%, transparent);
+    color: var(--blume-accent);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  /* Quieter than the framework, and as wide as the longest of them. */
+  [data-manager] {
+    --arrow: var(--sc-key-label);
+    width: calc(8ch + 1.375rem);
+    margin-inline: 0;
+    background-color: color-mix(in srgb, var(--sc-ink) 7%, transparent);
+    color: inherit;
+    font-weight: 500;
+  }
+
+  option {
+    background: var(--sc-plate);
+    color: var(--sc-ink);
+  }
+
+  select:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--sc-ink);
+    outline-offset: 2px;
+  }
+
+  button {
+    height: 2.5rem;
+    padding-inline: 0.6875rem;
+    border-radius: 0.5rem;
+    color: var(--sc-key-label);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  button:hover {
+    background: color-mix(in srgb, var(--sc-ink) 8%, transparent);
+    color: var(--sc-ink);
+  }
+
+  [data-copy-state] {
+    display: inline-block;
+    min-width: 2.75rem;
+  }
+
+  @media (max-width: 47rem) {
+    install-command {
+      width: 100%;
+      padding-inline-start: 0.75rem;
+    }
+
+    code {
+      /* The package fits into one line, from 320 pixels on. */
+      font-size: min(0.8125rem, calc((100vw - 7rem) / 20.5));
+    }
+
+    button {
+      padding-inline: 0.25rem;
+    }
+  }
+</style>
+
+<script>
+  import { VIEW_STORAGE_KEY } from "blume/components/content/view-switcher.ts";
+
+  import { keepManager, readManager } from "./managers.ts";
+
+  const all = () =>
+    document.querySelectorAll<HTMLElement>("install-command");
+  const has = (select: HTMLSelectElement, name: string): boolean =>
+    [...select.options].some(({ value }) => value === name);
+
+  const show = (choice: { framework?: string; manager?: string }): void => {
+    for (const command of all()) {
+      const manager = command.querySelector<HTMLSelectElement>("[data-manager]")!;
+      const framework =
+        command.querySelector<HTMLSelectElement>("[data-framework]")!;
+      if (choice.manager && has(manager, choice.manager))
+        manager.value = choice.manager;
+      if (choice.framework && has(framework, choice.framework))
+        framework.value = choice.framework;
+      const short = framework.value.toLowerCase();
+      framework.style.setProperty("--letters", String(short.length));
+      const adds = manager.selectedOptions[0]!.textContent!.trim();
+      command.querySelector<HTMLElement>("[data-copy]")!.dataset.copy =
+        `${adds} ${command.dataset.before}${short}${command.dataset.after}`;
+    }
+  };
+  const readFramework = (): string => {
+    try {
+      return localStorage.getItem(VIEW_STORAGE_KEY) ?? "React";
+    } catch {
+      return "React";
+    }
+  };
+
+  document.addEventListener("astro:page-load", () => {
+    show({ framework: readFramework(), manager: readManager() });
+    for (const command of all()) {
+      command.addEventListener("change", ({ target }) => {
+        const { dataset, value } = target as HTMLSelectElement;
+        if (dataset.manager !== undefined) {
+          show({ manager: value });
+          keepManager(value);
+          return;
+        }
+        show({ framework: value });
+        try {
+          localStorage.setItem(VIEW_STORAGE_KEY, value);
+        } catch {
+          // The command is right, and the docs open with React.
+        }
+      });
+    }
+  });
+</script>

@@ -1,0 +1,61 @@
+---
+title: Layers 0.3.1
+seo:
+  title: Layers 0.3.1, what changed
+description: "A fix for Solid on a server that you should take at once, a warning when nothing draws your dialog, and checks that really check."
+type: changelog
+slug: changelog/0-3-1
+date: 2026-12-30
+changelog:
+  version: 0.3.1
+---
+
+## Solid on a server: update now
+
+A visitor could get to see the dialog of another visitor. `createStackHook()` without a `client` made one client for the whole server. So a layer that opened while the page of one was drawn could land in the page of another. From 0.3.1 on, every provider makes its own there. In the browser, nothing changes. ([#139](https://github.com/stainless-code/layers/pull/139))
+
+Do you make a client in a file and give it to a provider or to `createStackHook`? On a server, all visitors share that one, in every framework. [What to write instead](/guides/server#a-client-in-a-file).
+
+## Layers says it when nothing draws your dialog
+
+Is the outlet missing, or the name of its stack mistyped? Until 0.3.0, `open` waited without a word. From 0.3.1 on, the console says so while you develop, and names the other stacks: ([#138](https://github.com/stainless-code/layers/pull/138))
+
+```text
+[layers] Nothing shows the stack "toats", so nobody can answer the layer ["toast"].
+Is an outlet for this stack on the page? Other stacks in use: "toasts".
+If an outlet comes later, or you draw it yourself without its `call`, ignore this.
+```
+
+It comes once for each stack. [When it stays silent](/guides/errors#only-a-warning).
+
+## Fixed
+
+- **`validate` refuses an `async` function.** `open` rejects and says why. Before, the dialog appeared unchecked. ([#140](https://github.com/stainless-code/layers/pull/140))
+- **`validate` checks schemas of arktype.** Before, a wrong payload went through. ([#140](https://github.com/stainless-code/layers/pull/140))
+- **`require()` and Jest find the packages.** [The setting for Jest](/guides/test#with-jest). ([#137](https://github.com/stainless-code/layers/pull/137))
+- **A group ends a late `open`.** When the dialog around it has gone, the line gets a `LayerCancelledError`. Before, it waited for ever. ([#133](https://github.com/stainless-code/layers/pull/133))
+- **Lit hears an answer that comes while `open` turns `false`,** for example when one click does both. ([#135](https://github.com/stainless-code/layers/pull/135))
+- **A dialog that is hidden and shown again while a blocker decides** stays the same dialog, and `onResolved` hears its answer. ([#135](https://github.com/stainless-code/layers/pull/135))
+- **A blocker is asked once,** also when a listener closes the layer in the same moment, or when the blocker closes it itself. ([#134](https://github.com/stainless-code/layers/pull/134))
+- **A listener that throws breaks nothing for the others.** A page reports its error like any uncaught one. ([#132](https://github.com/stainless-code/layers/pull/132))
+- **The panel shows what is open as soon as it appears,** and not only after the next change. ([#136](https://github.com/stainless-code/layers/pull/136))
+
+## Look at this before you update
+
+- **Update the core and the package of your framework together.** Otherwise the warning can come although an outlet is there.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.3.1) |
+| React | `@stainless-code/react-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.3.1) |
+| Preact | `@stainless-code/preact-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.3.1) |
+| Vue | `@stainless-code/vue-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.3.1) |
+| Svelte | `@stainless-code/svelte-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.3.1) |
+| Solid | `@stainless-code/solid-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.3.1) |
+| Angular | `@stainless-code/angular-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.3.1) |
+| Lit | `@stainless-code/lit-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.3.1) |
+| Alpine | `@stainless-code/alpine-layers` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.3.1) |
+| The panel | `@stainless-code/layers-devtools` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.3.1) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.3.1](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.3.1) |

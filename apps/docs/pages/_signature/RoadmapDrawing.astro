@@ -1,0 +1,384 @@
+---
+/**
+ * The drawing of /roadmap: the loft of the home page from the front, with a line for each
+ * part. What hangs low works today, what is half way down is being made, and a pencil line
+ * is an idea. Each one is a link to its text, without scripts too.
+ */
+import { STATES } from "../_roadmap/parts.ts";
+import type { Part, State } from "../_roadmap/parts.ts";
+
+interface Props {
+  parts: readonly Part[];
+}
+
+const { parts } = Astro.props;
+/** From one line to the next. */
+const PITCH = 104;
+const PLATE = { width: 94, height: 62 };
+const BEAM = 46;
+const WHEEL = 15;
+/** The top of a plate, and the top of its weight. */
+const HANGS: Record<State, { plate: number; weight: number }> = {
+  today: { plate: 236, weight: 84 },
+  made: { plate: 178, weight: 118 },
+  idea: { plate: 92, weight: 222 },
+};
+const PAGE = 352;
+/** Between two groups. */
+const GAP = 26;
+
+const order = (Object.keys(STATES) as State[]).filter((state) =>
+  parts.some((part) => part.state === state),
+);
+const left = 64;
+const places = parts.map(
+  ({ state }, index) =>
+    left + index * PITCH + order.indexOf(state) * GAP + PLATE.width / 2,
+);
+const right = places.at(-1)! + PLATE.width / 2 + 52;
+const groups = order.map((state) => {
+  const first = parts.findIndex((part) => part.state === state);
+  return { state, x: places[first]! - PLATE.width / 2 };
+});
+const hole = [0, 1, 2, 3, 4].map((step) => {
+  const angle = (step / 5) * 2 * Math.PI - Math.PI / 2;
+  return [Math.cos(angle) * 8.5, Math.sin(angle) * 8.5] as const;
+});
+---
+
+<svg
+  aria-label="The parts of Layers"
+  class="loft"
+  role="group"
+  viewBox={`0 0 ${right + 12} 428`}
+>
+  <defs>
+    <linearGradient id="roadmap-beam" x2="0" y2="1">
+      <stop class="light" offset="0"></stop>
+      <stop class="mid" offset=".45"></stop>
+      <stop class="edge" offset="1"></stop>
+    </linearGradient>
+    <linearGradient id="roadmap-post" x2="1" y2="0">
+      <stop class="edge" offset="0"></stop>
+      <stop class="light" offset=".4"></stop>
+      <stop class="edge" offset="1"></stop>
+    </linearGradient>
+    <linearGradient id="roadmap-plate" x2="0" y2="1">
+      <stop class="plate-light" offset="0"></stop>
+      <stop class="plate-dark" offset="1"></stop>
+    </linearGradient>
+    <filter height="220%" id="roadmap-blur" width="110%" x="-5%" y="-60%">
+      <feGaussianBlur stdDeviation="9"></feGaussianBlur>
+    </filter>
+  </defs>
+
+  <g aria-hidden="true">
+    <path class="shadow" d={`M30 412H${right + 4}v14H30z`}></path>
+    <path class="sheet" d={`M34 ${PAGE}H${right - 30}l34 34H4z`}></path>
+    <path class="slab" d={`M4 ${PAGE + 34}H${right + 4}v34H4z`}></path>
+    {
+      groups.map(({ state, x }) => (
+        <text class:list={["group", state]} x={x} y={PAGE + 57}>
+          {STATES[state].group}
+        </text>
+      ))
+    }
+    <path class="post" d={`M36 ${BEAM}h13V${PAGE + 14}h-13z`}></path>
+    <path
+      class="post"
+      d={`M${right - 45} ${BEAM}h13V${PAGE + 14}h-13z`}></path>
+    <rect class="beam" height="17" rx="3" width={right} x="4" y={BEAM}></rect>
+  </g>
+
+  {
+    parts.map(({ id, name, question, state }, index) => {
+      const x = places[index]!;
+      const { plate, weight } = HANGS[state];
+      return (
+        <a
+          aria-label={`${name}, ${STATES[state].group.toLowerCase()}: ${question}`}
+          class:list={["line", state]}
+          data-block={id}
+          href={`#${id}`}
+        >
+          <g transform={`translate(${x} 0)`}>
+            <rect class="target" height="330" width="100" x="-50" y="20" />
+            <g class="weight">
+              <path class="rope" d={`M${WHEEL} ${BEAM - 8}V${weight}`} />
+              {[0, 1, 2].map((slab) => (
+                <rect
+                  class="slab-of-weight"
+                  height="11"
+                  rx="2"
+                  width="25"
+                  x={WHEEL - 12.5}
+                  y={weight + slab * 12.5}
+                />
+              ))}
+            </g>
+            <g class="wheel" style={`transform-origin: 0 ${BEAM - 8}px`}>
+              <circle class="rim" cy={BEAM - 8} r={WHEEL} />
+              {hole.map(([across, down]) => (
+                <circle class="hole" cx={across} cy={BEAM - 8 + down} r="2.6" />
+              ))}
+            </g>
+            <g class="piece">
+              <path class="rope" d={`M${-WHEEL} ${BEAM - 8}V${plate - 12}`} />
+              <path
+                class="sling"
+                d={`M-36 ${plate + 2}L${-WHEEL} ${plate - 13}L6 ${plate + 2}`}
+              />
+              <rect
+                class="plate"
+                height={PLATE.height}
+                rx="7"
+                width={PLATE.width}
+                x={-PLATE.width / 2}
+                y={plate}
+              />
+              {state === "today" && (
+                <path class="tick" d={`m-7 ${plate + 17} 5 5 9-10`} />
+              )}
+              {state !== "today" && (
+                <text class="sign" y={plate + 26}>
+                  {state === "made" ? "…" : "?"}
+                </text>
+              )}
+              <text class="name" y={plate + 48}>
+                {name}
+              </text>
+            </g>
+          </g>
+        </a>
+      );
+    })
+  }
+</svg>
+
+<style>
+  .loft {
+    --edge: #74746f;
+    --light: #ffffff;
+    --mid: #c9c9c4;
+    --plate-light: #fbfbf8;
+    --plate-dark: #d5d5d0;
+    --wire: #8b8b86;
+    --sheet: #faf9f5;
+    --slab: #dcdcd7;
+    --outline: rgb(0 0 0 / 0.35);
+    --shade: rgb(0 0 0 / 0.3);
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  :global(:root[data-theme="dark"]) .loft {
+    --edge: #2a2a28;
+    --light: #b2b2ac;
+    --mid: #666661;
+    --plate-light: #4c4c49;
+    --plate-dark: #2c2c2a;
+    --wire: #8b8b86;
+    --sheet: #2f2f2d;
+    --slab: #3a3a37;
+    --outline: rgb(255 255 255 / 0.28);
+    --shade: rgb(0 0 0 / 0.8);
+  }
+
+  .edge {
+    stop-color: var(--edge);
+  }
+
+  .light {
+    stop-color: var(--light);
+  }
+
+  .mid {
+    stop-color: var(--mid);
+  }
+
+  .plate-light {
+    stop-color: var(--plate-light);
+  }
+
+  .plate-dark {
+    stop-color: var(--plate-dark);
+  }
+
+  .shadow {
+    fill: var(--shade);
+    filter: url("#roadmap-blur");
+  }
+
+  .sheet {
+    fill: var(--sheet);
+    stroke: var(--outline);
+    stroke-linejoin: round;
+  }
+
+  .slab {
+    fill: var(--slab);
+    stroke: var(--outline);
+    stroke-linejoin: round;
+  }
+
+  .beam {
+    fill: url("#roadmap-beam");
+    stroke: var(--outline);
+  }
+
+  .post {
+    fill: url("#roadmap-post");
+    stroke: var(--outline);
+  }
+
+  .rope,
+  .sling {
+    fill: none;
+    stroke: var(--wire);
+    stroke-width: 2;
+  }
+
+  .rim {
+    fill: url("#roadmap-beam");
+    stroke: var(--outline);
+  }
+
+  .hole {
+    fill: var(--sc-paper);
+    stroke: var(--outline);
+    stroke-width: 0.5;
+  }
+
+  .slab-of-weight {
+    fill: url("#roadmap-post");
+    stroke: var(--outline);
+    stroke-width: 0.75;
+  }
+
+  text {
+    fill: var(--sc-ink);
+    font: 700 14px var(--blume-font-body);
+    letter-spacing: -0.02em;
+    text-anchor: middle;
+  }
+
+  .group {
+    font-size: 18px;
+    font-weight: 750;
+    text-anchor: start;
+  }
+
+  .target {
+    fill: transparent;
+  }
+
+  .plate {
+    fill: url("#roadmap-plate");
+    stroke: var(--outline);
+  }
+
+  .tick {
+    fill: none;
+    stroke: var(--blume-accent);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 3;
+  }
+
+  .sign {
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .made .plate {
+    fill: #0a7a66;
+    stroke: #06594b;
+  }
+
+  .made text {
+    fill: #ffffff;
+  }
+
+  /* The paper, so that the rope ends behind it. */
+  .idea .plate {
+    fill: var(--sc-paper);
+    stroke: var(--sc-label);
+    stroke-dasharray: 5 4;
+    stroke-width: 1.5;
+  }
+
+  .idea :is(.rope, .sling, .slab-of-weight) {
+    fill: none;
+    stroke: var(--sc-label);
+    stroke-dasharray: 4 4;
+    stroke-width: 1.3;
+  }
+
+  .line {
+    outline: none;
+  }
+
+  /* What moves must not decide what you point at. */
+  .line g > :not(.target, g) {
+    pointer-events: none;
+  }
+
+  .piece,
+  .weight,
+  .wheel {
+    transition: transform 320ms cubic-bezier(0.3, 1.3, 0.5, 1);
+  }
+
+  /* One that you take in the hand comes down a little, and its weight goes up. */
+  .line:is(:hover, :focus-visible, [aria-pressed="true"]) .piece {
+    transform: translateY(12px);
+  }
+
+  .line:is(:hover, :focus-visible, [aria-pressed="true"]) .weight {
+    transform: translateY(-9px);
+  }
+
+  .line:is(:hover, :focus-visible, [aria-pressed="true"]) .wheel {
+    transform: rotate(-46deg);
+  }
+
+  .line[aria-pressed="true"] .plate {
+    stroke: var(--sc-mark);
+    stroke-dasharray: none;
+    stroke-width: 3.5;
+  }
+
+  .line:focus-visible .plate {
+    stroke: var(--sc-ink);
+    stroke-dasharray: none;
+    stroke-width: 4;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .piece,
+    .weight,
+    .wheel {
+      transition: none;
+    }
+  }
+
+  /* Too small to read there. The list below has the names. */
+  @media (max-width: 47rem) {
+    .name,
+    .group {
+      display: none;
+    }
+
+    .tick {
+      transform: translate(0, 14px);
+      stroke-width: 6;
+    }
+
+    .sign {
+      font-size: 36px;
+      transform: translate(0, 17px);
+    }
+  }
+</style>

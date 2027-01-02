@@ -1,0 +1,113 @@
+---
+title: See what is open
+seo:
+  title: Devtools for dialogs and toasts
+description: A panel for TanStack Devtools shows every stack and what waits, and closes layers for you.
+search:
+  boost: 2
+  keywords: ["devtools", "debug", "tanstack devtools", "inspector", "panel", "subscribeNotify", "logging", "layersDevtoolsPlugin"]
+related:
+  - /help
+  - /guides/errors
+  - /concepts/life-of-a-layer
+  - /guides/one-at-a-time
+---
+
+A dialog doesn’t go away, and you don’t know what holds it. The panel shows every stack while your app runs: what is open, what waits, what each layer was given, and the last thing that happened.
+
+## In React
+
+```package-install
+npm i -D @stainless-code/react-layers-devtools @tanstack/react-devtools
+```
+
+{/* example: inspect/react/App.tsx */}
+
+```tsx
+export default function App() {
+  return (
+    <StackProvider>
+      <Page />
+      <StackOutlet />
+      {import.meta.env.DEV && (
+        <TanStackDevtools plugins={[layersDevtoolsPlugin()]} />
+      )}
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+Put it inside of the provider. Outside, pass your client: `layersDevtoolsPlugin({ client })`.
+
+A button appears in the corner of your page. The panel fills with the first layer that opens or closes while it is there.
+
+## In every other framework
+
+```package-install
+npm i -D @stainless-code/layers-devtools @tanstack/devtools
+```
+
+{/* example: inspect/plain/devtools.ts */}
+
+```ts title="devtools.ts"
+import type { LayerClient } from "@stainless-code/layers";
+import {
+  attachLayerDevtools,
+  LayersDevtoolsCore,
+} from "@stainless-code/layers-devtools";
+import { TanStackDevtoolsCore } from "@tanstack/devtools";
+
+export function showDevtools(client: LayerClient) {
+  attachLayerDevtools(client);
+  let panel: InstanceType<typeof LayersDevtoolsCore> | undefined;
+
+  const devtools = new TanStackDevtoolsCore({
+    plugins: [
+      {
+        name: "Layers",
+        render: (element, props) => {
+          panel?.unmount();
+          panel = new LayersDevtoolsCore();
+          void panel.mount(element, props);
+        },
+        destroy: () => panel?.unmount(),
+      },
+    ],
+  });
+  const place = document.createElement("div");
+  document.body.append(place);
+  devtools.mount(place);
+}
+```
+
+{/* end */}
+
+Call it once in the browser, with the client that [you give to your app](/guides/open-from-anywhere).
+
+## The buttons
+
+| Button | What it does |
+| --- | --- |
+| Soft dismiss | Closes the layer on top. [Blockers](/guides/ask-before-closing) are asked |
+| Force dismiss | Closes it without asking |
+| Cancel queued | Takes the first one out of the [line](/guides/one-at-a-time) |
+| Dismiss all | [Closes this stack](/guides/close-everything), in one of the three modes |
+| Force clear | Cancels this stack. The code that waits gets an error |
+
+They act on your running app.
+
+## Not in production
+
+The panel for Layers switches itself off when `NODE_ENV` isn’t `development`. The button of TanStack Devtools doesn’t, so ask for `import.meta.env.DEV`, or what your build has instead.
+
+## Without the panel
+
+The client tells you about every change. That is enough for a line in the console:
+
+```ts
+const stop = client.subscribeNotify((event) => {
+  console.log(event.stackId, event.action, event.active, event.queued);
+});
+```

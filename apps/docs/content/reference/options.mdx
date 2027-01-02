@@ -1,0 +1,99 @@
+---
+title: All options
+description: Every option of a layer, a stack and a client, with what it does, its default, and a link to the page that uses it.
+search:
+  boost: 2
+  keywords: ["options", "api", "configuration", "layerOptions", "LayerOptions", "StackOptions", "defaultStackOptions", "exitingDelay", "loadFn", "gcTime"]
+related:
+  - /reference/call
+  - /reference/client
+  - /reference/api
+  - /concepts/keys-and-types
+---
+
+## A layer
+
+For `layerOptions`, and for `client.open`, which also takes the `payload`:
+
+```ts
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+The types come from the component. [In some cases](/concepts/keys-and-types#when-do-the-options-name-the-types) you name them here: `layerOptions<Question, boolean>({ … })`.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `key` | [Says what it is](/concepts/keys-and-types). A list, such as `["confirm"]` | You have to give it |
+| `component` | Draws it. It receives [`call`, `payload` and more](/reference/call) | Without one, you [draw it yourself](/guides/draw-it-yourself) |
+| `stack` | The name of the pile on which it lies | `"default"` |
+| `enteringDelay` | For how long `transition` is `"entering"`, in milliseconds | `0` |
+| `exitingDelay` | For how long it stays after the answer, [for an animation](/guides/animate), in milliseconds | `0` |
+| `loadFn` | [Loads data](/guides/load-data). It gets `{ payload, signal }` | No loading |
+| `validate` | [Checks the payload](/guides/check-the-input) before anything appears: a schema, or a function | No check |
+| `upsert` | With `true`, `open` [changes an open layer](/guides/change-what-is-open#always-only-one) with the same key instead of adding one | `false` |
+
+To give something to all layers of a stack, pass it to the outlet: [`call.root`](/reference/call#values-for-all-layers-of-an-outlet). The outlet of Alpine doesn’t take anything.
+
+## A stack
+
+For `defaultStackOptions` of the client, and for `client.ensureStack`:
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `scope.strategy` | `"serial"` shows [one at a time](/guides/one-at-a-time), `"parallel"` lets them pile up | `"parallel"` |
+| `scope.onLoadError` | With `"serial"`, what a failed load does: `"block"` holds the line, `"advance"` lets the next one in | `"block"` |
+| `gcTime` | How long [loaded data](/guides/load-data#keep-the-data-for-the-next-time) is kept after closing, in milliseconds | `0` |
+| `dismissAllMode` | What [`dismissAll`](/guides/close-everything) does with a layer that says no: `"skipBlocked"`, `"stopAtBlocked"` or `"force"` | `"skipBlocked"` |
+
+They count when the stack is used for the first time, and can’t be changed afterwards.
+
+## The client
+
+```ts
+const client = new LayerClient({
+  defaultStackOptions: {
+    toasts: { scope: { strategy: "serial" } },
+    people: { gcTime: 60_000 },
+  },
+});
+```
+
+This client in a file is for the browser. [On a server](/guides/server#a-client-in-a-file), all visitors would share it.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `defaultStackOptions` | The options of each stack, by its name | Every stack has the defaults above |
+
+## A group
+
+For [`useLayerGroup(call, options)`](/guides/one-inside-another):
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `name` | Tells several groups of one layer apart | `"group"` |
+| `scope`, `gcTime` | As for a stack | As for a stack |
+
+## When you close
+
+For `call.end(answer, options)` and `handle.dismiss(answer, options)`:
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `force` | Closes [without asking a blocker](/guides/ask-before-closing) | `false` |
+| `id` | On a handle: exactly this layer | The one on top with this key |
+
+For `dismissAll(answer, options)`, there is `mode`, with the same values as `dismissAllMode`.
+
+## When you watch
+
+For `useStack`, `useQueuedStack`, `useLayerState` and `useLayerQueuedState`:
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `stack` | Which stack | `"default"` |
+| `key` | Which kind. For the last two only | You have to give it |
+| `select` | Picks a part of the list. Your component draws again only when that part changes | The whole list |
+| `compare` | Decides whether two results of `select` are the same | `Object.is`. With a `key`, it compares the entries of the lists |

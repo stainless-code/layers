@@ -1,0 +1,325 @@
+---
+/**
+ * A tested example, running in the page. The look comes from here and not from the
+ * example, as in an app with a stylesheet of its own.
+ *
+ * It is drawn on the server. React loads when half of it is in view, or when somebody
+ * points at it or touches it, whichever comes first.
+ */
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+
+import { demos } from "./demos.ts";
+import type { Demo } from "./demos.ts";
+
+interface Props {
+  /** The folder in `apps/examples`. */
+  example: Demo;
+  /** What one sees and can do, for the caption and for agents. */
+  text: string;
+}
+
+const { example, text } = Astro.props;
+const { default: App } = await demos[example]();
+const html = renderToString(createElement(App));
+---
+
+<figure class="live not-prose">
+  <div class="app" data-live={example} set:html={html} />
+  <figcaption>{text}</figcaption>
+</figure>
+
+<style is:global>
+  .live {
+    margin-block: 1.75rem;
+    border-radius: 1.125rem;
+    background: var(--sc-steel);
+    box-shadow:
+      inset 0 1px 0 var(--sc-highlight),
+      0 0 0 1px var(--sc-rule),
+      0 12px 24px -16px rgb(0 0 0 / 0.4);
+    padding: 0.625rem 0.625rem 0;
+
+    & .app {
+      position: relative;
+      display: grid;
+      place-content: center;
+      min-height: 11.5rem;
+      padding: 1.5rem;
+      border-radius: 0.75rem;
+      background: var(--sc-paper);
+      box-shadow: var(--sc-well-shadow);
+      text-align: center;
+      overflow: clip;
+    }
+
+    & figcaption {
+      padding: 0.75rem 0.5rem 0.875rem;
+      color: var(--sc-key-label);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+
+    & button {
+      min-height: 2.75rem;
+      padding-inline: 1.125rem;
+      border-radius: 0.6875rem;
+      background: var(--sc-key);
+      box-shadow:
+        var(--sc-key-light),
+        0 3px 0 var(--sc-key-edge);
+      color: var(--sc-ink);
+      font-size: 1rem;
+      font-weight: 650;
+      transition:
+        translate 90ms ease,
+        box-shadow 90ms ease;
+    }
+
+    & button:active {
+      translate: 0 3px;
+      box-shadow: var(--sc-key-light);
+    }
+
+    & button:disabled {
+      color: var(--sc-key-label);
+      cursor: default;
+    }
+
+    & :is(button, input, select):focus-visible {
+      outline: 2px solid var(--blume-accent);
+      outline-offset: 3px;
+    }
+
+    & [role="status"] {
+      margin: 1rem 0 0;
+      color: var(--sc-label-strong);
+    }
+
+    & dialog {
+      width: min(24rem, calc(100vw - 2rem));
+      margin: auto;
+      padding: 1.5rem;
+      border: 0;
+      border-radius: 1.125rem;
+      background: var(--sc-plate);
+      box-shadow:
+        inset 0 1px 0 var(--sc-highlight),
+        0 0 0 1px var(--sc-rule),
+        0 40px 80px -30px rgb(0 0 0 / 0.7);
+      color: var(--sc-ink);
+      text-align: start;
+    }
+
+    & dialog::backdrop {
+      background: rgb(17 17 16 / 0.5);
+    }
+
+    & dialog h2 {
+      margin: 0 0 1.25rem;
+      font-size: 1.375rem;
+      font-weight: 750;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+    }
+
+    & dialog button {
+      margin: 0.375rem 0.625rem 0 0;
+    }
+
+    /* The last one goes on: it is the answer that changes something. */
+    & dialog:not(.drawer) button:last-of-type {
+      background: var(--sc-main);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 0.25),
+        0 3px 0 var(--sc-main-edge);
+      color: #ffffff;
+    }
+
+    & dialog p {
+      margin: 0 0 1.25rem;
+      color: var(--sc-label-strong);
+    }
+
+    & label {
+      display: grid;
+      gap: 0.375rem;
+      margin-bottom: 1.25rem;
+      color: var(--sc-label-strong);
+      font-size: 0.9375rem;
+      font-weight: 600;
+    }
+
+    & :is(input, select) {
+      width: 100%;
+      height: 2.75rem;
+      padding-inline: 0.875rem;
+      border-radius: 0.625rem;
+      background: var(--sc-paper);
+      box-shadow: inset 0 0 0 1px var(--sc-key-label);
+      color: var(--sc-ink);
+      font-size: 1rem;
+    }
+
+    & .drawer {
+      width: min(20rem, calc(100vw - 2rem));
+      height: 100dvh;
+      max-height: none;
+      margin: 0 0 0 auto;
+      border-radius: 1.125rem 0 0 1.125rem;
+    }
+
+    & .drawer button {
+      display: block;
+      width: 100%;
+      margin-block-end: 0.75rem;
+      text-align: start;
+    }
+
+    & .menu {
+      inset-block-start: 0.375rem;
+      gap: 0.125rem;
+      min-width: 11rem;
+      padding: 0.375rem;
+      border: 0;
+      border-radius: 0.875rem;
+      background: var(--sc-plate);
+      box-shadow:
+        inset 0 1px 0 var(--sc-highlight),
+        0 0 0 1px var(--sc-rule),
+        0 24px 40px -20px rgb(0 0 0 / 0.6);
+    }
+
+    & .menu button {
+      background: none;
+      box-shadow: none;
+      text-align: start;
+    }
+
+    & .menu button:is(:hover, :focus) {
+      background: var(--sc-key);
+      outline: 0;
+    }
+
+    /* Room for three toasts under what stands above them. */
+    & .app:has(.toasts) {
+      align-content: start;
+      min-height: 18.5rem;
+    }
+
+    & .toasts {
+      position: absolute;
+      inset: auto 0.75rem 0.75rem auto;
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    & .toast {
+      display: flex;
+      align-items: center;
+      gap: 0.875rem;
+      margin: 0;
+      padding: 0.5rem 0.5rem 0.5rem 1rem;
+      border-radius: 0.875rem;
+      background: var(--sc-plate);
+      box-shadow:
+        inset 0 1px 0 var(--sc-highlight),
+        0 0 0 1px var(--sc-rule),
+        0 16px 32px -16px rgb(0 0 0 / 0.6);
+      color: var(--sc-ink);
+      font-size: 0.9375rem;
+    }
+
+    & .toast:has(progress) {
+      padding: 0.875rem 1rem;
+    }
+
+    & progress {
+      width: 8rem;
+      height: 0.5rem;
+      overflow: hidden;
+      border-radius: 0.25rem;
+      background: var(--sc-key-edge);
+
+      &::-webkit-progress-bar {
+        background: none;
+      }
+
+      &::-webkit-progress-value {
+        background: var(--blume-accent);
+      }
+
+      &::-moz-progress-bar {
+        background: var(--blume-accent);
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .live dialog[open]:not(.drawer),
+    .live .toast {
+      animation: live-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes live-in {
+      from {
+        opacity: 0;
+        translate: 0 0.625rem;
+      }
+    }
+  }
+</style>
+
+<script>
+  import { demos } from "./demos.ts";
+  import type { Demo } from "./demos.ts";
+
+  const started = new WeakSet<Element>();
+
+  /** Puts the example to work, and repeats a click that came before it was ready. */
+  const start = async (stage: HTMLElement): Promise<void> => {
+    if (started.has(stage)) return;
+    started.add(stage);
+    let pressed = -1;
+    const keep = ({ target }: Event): void => {
+      const button = (target as Element).closest("button");
+      if (button) pressed = [...stage.querySelectorAll("button")].indexOf(button);
+    };
+    stage.addEventListener("click", keep);
+    const [{ createElement }, { createRoot }, { flushSync }, { default: App }] =
+      await Promise.all([
+        import("react"),
+        import("react-dom/client"),
+        import("react-dom"),
+        demos[stage.dataset.live as Demo](),
+      ]);
+    stage.removeEventListener("click", keep);
+    const focused = [...stage.querySelectorAll("button")].findIndex(
+      (button) => button === document.activeElement,
+    );
+    flushSync(() => createRoot(stage).render(createElement(App)));
+    const buttons = stage.querySelectorAll("button");
+    buttons[focused]?.focus({ preventScroll: true });
+    buttons[pressed]?.click();
+  };
+
+  const seen = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (isIntersecting) void start(target as HTMLElement);
+      }
+    },
+    { threshold: 0.5 },
+  );
+  document.addEventListener("astro:page-load", () => {
+    for (const stage of document.querySelectorAll<HTMLElement>("[data-live]")) {
+      seen.observe(stage);
+      for (const event of ["pointerover", "touchstart", "focusin", "click"]) {
+        stage.addEventListener(event, () => void start(stage), {
+          once: true,
+          passive: true,
+        });
+      }
+    }
+  });
+</script>

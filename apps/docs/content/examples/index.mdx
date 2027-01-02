@@ -1,85 +1,41 @@
 ---
-title: Examples
-description: Live, runnable recipes using the real Layers library in your browser.
+title: What do you want to show?
+seo:
+  title: Dialog, drawer and toast examples
+description: A question, a form, a drawer, a menu, a toast, progress or several steps. Pick one, copy it for your framework, and change it.
+sidebar:
+  label: Overview
 search:
-  tags: ["example"]
+  boost: 2
+  keywords: ["modal", "popup", "recipes", "example", "dialog", "sheet", "snackbar", "wizard", "menu", "dropdown", "copy paste"]
+related:
+  - /start/quickstart
+  - /ui
+  - /frameworks
+  - /guides/one-at-a-time
 ---
 
-:::note[Frameworks]
-The live demo on each page uses the React adapter. Each example has a **Recipes** tab group with all framework adapters. React Aria and Base UI compositions live under [Integrations](/integrations). See [Adapters](/adapters) for the per-framework API.
-:::
+Each example is a whole program in React, Vue, Svelte, Solid, Angular, Preact, Lit and Alpine. All of them run in a browser before they come here, with a mouse and with the keyboard.
 
-Each demo runs the real library in your browser. Pick a recipe:
+| You want to | What comes back | Example |
+| --- | --- | --- |
+| **Ask before you delete** | `true` or `false` | [Confirm dialog](/examples/confirm-dialog) |
+| **Ask for something in a form** | the values, or `undefined` | [Form dialog](/examples/form-dialog) |
+| **Slide something in from the side** | what somebody picked | [Drawer](/examples/drawer) |
+| **Offer a few things to do at a button** | what somebody chose, or `undefined` | [Menu](/examples/menu) |
+| **Say that something happened,** and let them undo it | `true` after a click on Undo | [Toast](/examples/toast) |
+| **Show how far an upload is** | nothing, it only shows | [Progress](/examples/progress) |
+| **Show a few steps, one after another** | an answer for each step | [Several steps](/examples/several-steps) |
+| **Ask before someone leaves a page** | save, throw away or stay | [Unsaved changes](/examples/unsaved-changes) |
 
-<CardGroup cols={2}>
-  <Card
-    title="Confirm dialog with a typed result"
-    description="Open a confirm dialog from anywhere and await a typed boolean result."
-    icon="help-circle"
-    href="/examples/confirm-dialog"
-    arrow
-  />
-  <Card
-    title="Toast with auto-dismiss"
-    description="Fire a toast notification without awaiting a response."
-    icon="bell"
-    href="/examples/toast"
-    arrow
-  />
-  <Card
-    title="Progress with live updates"
-    description="Open a layer and live-update its payload while it stays mounted."
-    icon="loader"
-    href="/examples/progress"
-    arrow
-  />
-  <Card
-    title="Dialog with data loaded on open"
-    description="Declare a `loadFn` on layer options; the component reads `phase` and `data` — no fetch `useEffect` wiring."
-    icon="cloud-download"
-    href="/examples/async-loadfn"
-    arrow
-  />
-  <Card
-    title="Drawer with slide-over panel"
-    description="Slide in a side panel and await a typed boolean result."
-    icon="panel-right"
-    href="/examples/drawer"
-    arrow
-  />
-  <Card
-    title="Nested confirm via layer groups"
-    description="Open a child confirm inside a parent dialog via useLayerGroup."
-    icon="layers"
-    href="/examples/nested-confirm"
-    arrow
-  />
-  <Card
-    title="Unsaved changes that block dismissal"
-    description="Veto close with `call.addBlocker`; confirm discard via a child layer, or bypass with `{ force: true }`."
-    icon="shield-alert"
-    href="/examples/blockers-force"
-    arrow
-  />
-  <Card
-    title="Serial onboarding queue"
-    description="Queue onboarding steps one at a time with serial scope and getQueuedSnapshot."
-    icon="list-ordered"
-    href="/examples/serial-onboarding"
-    arrow
-  />
-  <Card
-    title="Route guard open from non-UI code"
-    description="Open a layer from non-UI code with a module-level LayerClient."
-    icon="shield"
-    href="/examples/route-guard-open"
-    arrow
-  />
-  <Card
-    title={"Animated enter/exit with `settle()`"}
-    description="Drive enter and exit CSS with the transition axis and call.settle."
-    icon="sparkles"
-    href="/examples/animated-enter-exit"
-    arrow
-  />
-</CardGroup>
+## How to use one
+
+1. Choose your framework in the row of names on top of the page. The choice stays for the next page.
+2. Copy the files. The first ones describe and draw the layer, the last one is an app that opens it.
+3. Change the markup and the words. They are yours.
+
+The dialogs are drawn with the `<dialog>` element of the browser and have no styles, so that you see what is needed and nothing else. You have a UI library already? Keep the parts with `layerOptions` and `open`, and [draw them with your library](/ui).
+
+## Something else?
+
+A command palette, a picture viewer, a date picker: whatever lies on top of the page and may give an answer works in the same way. Describe it with [`layerOptions`](/reference/options), draw it, and answer with `call.end`.

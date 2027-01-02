@@ -1,0 +1,4 @@
+{
+  "files": ["Menu.svelte", "menu.ts", "App.svelte"],
+  "elsewhere": ["pop-up.ts", "menu.css"]
+}

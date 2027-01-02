@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ask</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("page", () => ({
+          status: "Nothing was asked.",
+          async ask() {
+            const ok = await this.$layers.open({
+              key: ["confirm"],
+              payload: { title: "Are you sure?" },
+            });
+            this.status = ok ? "Yes." : "No.";
+          },
+        }));
+
+        Alpine.data("modal", (onClose) => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+          cancel(event) {
+            // A dialog or a file field inside of this one sends it, too.
+            if (event.target !== event.currentTarget) return;
+            if (!event.cancelable) return;
+            event.preventDefault();
+            onClose();
+          },
+          // The browser stops only once. Then open it again, and ask.
+          closed() {
+            if (!this.$el.isConnected || this.$el.open) return;
+            this.$el.showModal();
+            onClose();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="page">
+    <button @click="ask">Ask</button>
+    <p role="status" x-text="status"></p>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal(() => $layer.call.end(false))"
+        :aria-label="$layer.payload.title"
+        @cancel="cancel"
+        @close="closed"
+      >
+        <h2 x-text="$layer.payload.title"></h2>
+        <button @click="$layer.call.end(false)">No</button>
+        <button @click="$layer.call.end(true)">Yes</button>
+      </dialog>
+    </template>
+  </body>
+</html>

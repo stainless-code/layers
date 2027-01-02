@@ -1,0 +1,261 @@
+---
+/**
+ * The logo in 3D. It starts as a picture, and the 3D code loads when somebody comes near
+ * it: with the pointer, a finger or the keyboard. Most visitors only want a file, and never
+ * load it. Without WebGL, or where the processor would have to draw it, the picture stays, and
+ * the keys switch pictures.
+ */
+import { withBase } from "blume/components/islands/base-path.ts";
+
+const finishes = [
+  ["engraved", "Engraved"],
+  ["black", "Black steel"],
+  ["milled", "Milled"],
+  ["tinted", "Colored steel"],
+] as const;
+---
+
+<div class="stage" data-pictures={withBase("/brand/steel")} data-stage>
+  <div class="view">
+    <img
+      alt="The Layers logo in steel"
+      data-poster
+      height="1200"
+      src={withBase("/brand/steel/stage-engraved.webp")}
+      width="1200"
+    />
+    <canvas aria-hidden="true" data-canvas></canvas>
+  </div>
+  <div class="controls">
+    <div aria-label="Finish" class="finishes" role="group">
+      {
+        finishes.map(([finish, name]) => (
+          <button
+            aria-pressed={finish === "engraved" ? "true" : "false"}
+            data-finish={finish}
+            type="button"
+          >
+            {name}
+          </button>
+        ))
+      }
+    </div>
+    <div class="actions">
+      <button class="sc-key" data-play type="button">Play the motion</button>
+      <button class="sc-key" data-save type="button">Save this view</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .view {
+    position: relative;
+    height: min(62vw, 34rem);
+  }
+
+  img,
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 34px 26px rgb(0 0 0 / 0.29))
+      drop-shadow(0 6px 6px rgb(0 0 0 / 0.17));
+  }
+
+  img {
+    object-fit: contain;
+  }
+
+  canvas {
+    visibility: hidden;
+    cursor: grab;
+    touch-action: pan-y;
+  }
+
+  canvas:active {
+    cursor: grabbing;
+  }
+
+  [data-ready] canvas {
+    visibility: visible;
+  }
+
+  [data-ready] img {
+    visibility: hidden;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+
+  .finishes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 0.75rem;
+    background: var(--sc-well);
+    box-shadow: var(--sc-well-shadow);
+  }
+
+  .finishes button {
+    min-height: 2.5rem;
+    padding-inline: 0.875rem;
+    border-radius: 0.5625rem;
+    color: var(--sc-label-strong);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .finishes button:hover {
+    color: var(--sc-ink);
+  }
+
+  .finishes button[aria-pressed="true"] {
+    background: var(--sc-ink);
+    color: var(--sc-paper);
+  }
+
+  .actions {
+    display: flex;
+    gap: 0.625rem;
+  }
+
+  .actions button {
+    padding: 0.75rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+
+  .actions [hidden] {
+    display: none;
+  }
+
+  @media (max-width: 47rem) {
+    .view {
+      height: 84vw;
+    }
+
+    .finishes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+    }
+
+    .actions,
+    .actions button {
+      flex: 1;
+    }
+  }
+</style>
+
+<script>
+  import type { Finish, SteelStage } from "../../components/brand/steel.ts";
+
+  /** Drawn by the processor, one picture can stop the whole page for seconds. */
+  const hasGraphics = (): boolean => {
+    const gl = document
+      .createElement("canvas")
+      .getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    if (!gl) return false;
+    // Some browsers don't admit it, but the name of the renderer does.
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    return !/swiftshader|llvmpipe|softpipe|basic render|software/iu.test(name);
+  };
+
+  document.addEventListener("astro:page-load", () => {
+    const root = document.querySelector<HTMLElement>("[data-stage]");
+    if (!root) return;
+    const find = <T extends HTMLElement>(selector: string) =>
+      root.querySelector<T>(selector)!;
+    const canvas = find<HTMLCanvasElement>("[data-canvas]");
+    const poster = find<HTMLImageElement>("[data-poster]");
+    let stage: SteelStage | undefined;
+    let hasLeft = false;
+    // A steel plate for a light page, a black one for a dark page.
+    let finish: Finish =
+      document.documentElement.dataset.theme === "dark" ? "black" : "engraved";
+
+    const show = () => {
+      for (const button of root.querySelectorAll<HTMLElement>("[data-finish]")) {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.finish === finish),
+        );
+      }
+      const isLarge = finish === "engraved" || finish === "black";
+      poster.src = `${root.dataset.pictures}/${isLarge ? "stage-" : ""}${finish}.webp`;
+      stage?.show("layers", finish);
+    };
+    root.addEventListener("click", (event) => {
+      const button =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>("[data-finish]")
+          : null;
+      if (!button) return;
+      finish = button.dataset.finish as Finish;
+      show();
+    });
+    show();
+
+    const play = find("[data-play]");
+    const save = find("[data-save]");
+    const stayPicture = () => {
+      play.hidden = true;
+      save.hidden = true;
+    };
+    const start = async (): Promise<void> => {
+      if (!hasGraphics()) {
+        stayPicture();
+        return;
+      }
+      const { createSteelStage } =
+        await import("../../components/brand/steel.ts");
+      if (hasLeft) return;
+      try {
+        stage = createSteelStage(canvas);
+      } catch {
+        stayPicture();
+        return;
+      }
+      // It moves once when it appears.
+      stage.show("layers", finish);
+      root.toggleAttribute("data-ready", true);
+    };
+    let started: Promise<void> | undefined;
+    const ready = (): Promise<void> => (started ??= start());
+    for (const near of ["pointerover", "pointerdown", "focusin"]) {
+      root.addEventListener(near, () => void ready(), { once: true });
+    }
+    play.addEventListener("click", async () => {
+      const isNew = !stage;
+      await ready();
+      if (!isNew) stage?.play();
+    });
+    save.addEventListener("click", async () => {
+      await ready();
+      if (!stage) return;
+      const link = document.createElement("a");
+      const look = find("[data-finish][aria-pressed='true']").textContent;
+      link.href = stage.snapshot(1600);
+      link.download = `layers-${look.trim().toLowerCase().replaceAll(" ", "-")}.png`;
+      link.click();
+    });
+    document.addEventListener(
+      "astro:before-swap",
+      () => {
+        hasLeft = true;
+        stage?.dispose();
+      },
+      { once: true },
+    );
+  });
+</script>

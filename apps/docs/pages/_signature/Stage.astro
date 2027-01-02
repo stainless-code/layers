@@ -1,0 +1,577 @@
+---
+/**
+ * The first screen of the home page: the question, the object, and four lines of code that
+ * open something. It is whole without a script: a picture with three things open and one in
+ * line, and the words for it. With one, a visitor runs the lines and gives the answers.
+ */
+import { BEGUN, CUES } from "../_home/cues.ts";
+import type { CueState } from "../_home/cues.ts";
+import { ASPECT, EDGES } from "./loft/layout.ts";
+import { lineOf, wordsFor } from "./loft/stand.ts";
+import Plate from "./Plate.astro";
+import Still from "./Still.astro";
+
+const states = (["open", "open", "open", "in line"] as const).map(
+  (is): CueState => ({ is, percent: BEGUN }),
+);
+const { foot, arms } = EDGES;
+const box = [
+  `--aspect: ${ASPECT}`,
+  `--foot-left: ${foot.left.toFixed(4)}`,
+  `--foot-right: ${foot.right.toFixed(4)}`,
+  `--foot-end: ${foot.bottom.toFixed(4)}`,
+  `--arms-left: ${arms.left.toFixed(4)}`,
+  `--arms-right: ${arms.right.toFixed(4)}`,
+  `--arms-top: ${arms.top.toFixed(4)}`,
+  `--arms-end: ${arms.bottom.toFixed(4)}`,
+].join(";");
+---
+
+<section
+  aria-label="Try it on this page"
+  class="stage"
+  data-shows="picture"
+  data-stage
+  style={box}
+>
+  <div class="words"><slot /></div>
+  <div class="sky">
+    <p class="sr-only">
+      Here stands a tall steel frame over a page. What the code opens comes down
+      from above, and a weight at the side goes up. What is closed goes up again.
+    </p>
+    <div class="box" data-box>
+      <Still />
+      <canvas aria-hidden="true"></canvas>
+      <div class="facts">
+        <ul aria-label="What hangs in the frame">
+          {
+            CUES.map(({ says }, index) => (
+              <li data-hangs={index === 3 ? "ready" : "down"} data-piece>
+                <b data-says>{index === 2 ? `${BEGUN} percent` : says}</b>{" "}
+                <span data-where>
+                  {index === 3 ? "ready, in line" : "down over the page"}
+                </span>
+              </li>
+            ))
+          }
+        </ul>
+        <code data-line>{lineOf(states, 1).code}</code>
+      </div>
+    </div>
+  </div>
+  <div class="desk">
+    <ol aria-label="Lines of code that open something" class="lines">
+      {
+        CUES.map(({ code, does, file }, index) => (
+          <li>
+            <button
+              data-cue
+              data-is={states[index]!.is}
+              data-last={index === 1 ? "" : undefined}
+              type="button"
+            >
+              <span class="file">{file} <span>{does}</span></span>{" "}
+              <code>{code}</code>{" "}
+              <em data-state>{wordsFor(states[index]!, index)}</em>
+            </button>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="seen" data-seen>Open: saved, remove, upload. In line: login.</p>
+    <p class="asks">
+      <b data-big>Delete 3 files?</b> <span data-small>files.ts waits</span>
+    </p>
+    <div class="keys">
+      <button class="sc-key main" data-yes type="button">Delete</button>
+      <button class="sc-key" data-no type="button">Keep</button>
+      <button class="sc-key" data-stop type="button">Stop upload</button>
+      <button class="sc-key again" data-again type="button">Start again</button>
+    </div>
+    <p class="sr-only" data-say role="status"></p>
+  </div>
+  <div class="start"><slot name="start" /></div>
+  <div class="maker"><Plate /></div>
+  <script is:inline>
+    // A key that is pressed before the page is ready. `loft/stage.ts` presses it again.
+    {
+      const stage = document.currentScript.parentElement;
+      stage.addEventListener("click", ({ target }) => {
+        if (!stage.dataset.ready) stage.pressed = target.closest("button");
+      });
+    }
+  </script>
+  <noscript is:inline
+    ><style is:inline>
+      [data-stage] .keys {
+        display: none !important;
+      }
+    </style></noscript
+  >
+</section>
+
+<style>
+  .stage {
+    --edge: max(var(--gutter), (100vw - 85rem) / 2);
+    --panel: 24.5rem;
+    --text: 28.5rem;
+    position: relative;
+    display: grid;
+    /* The words and the panel end at the same height. The last row is one key high. */
+    grid-template: minmax(0, 1fr) auto 3.25rem / var(--edge) minmax(0, 1fr) var(
+        --panel
+      ) var(--edge);
+    min-height: max(100svh, 46rem);
+    padding-bottom: 1.75rem;
+    margin-top: -4rem;
+    overflow: clip;
+  }
+
+  .sky {
+    container-type: size;
+    position: absolute;
+    inset: 0;
+  }
+
+  .words,
+  .start,
+  .desk {
+    position: relative;
+    align-self: end;
+  }
+
+  .words {
+    grid-area: 2 / 2;
+    max-width: var(--text);
+  }
+
+  .start {
+    grid-area: 3 / 2;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  .desk {
+    grid-area: 1 / 3 / 4 / 4;
+  }
+
+  /* Its foot stands between the words and the panel, and its arms reach over both, above
+     them. Where the window is tall enough, all of it stands above them, and is larger. */
+  .box {
+    --top: 4rem;
+    --from: calc(var(--edge) + var(--text) + 1rem);
+    --to: calc(100cqw - var(--edge) - var(--panel) - 1.5rem);
+    --middle: calc((var(--from) + var(--to)) / 2);
+    --foot-middle: calc((var(--foot-left) + var(--foot-right)) / 2);
+    --high: calc((var(--foot-end) - var(--arms-top)) / var(--aspect));
+    /* What is left above the words and the panel. */
+    --above: calc(100cqh - var(--top) - 25.5rem);
+    --between: min(
+      (var(--to) - var(--from)) / (var(--foot-right) - var(--foot-left)),
+      (100cqh - var(--top) - 7.5rem) / var(--high),
+      (100cqh - var(--top) - 23.5rem) * var(--aspect) /
+        (var(--arms-end) - var(--arms-top))
+    );
+    /* Right of the maker's plate. */
+    --over: min(
+      var(--above) / var(--high),
+      (var(--middle) - var(--edge) - 13.5rem) /
+        (var(--foot-middle) - var(--arms-left)),
+      (100cqw - var(--middle) - 1.5rem) /
+        (var(--arms-right) - var(--foot-middle))
+    );
+    --width: max(var(--between), var(--over));
+    position: absolute;
+    top: calc(
+      var(--top) - var(--arms-top) * var(--width) / var(--aspect) +
+        max(0px, (var(--above) - var(--high) * var(--width)) / 2)
+    );
+    left: calc(var(--middle) - var(--foot-middle) * var(--width));
+    width: var(--width);
+    aspect-ratio: var(--aspect);
+  }
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    touch-action: pan-y;
+  }
+
+  .stage[data-shows="frame"] canvas {
+    visibility: visible;
+  }
+
+  .stage:not([data-shows="picture"]) :global(.still) {
+    visibility: hidden;
+  }
+
+  /* Read aloud always, and seen only where there is no picture of what is open now. */
+  .facts {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* As wide as the foot of the frame, so it stands between the words and the panel too. */
+  .stage[data-shows="facts"] .facts {
+    top: 22%;
+    left: calc(var(--foot-left) * 100%);
+    display: flex;
+    flex-direction: column;
+    width: calc((var(--foot-right) - var(--foot-left)) * 100%);
+    height: 66%;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  .facts ul {
+    position: relative;
+    display: grid;
+    flex: 1;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 0.75rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    border: solid var(--sc-label);
+    border-width: 0.5rem 0.375rem 0;
+    list-style: none;
+  }
+
+  .facts li {
+    display: grid;
+    align-self: start;
+    align-content: center;
+    min-height: 4.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.625rem;
+    background: var(--sc-steel);
+    box-shadow: var(--sc-steel-shadow);
+    opacity: 0.55;
+  }
+
+  .facts li[data-hangs="ready"] {
+    align-self: center;
+    opacity: 0.8;
+  }
+
+  .facts li[data-hangs="down"] {
+    align-self: end;
+    opacity: 1;
+  }
+
+  .facts li[data-hangs="down"] b {
+    color: var(--blume-accent);
+  }
+
+  .facts b {
+    font-size: 1.125rem;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  .facts span {
+    color: var(--sc-key-label);
+    font-size: 0.8125rem;
+  }
+
+  .facts > code {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.25rem;
+    background: var(--sc-steel);
+    box-shadow: var(--sc-steel-shadow);
+    font: 600 0.75rem / 1.5 var(--blume-font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .maker {
+    position: absolute;
+    top: 6.5rem;
+    left: var(--edge);
+  }
+
+  .lines {
+    margin: 0;
+    padding: 0.375rem 0;
+    overflow: hidden;
+    border-radius: 0.875rem;
+    background: #0b0b0a;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.12),
+      0 18px 40px -22px #000000;
+    color: #d8d8d3;
+    font: 0.78125rem / 1.5 var(--blume-font-mono);
+    list-style: none;
+  }
+
+  .lines button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    min-height: 2.9375rem;
+    align-content: center;
+    padding: 0.3125rem 1rem 0.3125rem 0.8125rem;
+    border-inline-start: 3px solid transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+  }
+
+  .lines button:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+
+  .lines button:focus-visible {
+    outline: 2px solid #5fe0c5;
+    outline-offset: -3px;
+  }
+
+  .file {
+    grid-column: 1 / -1;
+    color: #d8d8d3;
+    font-size: 0.6875rem;
+  }
+
+  .file span {
+    margin-inline-start: 0.5rem;
+    color: #a2a29b;
+  }
+
+  .lines code {
+    font: inherit;
+    overflow-wrap: anywhere;
+  }
+
+  .lines em {
+    margin-inline-start: 0.75rem;
+    color: #a2a29b;
+    font-style: normal;
+  }
+
+  .lines :is([data-is="open"], [data-is="in line"]) {
+    border-color: #19b99c;
+  }
+
+  .lines :is([data-is="open"], [data-is="in line"], [data-is="got"]) em {
+    color: #5fe0c5;
+  }
+
+  .lines [data-is="got"] em {
+    font-weight: 700;
+  }
+
+  .lines [data-last] {
+    background: rgb(15 163 137 / 0.15);
+  }
+
+  .seen {
+    min-height: 1.5em;
+    margin: 0.625rem 0 0;
+    color: var(--sc-label-strong);
+    font: 0.78125rem / 1.5 var(--blume-font-mono);
+  }
+
+  .asks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.625rem;
+    min-height: 2rem;
+    margin: 0.625rem 0 0.75rem;
+  }
+
+  .asks b {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+
+  .asks span {
+    color: var(--sc-label-strong);
+    font-size: 0.9375rem;
+  }
+
+  .keys {
+    display: flex;
+    gap: 0.5rem;
+    min-height: 2.875rem;
+  }
+
+  .keys .sc-key {
+    flex: none;
+    min-height: 2.875rem;
+    padding: 0 0.8125rem;
+    font-size: 0.9375rem;
+    font-weight: 650;
+  }
+
+  .keys [hidden] {
+    display: none;
+  }
+
+  .keys .main {
+    --sc-key: linear-gradient(180deg, #0e8f79, #0a7a66);
+    --sc-key-edge: #06594b;
+    --sc-key-light:
+      inset 0 1px 0 rgb(255 255 255 / 0.35), 0 5px 8px rgb(0 0 0 / 0.18);
+    color: #ffffff;
+  }
+
+  .keys .again {
+    margin-inline-start: auto;
+  }
+
+  @media (min-width: 105rem) and (min-height: 62rem) {
+    .stage {
+      --panel: 27rem;
+    }
+  }
+
+  /* One below the other, in the order in which they are read: the question, the object,
+     the lines, what it asks, where to begin. */
+  @media (max-width: 79.99rem) {
+    .stage {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: 0;
+      padding: 4.125rem var(--gutter) 2rem;
+    }
+
+    .words,
+    .start,
+    .desk {
+      align-self: stretch;
+      max-width: none;
+      width: auto;
+    }
+
+    .words > :global(p) {
+      margin: 0.5rem 0 0;
+      font-size: 0.9375rem;
+      line-height: 1.35;
+    }
+
+    .sky {
+      position: relative;
+      inset: auto;
+      container-type: inline-size;
+      margin-inline: calc(-1 * var(--gutter));
+    }
+
+    .box {
+      position: relative;
+      top: 0;
+      /* The shadow may run out of the page. */
+      left: 50%;
+      width: min(112%, 48rem);
+      margin: -0.5rem 0 0;
+      transform: translateX(-50%);
+      scroll-margin-top: 4.25rem;
+    }
+
+    .stage[data-shows="facts"] .facts {
+      top: 14%;
+      left: 12%;
+      width: 76%;
+      height: 78%;
+    }
+
+    .desk {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 40rem;
+      margin-inline: auto;
+    }
+
+    .keys {
+      flex-wrap: wrap;
+    }
+
+    .start {
+      margin-top: 0.5rem;
+    }
+
+    .maker {
+      position: static;
+      align-self: start;
+      margin-top: 0.25rem;
+    }
+  }
+
+  /* On a phone, the lines explain the most, so they come before the object. The keys that
+     answer stay below it. */
+  @media (max-width: 47rem) {
+    .desk {
+      display: contents;
+    }
+
+    .desk > * {
+      order: 1;
+    }
+
+    .desk > .lines {
+      order: 0;
+    }
+
+    .sky {
+      order: 1;
+    }
+
+    .start,
+    .maker {
+      order: 2;
+    }
+  }
+
+  @media (max-width: 27rem) {
+    .facts ul {
+      gap: 0.5rem;
+      padding: 0 0.5rem;
+    }
+
+    .facts li {
+      min-height: 0;
+      padding: 0.375rem 0.5rem;
+    }
+
+    .facts b {
+      font-size: 0.9375rem;
+    }
+
+    .lines {
+      font-size: 0.71875rem;
+    }
+
+    .lines button {
+      padding-inline: 0.625rem 0.75rem;
+    }
+
+    .keys {
+      gap: 0.375rem;
+    }
+
+    .keys .sc-key {
+      min-height: 2.75rem;
+      padding-inline: 0.6875rem;
+      font-size: 0.875rem;
+    }
+  }
+</style>
+
+<script>
+  import { startStage } from "./loft/stage.ts";
+
+  let stop: (() => void) | undefined;
+  document.addEventListener("astro:page-load", () => {
+    const stage = document.querySelector<HTMLElement>("[data-stage]");
+    stop = stage ? startStage(stage) : undefined;
+  });
+  document.addEventListener("astro:before-swap", () => stop?.());
+</script>

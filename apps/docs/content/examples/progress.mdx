@@ -1,55 +1,777 @@
 ---
-title: Progress with live updates
-description: Open a layer and live-update its payload while it stays mounted.
+title: Show progress
+seo:
+  title: Upload progress that updates while open
+description: "One toast or dialog that follows an upload: 10 percent, 60 percent, done. It is updated, not opened again. In eight frameworks."
+sidebar:
+  label: Progress
 search:
-  tags: ["example"]
+  boost: 2
+  keywords: ["progress bar", "upload", "loading toast", "spinner", "percent", "status", "toast.promise"]
+related:
+  - /guides/change-what-is-open
+  - /examples/toast
+  - /guides/save-before-closing
+  - /guides/open-from-anywhere
 ---
 
-import progressSrc from "../../recipes/progress/react.tsx?raw";
-import progressWiringSrc from "../../recipes/progress/react.wiring.tsx?raw";
-import progressPreactSrc from "../../recipes/progress/preact.tsx?raw";
-import progressVueLayerSrc from "../../recipes/progress/vue.vue?raw";
-import progressVueHostSrc from "../../recipes/progress/vue-host.vue?raw";
-import progressSolidSrc from "../../recipes/progress/solid.tsx?raw";
-import progressSvelteRunesSrc from "../../recipes/progress/svelte-runes.svelte?raw";
-import progressSvelteStoreSrc from "../../recipes/progress/svelte-store.svelte?raw";
-import progressAngularSrc from "../../recipes/progress/angular.ts?raw";
+<Frameworks />
 
-A file upload needs a live percent bar without remounting. `useLayer(progress)` opens once; `progressLayer.stack.update(layer, { percent })` pushes ticks while it stays mounted.
+An upload takes a while. One toast should follow it to the end, and not ten toasts in a row.
 
-:::note[Live]
-This demo runs the real `@stainless-code/react-layers` in your browser (React).
-Other frameworks are code-complete below.
-:::
+```ts
+void toast.upsert({ file: "photo.jpg", percent: 0 });
+toast.update({ percent: 60 });
+void toast.dismiss();
+```
 
-<ProgressExample />
+`upsert` opens the toast, or takes the one that is already open. `update` changes the parts that you name, and the rest stays.
 
-## Layers wiring
+<Live example="progress" text="Upload a photo, and one toast follows it from 0 to 100 percent, then goes. No photo is sent anywhere. This one is the React version." />
 
-Open once, then mutate via the handle's stack while mounted. The recipes below wrap it in a real progress bar.
+## The whole program
 
-<CodeBlock code={progressWiringSrc} lang="tsx" />
+`send` stands for your own upload. Everything around it is what you need for one upload at a time. A second one would take the same toast, so turn the button off while the first one runs, or give [each upload its own](#several-uploads-at-once).
 
-## Recipes
+<View title="React">
 
-One complete recipe per framework adapter (live demo above is React).
+```package-install
+npm i @stainless-code/react-layers
+```
 
-<Tabs dropdown sync={false} hash={false}>
-  <Tab title="React"><CodeBlock code={progressSrc} lang="tsx" /></Tab>
-  <Tab title="Preact"><CodeBlock code={progressPreactSrc} lang="tsx" /></Tab>
-  <Tab title="Solid"><CodeBlock code={progressSolidSrc} lang="tsx" /></Tab>
-  <Tab title="Angular"><CodeBlock code={progressAngularSrc} lang="ts" /></Tab>
-  <Tab title="Vue"><CodeBlock code={progressVueLayerSrc} lang="vue" title="Progress.vue" /><CodeBlock code={progressVueHostSrc} lang="vue" title="App.vue" /></Tab>
-  <Tab title="Svelte (runes)"><CodeBlock code={progressSvelteRunesSrc} lang="svelte" /></Tab>
-  <Tab title="Svelte (store)"><CodeBlock code={progressSvelteStoreSrc} lang="svelte" /></Tab>
-</Tabs>
+{/* example: progress/react */}
 
-## Variations
+```tsx title="upload.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
 
-- **Fire-and-forget** — no await, auto-dismiss; see [Toast](/examples/toast)
-- **Singleton upsert** — one active instance per key; see [Singletons](/guides/singletons)
+interface Upload {
+  file: string;
+  percent: number;
+}
 
-## Learn more
+function UploadToast({ payload }: LayerComponentProps<Upload>) {
+  return (
+    <label className="toast">
+      {payload.file} <progress max={100} value={payload.percent} />
+    </label>
+  );
+}
 
-- [Singletons](/guides/singletons) — `upsert` and keyed reuse
-- [Getting started](/guides/getting-started) — declare, mount, open, await
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { uploadToast } from "./upload";
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+function Files() {
+  const toast = useLayer(uploadToast);
+  const [status, setStatus] = useState("No photo yet.");
+
+  async function upload() {
+    void toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => toast.update({ percent }));
+    void toast.dismiss();
+    setStatus("The photo is there.");
+  }
+
+  return (
+    <>
+      <button onClick={upload}>Upload a photo</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Files />
+      <div className="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Vue">
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+{/* example: progress/vue */}
+
+```vue title="UploadToast.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+
+interface Upload {
+  file: string;
+  percent: number;
+}
+
+defineProps<LayerComponentProps<Upload>>();
+</script>
+
+<template>
+  <label class="toast">
+    {{ payload.file }} <progress max="100" :value="payload.percent" />
+  </label>
+</template>
+```
+
+```ts title="upload.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import UploadToast from "./UploadToast.vue";
+
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```vue title="Files.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { uploadToast } from "./upload";
+
+const toast = useLayer(uploadToast);
+const status = ref("No photo yet.");
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+async function upload() {
+  void toast.upsert({ file: "photo.jpg", percent: 0 });
+  await send((percent) => toast.update({ percent }));
+  void toast.dismiss();
+  status.value = "The photo is there.";
+}
+</script>
+
+<template>
+  <button @click="upload">Upload a photo</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Files from "./Files.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Files />
+  <div class="toasts" aria-live="polite">
+    <StackOutlet stack="toasts" />
+  </div>
+</template>
+```
+
+{/* end */}
+
+</View>
+
+<View title="Svelte">
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+{/* example: progress/svelte */}
+
+```ts title="upload.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Upload {
+  file: string;
+  percent: number;
+}
+
+export const uploadToast = layerOptions<Upload>({
+  stack: "toasts",
+  key: ["upload"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import {
+    createLayer,
+    setLayerClient,
+    useStack,
+  } from "@stainless-code/svelte-layers";
+
+  import { uploadToast } from "./upload";
+  import type { Upload } from "./upload";
+
+  setLayerClient();
+  const toasts = useStack({ stack: "toasts" });
+  const toast = createLayer(uploadToast);
+  let status = $state("No photo yet.");
+
+  /** Stands for your upload, and tells how far it is. */
+  async function send(onProgress: (percent: number) => void) {
+    for (let percent = 10; percent <= 100; percent += 10) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      onProgress(percent);
+    }
+  }
+
+  async function upload() {
+    void toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => toast.update({ percent }));
+    void toast.dismiss();
+    status = "The photo is there.";
+  }
+</script>
+
+<button onclick={upload}>Upload a photo</button>
+<p role="status">{status}</p>
+
+<div class="toasts" aria-live="polite">
+  {#each toasts.current as layer (layer.id)}
+    {@const { file, percent } = layer.payload as Upload}
+    <label class="toast">{file} <progress max="100" value={percent}></progress></label>
+  {/each}
+</div>
+```
+
+{/* end */}
+
+This is for Svelte 5.7 and newer. The `{#each}` at the end draws whatever is open. [Svelte 3 and 4](/frameworks/svelte#svelte-3-and-4) work too, with stores.
+
+</View>
+
+<View title="Solid">
+
+```package-install
+npm i @stainless-code/solid-layers
+```
+
+{/* example: progress/solid */}
+
+```tsx title="upload.tsx"
+import { layerOptions } from "@stainless-code/solid-layers";
+import type { LayerComponentProps } from "@stainless-code/solid-layers";
+
+interface Upload {
+  file: string;
+  percent: number;
+}
+
+function UploadToast(props: LayerComponentProps<Upload>) {
+  return (
+    <label class="toast">
+      {props.payload.file} <progress max={100} value={props.payload.percent} />
+    </label>
+  );
+}
+
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  LayerClient,
+  LayerClientContext,
+  StackOutlet,
+  useLayer,
+} from "@stainless-code/solid-layers";
+import { createSignal } from "solid-js";
+
+import { uploadToast } from "./upload";
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+function Files() {
+  const toast = useLayer(uploadToast);
+  const [status, setStatus] = createSignal("No photo yet.");
+
+  async function upload() {
+    void toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => toast.update({ percent }));
+    void toast.dismiss();
+    setStatus("The photo is there.");
+  }
+
+  return (
+    <>
+      <button onClick={upload}>Upload a photo</button>
+      <p role="status">{status()}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <LayerClientContext.Provider value={new LayerClient()}>
+      <Files />
+      <div class="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </LayerClientContext.Provider>
+  );
+}
+```
+
+{/* end */}
+
+This is for Solid 1.
+
+</View>
+
+<View title="Angular">
+
+```package-install
+npm i @stainless-code/angular-layers
+```
+
+{/* example: progress/angular */}
+
+```ts title="upload.ts"
+import { Component, input } from "@angular/core";
+import { layerOptions } from "@stainless-code/angular-layers";
+
+interface Upload {
+  file: string;
+  percent: number;
+}
+
+@Component({
+  selector: "upload-toast",
+  template: `
+    <label class="toast">
+      {{ payload().file }}
+      <progress max="100" [value]="payload().percent"></progress>
+    </label>
+  `,
+})
+class UploadToast {
+  readonly payload = input.required<Upload>();
+}
+
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```ts title="app.ts"
+import { Component, signal } from "@angular/core";
+import {
+  injectLayer,
+  provideLayerClient,
+} from "@stainless-code/angular-layers";
+
+import { LayerOutlet } from "./layer-outlet";
+import { uploadToast } from "./upload";
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+@Component({
+  selector: "app-files",
+  template: `
+    <button (click)="upload()">Upload a photo</button>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+class Files {
+  readonly toast = injectLayer(uploadToast);
+  readonly status = signal("No photo yet.");
+
+  async upload() {
+    void this.toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => this.toast.update({ percent }));
+    void this.toast.dismiss();
+    this.status.set("The photo is there.");
+  }
+}
+
+@Component({
+  selector: "app-root",
+  imports: [Files, LayerOutlet],
+  providers: [provideLayerClient()],
+  template: `
+    <app-files />
+    <div class="toasts" aria-live="polite"><layer-outlet stack="toasts" /></div>
+  `,
+})
+export class App {}
+```
+
+```ts title="layer-outlet.ts"
+import {
+  Component,
+  HostAttributeToken,
+  inject,
+  ViewContainerRef,
+} from "@angular/core";
+import { renderStack } from "@stainless-code/angular-layers";
+
+/** Draws the layers of a stack where it stands: `<layer-outlet stack="toasts" />`. */
+@Component({ selector: "layer-outlet", template: "" })
+export class LayerOutlet {
+  constructor() {
+    const stack = inject(new HostAttributeToken("stack"), { optional: true });
+    renderStack(inject(ViewContainerRef), stack ?? "default");
+  }
+}
+```
+
+{/* end */}
+
+This is for Angular 17 and newer. Before Angular 19, add `standalone: true` to every `@Component`. Declare an input for each thing that your component reads, such as `call` and `payload`.
+
+</View>
+
+<View title="Preact">
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+{/* example: progress/preact */}
+
+```tsx title="upload.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+
+interface Upload {
+  file: string;
+  percent: number;
+}
+
+function UploadToast({ payload }: LayerComponentProps<Upload>) {
+  return (
+    <label class="toast">
+      {payload.file} <progress max={100} value={payload.percent} />
+    </label>
+  );
+}
+
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { uploadToast } from "./upload";
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+function Files() {
+  const toast = useLayer(uploadToast);
+  const [status, setStatus] = useState("No photo yet.");
+
+  async function upload() {
+    void toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => toast.update({ percent }));
+    void toast.dismiss();
+    setStatus("The photo is there.");
+  }
+
+  return (
+    <>
+      <button onClick={upload}>Upload a photo</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Files />
+      <div class="toasts" aria-live="polite">
+        <StackOutlet stack="toasts" />
+      </div>
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+</View>
+
+<View title="Lit">
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+{/* example: progress/lit */}
+
+```ts title="upload-toast.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property } from "lit/decorators.js";
+
+interface Upload {
+  file: string;
+  percent: number;
+}
+
+@customElement("upload-toast")
+class UploadToast extends LitElement {
+  @property({ attribute: false }) payload!: Upload;
+
+  render() {
+    return html`
+      <label class="toast">
+        ${this.payload.file}
+        <progress max="100" .value=${this.payload.percent}></progress>
+      </label>
+    `;
+  }
+}
+
+export const uploadToast = layerOptions({
+  stack: "toasts",
+  key: ["upload"],
+  component: UploadToast,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { uploadToast } from "./upload-toast";
+
+defineStackElements();
+
+/** Stands for your upload, and tells how far it is. */
+async function send(onProgress: (percent: number) => void) {
+  for (let percent = 10; percent <= 100; percent += 10) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    onProgress(percent);
+  }
+}
+
+@customElement("photo-upload")
+export class PhotoUpload extends LitElement {
+  toast = useLayer(this, uploadToast);
+  @state() status = "No photo yet.";
+
+  async upload() {
+    void this.toast.upsert({ file: "photo.jpg", percent: 0 });
+    await send((percent) => this.toast.update({ percent }));
+    void this.toast.dismiss();
+    this.status = "The photo is there.";
+  }
+
+  render() {
+    return html`
+      <button @click=${this.upload}>Upload a photo</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <photo-upload></photo-upload>
+      <div class="toasts" aria-live="polite">
+        <stack-outlet stack="toasts"></stack-outlet>
+      </div>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+</View>
+
+<View title="Alpine">
+
+{/* example: progress/alpine */}
+
+```html title="index.html"
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Upload a photo</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        const toast = { stack: "toasts", key: ["upload"], upsert: true };
+
+        // Stands for your upload, and tells how far it is.
+        const send = async (onProgress) => {
+          for (let percent = 10; percent <= 100; percent += 10) {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            onProgress(percent);
+          }
+        };
+
+        Alpine.data("files", () => ({
+          status: "No photo yet.",
+          async upload() {
+            const show = (percent) =>
+              this.$layers.open({
+                ...toast,
+                payload: { file: "photo.jpg", percent },
+              });
+            show(0);
+            await send(show);
+            this.$layers.dismissAll("toasts");
+            this.status = "The photo is there.";
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="files">
+    <button @click="upload">Upload a photo</button>
+    <p role="status" x-text="status"></p>
+
+    <div class="toasts" aria-live="polite">
+      <template x-layer-outlet="'toasts'">
+        <label class="toast">
+          <span x-text="$layer.payload.file"></span>
+          <progress max="100" :value="$layer.payload.percent"></progress>
+        </label>
+      </template>
+    </div>
+  </body>
+</html>
+```
+
+{/* end */}
+
+Nothing to install and nothing to build: this is the whole page. The script of Layers has to stand before the one of Alpine.
+
+</View>
+
+## What happens when
+
+- **Two clicks, one toast.** `upsert` finds the open one by its `key`. With `open`, there would be two.
+- **`update` changes only what you pass.** The name of the file stays when you send a new `percent`.
+- **After `dismiss()`, a late `update` does nothing.** It can’t bring the toast back or change the next one.
+- **`void` says that nobody waits.** `upsert` returns a promise like `open`, but this toast has no answer.
+
+## When the upload fails
+
+Then nobody closes the toast. Put `dismiss` where it always runs:
+
+```ts
+void toast.upsert({ file: "photo.jpg", percent: 0 });
+try {
+  await send((percent) => toast.update({ percent }));
+} finally {
+  void toast.dismiss();
+}
+```
+
+## Several uploads at once
+
+Then each one needs a toast of its own. Put the id of the file into the `key`:
+
+{/* example: parts/toast-of.ts */}
+
+```ts
+const toastOf = (id: string) =>
+  createLayer({ ...uploadToast, key: ["upload", id] }, client);
+
+void toastOf("photo.jpg").upsert({ file: "photo.jpg", percent: 0 });
+toastOf("photo.jpg").update({ percent: 40 });
+```
+
+{/* end */}
+
+The `client` is in [Open from any code](/guides/open-from-anywhere).

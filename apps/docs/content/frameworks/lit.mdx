@@ -1,0 +1,178 @@
+---
+title: Layers in Lit
+seo:
+  title: Await a dialog in Lit
+description: Install Layers, write your first dialog as an element, and find every controller and element of the package for Lit 3.2 and newer.
+sidebar:
+  label: Lit
+search:
+  boost: 2
+  keywords: ["lit", "web components", "custom elements", "reactive controller", "stack-outlet", "stack-provider", "modal"]
+related:
+  - /examples/confirm-dialog
+  - /guides/open-from-state
+  - /guides/one-inside-another
+  - /ui/dialog-element
+---
+
+For Lit 3.2 and newer.
+
+```package-install
+npm i @stainless-code/lit-layers @lit/context
+```
+
+`@lit/context` is how the elements find each other.
+
+## A confirm dialog
+
+{/* example: confirm-dialog/lit */}
+
+```ts title="confirm-dialog.ts"
+import { layerOptions } from "@stainless-code/lit-layers";
+import type { LayerCallContext } from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, property, query } from "lit/decorators.js";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+/** The element with the focus, also when it is inside of another element. */
+function focused() {
+  let element = document.activeElement;
+  while (element?.shadowRoot?.activeElement) {
+    element = element.shadowRoot.activeElement;
+  }
+  return element as HTMLElement | null;
+}
+
+@customElement("confirm-dialog")
+class ConfirmDialog extends LitElement {
+  @property({ attribute: false }) call!: LayerCallContext<Question, boolean>;
+  @property({ attribute: false }) payload!: Question;
+  @query("dialog") dialog!: HTMLDialogElement;
+  opener = focused();
+
+  firstUpdated() {
+    this.dialog.showModal();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.opener?.focus();
+  }
+
+  cancel(event: Event) {
+    event.preventDefault();
+    void this.call.end(false);
+  }
+
+  render() {
+    return html`
+      <dialog aria-labelledby="title" @cancel=${this.cancel}>
+        <h2 id="title">${this.payload.title}</h2>
+        <button @click=${() => this.call.end(false)}>Keep it</button>
+        <button @click=${() => this.call.end(true)}>
+          ${this.payload.action}
+        </button>
+      </dialog>
+    `;
+  }
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```ts title="project-app.ts"
+import {
+  defineStackElements,
+  provideLayerClient,
+  useLayer,
+} from "@stainless-code/lit-layers";
+import { html, LitElement } from "lit";
+import { customElement, state } from "lit/decorators.js";
+
+import { confirm } from "./confirm-dialog";
+
+defineStackElements();
+
+@customElement("delete-project")
+export class DeleteProject extends LitElement {
+  dialog = useLayer(this, confirm);
+  @state() status = "The project is here.";
+
+  async remove() {
+    const ok = await this.dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    this.status = ok ? "The project is deleted." : "You kept the project.";
+  }
+
+  render() {
+    return html`
+      <button @click=${this.remove}>Delete project</button>
+      <p role="status">${this.status}</p>
+    `;
+  }
+}
+
+@customElement("project-app")
+export class ProjectApp extends LitElement {
+  constructor() {
+    super();
+    provideLayerClient(this);
+  }
+
+  render() {
+    return html`
+      <delete-project></delete-project>
+      <stack-outlet></stack-outlet>
+    `;
+  }
+}
+```
+
+{/* end */}
+
+With TypeScript, set `experimentalDecorators` to `true` and `useDefineForClassFields` to `false`, as Lit asks for.
+
+## What each part does
+
+- **`layerOptions`** describes the layer, and takes the types from the component. `component` is the class of an element, or a function that returns `html`.
+- **`ConfirmDialog`** draws the dialog, and `this.call.end(answer)` sends the answer back. Its `call` names both types: what it gets, and what it answers.
+- **`provideLayerClient(this)`** holds what is open, for all elements inside.
+- **`<stack-outlet>`** draws it. `defineStackElements()` makes that element known, once in your app.
+- **`useLayer(this, confirm)`** gives you `open`. The line with `await` waits until somebody answers.
+
+**`call` isn’t there in the constructor or in a field.** The outlet sets it right after it has made the element. From `connectedCallback` on, you can use it.
+
+The client comes from above in the page as well: `open` works as soon as your element is connected, not in its constructor. Or pass the client: `useLayer(this, confirm, client)`.
+
+## All controllers and elements
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `provideLayerClient(this, client)`, or `<stack-provider>` around your page |
+| Draw a stack | `<stack-outlet stack="toasts">`. Without `stack`, it is the one named `default` |
+| Open a layer from an element | `useLayer(this, options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack(this, { stack, select })`, or `useLayerState(this, { key })` for one kind |
+| Know what waits | [`useQueuedStack`, `useLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(this, call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(this, call)`](/guides/one-inside-another) |
+| Open from state or a route | [`createStackHook()`](/guides/open-from-state) |
+| Draw the layers yourself | [`useStackHandles(this, stack)`](/guides/draw-it-yourself) |
+| Read a stack inside `html` | `<stack-subscribe>` with `.selector` and `.renderer` |
+| Get the client | `useLayerClient(this)`, then `.current` |
+
+They are reactive controllers, so your element draws again when something changes. Read them with `.current`: `this.dialog.state.current` is the list of open dialogs. `this.dialog.top` is the one on top, or `null`.
+
+## Good to know
+
+- **Don’t move an element that has a group.** When it leaves the page, even for a moment, the dialogs of its group are cancelled. The code that waits gets an error with the reason `stackDisconnect`.
+- **`onResolved` runs only when somebody has answered.** It says nothing when `open` turns `false` or when the element goes away.

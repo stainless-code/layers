@@ -1,0 +1,157 @@
+---
+title: Open from any code
+seo:
+  title: Open a dialog outside of a component
+description: Open a dialog from a store, a request handler or a plain function. No hook, no context, and the answer comes back to that line.
+search:
+  boost: 2
+  keywords: ["outside component", "outside react", "imperative", "store", "axios interceptor", "redux", "zustand", "global modal", "modal service", "createLayer", "LayerClient"]
+related:
+  - /guides/server
+  - /guides/test
+  - /guides/one-at-a-time
+  - /reference/client
+---
+
+A function in a file without components has to ask something. It can’t call a hook. It can call this:
+
+```ts
+const ok = await askFirst.open({ title: "Delete Shop?", action: "Delete" });
+```
+
+`askFirst` is a **handle**: a layer and the client that holds what is open. You make both once, in a file of their own, and give the same client to your app.
+
+## The whole program
+
+<ReactOnly same="`createLayer` and `LayerClient` are the same" />
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: open-from-anywhere/react */}
+
+```ts title="layers.ts"
+import { createLayer, LayerClient } from "@stainless-code/react-layers";
+
+import { confirm } from "./confirm";
+
+export const client = new LayerClient();
+export const askFirst = createLayer(confirm, client);
+```
+
+```ts title="projects.ts"
+import { askFirst } from "./layers";
+
+const projects = new Set(["Website", "Shop"]);
+
+/** No component, no hook. Any code can call it. */
+export async function removeProject(name: string) {
+  const ok = await askFirst.open({
+    title: `Delete ${name}?`,
+    action: "Delete",
+  });
+  if (ok) projects.delete(name);
+  return [...projects];
+}
+```
+
+```tsx title="App.tsx"
+import { StackOutlet, StackProvider } from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { client } from "./layers";
+import { removeProject } from "./projects";
+
+function Projects() {
+  const [names, setNames] = useState(["Website", "Shop"]);
+
+  return (
+    <>
+      <button onClick={async () => setNames(await removeProject("Shop"))}>
+        Delete the shop
+      </button>
+      <p role="status">Projects: {names.join(", ")}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider client={client}>
+      <Projects />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+{/* end */}
+
+`projects.ts` knows nothing about React. It imports a handle, asks, and waits.
+
+This client in a file is for the browser. [On a server](/guides/server#a-client-in-a-file), all visitors would share it.
+
+## Where the client goes
+
+| Framework | Give it the client |
+| --- | --- |
+| React, Preact | `<StackProvider client={client}>` |
+| Vue | `provideLayerClient(client)` |
+| Svelte | `setLayerClient(client)`. The function is called `createLayerHandle` there |
+| Solid | `<LayerClientContext.Provider value={client}>` |
+| Angular | `provideLayerClient(client)`. A service can also use `injectLayer` |
+| Lit | `provideLayerClient(this, client)` |
+| Alpine | `setLayerClient(client)`, before Alpine starts. The function is called `createLayerHandle` there |
+
+Without this step, the function asks one client and your app draws another. Then nothing appears.
+
+## Good to know
+
+- **Open it after your app has started.** A layer that is opened earlier waits in the client, and appears when the outlet is there.
+- **`client.open` works without a handle.** `client.open({ ...confirm, payload })` does the same for a single place.

@@ -1,0 +1,150 @@
+---
+title: Layers in React
+seo:
+  title: Await a dialog in React
+description: Install Layers, open your first dialog, and find every hook and component of the package for React 18 and 19.
+sidebar:
+  label: React
+search:
+  boost: 2
+  keywords: ["react", "hook", "useLayer", "next.js", "nextjs", "strict mode", "modal hook", "useModal", "useConfirm"]
+related:
+  - /ui/base-ui
+  - /ui/react-aria
+  - /guides/server
+  - /guides/open-from-state
+---
+
+For React 18 and 19. In an app for phones, see [React Native](/guides/react-native).
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/react */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+[Your first dialog](/start/quickstart) explains it part by part.
+
+## All hooks and components
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `<StackProvider client={client}>`. Without `client`, it makes one |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default` |
+| Open a layer from a component | `useLayer(options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |
+| Know what waits | [`useQueuedStack`, `useLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Open from state or a route | [`createStackHook()`](/guides/open-from-state) |
+| Draw the layers yourself | [`useStackHandles(stack)`](/guides/draw-it-yourself) |
+| Read a stack inside JSX | `<StackSubscribe selector={…}>` |
+| Get the client | `useLayerClient()` |
+
+`useLayer` also tells you what is open right now. The component draws again when it changes:
+
+```tsx
+const dialog = useLayer(confirm);
+
+dialog.top; // the one on top with this key, or null
+dialog.state; // all of them, as a list
+dialog.queued; // those that wait in line
+```
+
+## Good to know
+
+- **Write the options outside of the component.** Inside, they are a new object with every render, and `dialog.current` forgets which layer you opened.
+- **`call` is a new object with every render, but the layer is the same.** Leave it out of the list of an effect that starts a timer. The [toast](/examples/toast) shows how.
+- **A dialog stays open when the component that asked goes away.** It belongs to the provider. To tie it to a component, [open it from state](/guides/open-from-state).
+- **An effect runs twice in StrictMode.** So `open` in an effect opens two dialogs while you develop. With `upsert: true` in the options, [it is one](/guides/server#right-after-the-page-has-loaded). A click opens one anyway.
+- **With server components**, the files that use a hook, the provider or the outlet start with `"use client"`. On the server, [each request needs a client of its own](/guides/server).

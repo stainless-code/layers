@@ -1,0 +1,230 @@
+---
+title: Layers with React Aria
+description: A confirm dialog, a drawer that slides out, and a dialog inside a dialog with React Aria Components, opened with await from any code. Tested.
+sidebar:
+  label: React Aria
+search:
+  boost: 2
+  keywords: ["react-aria-components", "react aria", "adobe", "react-spectrum", "modal", "dialog", "ModalOverlay", "tray", "sheet"]
+related:
+  - /guides/one-inside-another
+  - /guides/animate
+  - /examples/toast
+  - /frameworks/react
+---
+
+React Aria Components draw the dialog and take care of focus, Escape and what a screen reader says. Layers opens it from any code and brings the answer back. Tested with `react-aria-components` 1.23.
+
+```package-install
+npm i @stainless-code/react-layers react-aria-components
+```
+
+## A drawer, and a question inside of it
+
+**Settings** opens a drawer. In there, **Delete project** asks first. After a yes, both are gone, and the button that opened the drawer knows what happened.
+
+{/* example: react-aria/react */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import {
+  Button,
+  Dialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+} from "react-aria-components";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<Question, boolean>) {
+  return (
+    <ModalOverlay
+      className="backdrop"
+      isOpen={transition !== "exiting"}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) void call.end(false);
+      }}
+    >
+      <Modal className="popup">
+        <Dialog role="alertdialog">
+          <Heading slot="title">{payload.title}</Heading>
+          <Button autoFocus onPress={() => void call.end(false)}>
+            Keep it
+          </Button>
+          <Button onPress={() => void call.end(true)}>{payload.action}</Button>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+  exitingDelay: 200,
+});
+```
+
+```tsx title="settings.tsx"
+import { layerOptions, useLayerGroup } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import {
+  Button,
+  Dialog,
+  Heading,
+  Modal,
+  ModalOverlay,
+} from "react-aria-components";
+
+import { confirm } from "./confirm";
+
+type Answer = "deleted" | undefined;
+
+function SettingsDrawer({
+  call,
+  payload,
+  transition,
+}: LayerComponentProps<{ project: string }, Answer>) {
+  const inside = useLayerGroup(call);
+
+  async function remove() {
+    const ok = await inside.open({
+      ...confirm,
+      payload: { title: `Delete ${payload.project}?`, action: "Delete" },
+    });
+    if (ok) void call.end("deleted");
+  }
+
+  return (
+    <ModalOverlay
+      className="backdrop"
+      isDismissable
+      isOpen={transition !== "exiting"}
+      onOpenChange={(isOpen) => {
+        if (!isOpen) void call.end();
+      }}
+    >
+      <Modal className="popup drawer">
+        <Dialog>
+          <Heading slot="title">Settings of {payload.project}</Heading>
+          <Button onPress={remove}>Delete project</Button>
+          <Button onPress={() => void call.end()}>Close</Button>
+          <inside.Outlet />
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
+  );
+}
+
+export const settings = layerOptions({
+  key: ["settings"],
+  component: SettingsDrawer,
+  exitingDelay: 200,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { settings } from "./settings";
+
+import "./styles.css";
+
+function Project() {
+  const drawer = useLayer(settings);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function open() {
+    const answer = await drawer.open({ project: "Website" });
+    if (answer === "deleted") setStatus("The project is deleted.");
+  }
+
+  return (
+    <>
+      <button onClick={open}>Settings</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+```css title="styles.css"
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.4);
+  transition: opacity 200ms;
+}
+
+.popup {
+  position: fixed;
+  inset: 0;
+  width: min(24rem, 100vw);
+  height: fit-content;
+  margin: auto;
+  padding: 1.5rem;
+  background: Canvas;
+  color: CanvasText;
+  transition: translate 200ms;
+}
+
+.drawer {
+  height: 100dvh;
+  margin-right: 0;
+}
+
+.backdrop[data-entering],
+.backdrop[data-exiting] {
+  opacity: 0;
+}
+
+.drawer[data-entering],
+.drawer[data-exiting] {
+  translate: 100% 0;
+}
+```
+
+{/* end */}
+
+## How the two meet
+
+- **`isOpen={transition !== "exiting"}`** keeps the dialog open until there is an answer. Then the library closes it and plays its animation.
+- **`onOpenChange`** is where Escape, a click outside and the close button arrive. Each of them becomes an answer.
+- **`exitingDelay: 200`** is as long as the animation in the CSS. React Aria sets `data-exiting` on the way out.
+- **`isDismissable`** allows a click outside. The question doesn’t have it, so somebody has to choose.
+- **The question belongs to the drawer.** `useLayerGroup(call)` opens it inside, and `<inside.Outlet />` draws it there. So Escape closes only the question, and when the drawer goes, the question goes too.
+- **The answer is there at once.** The text on the page changes while the drawer still slides out.
+
+A confirm dialog without a drawer is `confirm.tsx` alone, with `<StackOutlet />` in your app and `useLayer(confirm)` where you ask.
+
+## When it must not close yet
+
+[A blocker](/guides/ask-before-closing) works here as well. As long as nobody has answered, `isOpen` stays `true`, and the dialog stays with it, however often somebody presses Escape.
+
+## Toasts
+
+React Aria has a queue for toasts, and you can add to it from any code. If nobody waits for an answer, that is enough, and Layers has nothing to add. A toast that asks something, such as **Undo**, is in [Show a toast](/examples/toast). It lives next to your dialogs from React Aria.
+

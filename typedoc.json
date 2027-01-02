@@ -53,6 +53,7 @@
   },
   "excludePrivate": true,
   "excludeInternal": true,
+  "excludeExternals": true,
   "excludeCategories": ["styles"],
   "externalSymbolLinkMappings": {
     "@lit/context": {

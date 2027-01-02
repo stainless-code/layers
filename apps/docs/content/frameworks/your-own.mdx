@@ -1,0 +1,151 @@
+---
+title: Layers without a framework
+seo:
+  title: Await a dialog in plain JavaScript
+description: The core has no dependencies. Draw layers with plain JavaScript, or connect a framework that Layers has no package for. A whole example.
+sidebar:
+  label: None, or your own
+search:
+  boost: 2
+  keywords: ["vanilla", "plain javascript", "adapter", "core", "custom renderer", "getSnapshot", "subscribe", "no framework"]
+related:
+  - /guides/draw-it-yourself
+  - /reference/client
+  - /concepts/how-it-fits
+  - /concepts/life-of-a-layer
+---
+
+```package-install
+npm i @stainless-code/layers
+```
+
+The core knows nothing about a page. It tells you which layers are open, and you draw them. That is one function, here in `outlet.ts`.
+
+## A confirm dialog
+
+{/* example: confirm-dialog/plain */}
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/layers";
+import type { LayerCallContext } from "@stainless-code/layers";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function confirmDialog(
+  call: LayerCallContext<Question, boolean>,
+  payload: Question,
+) {
+  const dialog = document.createElement("dialog");
+  dialog.ariaLabel = payload.title;
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    void call.end(false);
+  });
+
+  const title = document.createElement("h2");
+  title.textContent = payload.title;
+  const keep = document.createElement("button");
+  keep.textContent = "Keep it";
+  keep.addEventListener("click", () => void call.end(false));
+  const go = document.createElement("button");
+  go.textContent = payload.action;
+  go.addEventListener("click", () => void call.end(true));
+
+  dialog.append(title, keep, go);
+  return dialog;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+  component: confirmDialog,
+});
+```
+
+```ts title="outlet.ts"
+import { createCallContext } from "@stainless-code/layers";
+import type { LayerClient } from "@stainless-code/layers";
+
+type Component = (call: unknown, payload: unknown) => HTMLDialogElement;
+
+/** Draws a dialog for each layer of the stack, and takes it away when the layer goes. */
+export function drawLayers(client: LayerClient, parent: HTMLElement) {
+  const stack = client.getStack();
+  const drawn = new Map<string, HTMLDialogElement>();
+
+  function draw() {
+    const states = stack.getSnapshot();
+
+    for (const [id, dialog] of drawn) {
+      if (states.some((state) => state.id === id)) continue;
+      dialog.close();
+      dialog.remove();
+      drawn.delete(id);
+    }
+
+    for (const state of states) {
+      const layer = stack.getLayer(state.id);
+      if (!layer || drawn.has(state.id)) continue;
+      const component = layer.component as Component;
+      const call = createCallContext(stack, layer, state);
+      const dialog = component(call, state.payload);
+      drawn.set(state.id, dialog);
+      parent.append(dialog);
+      dialog.showModal();
+    }
+  }
+
+  draw();
+  return stack.subscribe(draw);
+}
+```
+
+```ts title="app.ts"
+import { createLayer, LayerClient } from "@stainless-code/layers";
+
+import { confirm } from "./confirm";
+import { drawLayers } from "./outlet";
+
+const client = new LayerClient();
+const dialog = createLayer(confirm, client);
+drawLayers(client, document.body);
+
+const button = document.createElement("button");
+button.textContent = "Delete project";
+const status = document.createElement("p");
+status.role = "status";
+status.textContent = "The project is here.";
+document.body.append(button, status);
+
+button.addEventListener("click", async () => {
+  const ok = await dialog.open({
+    title: "Delete this project?",
+    action: "Delete",
+  });
+  status.textContent = ok ? "The project is deleted." : "You kept the project.";
+});
+```
+
+{/* end */}
+
+## What the outlet needs
+
+1. **`stack.subscribe(draw)`** calls you when something changes, and returns the function that ends it.
+2. **`stack.getSnapshot()`** is the list of what is open now. It is the same array until something changes, so frameworks can compare it.
+3. **`stack.getLayer(id)`** has the `component` from the options. It can be anything: here it is a function that returns an element.
+4. **`createCallContext(stack, layer, state)`** makes the `call` that your component answers with.
+
+Each entry of the list has an `id`. Use it to tell which element belongs to which layer.
+
+This example draws a layer once. If you change an open one with [`update`](/guides/change-what-is-open) or [animate it](/guides/animate), look at `state.payload` and `state.transition` each time `draw` is called, and change the element.
+
+## For another framework
+
+The outlets of the other packages are made of the same four calls. Two rules keep it right:
+
+- Keep a component for as long as its `id` is in the list, also when its place in the list changes.
+- Stop listening when your outlet goes away. The layers stay: they belong to the client.
+
+What waits in line has a list of its own: `stack.getQueuedSnapshot()`. Everything on a stack is in [Client, stacks and handles](/reference/client).

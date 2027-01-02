@@ -1,0 +1,185 @@
+---
+title: Test code that opens a dialog
+seo:
+  title: Test code that waits for a dialog
+description: Answer a dialog from a test, with or without a browser, and check what your code does with yes and no.
+search:
+  boost: 2
+  keywords: ["testing", "vitest", "jest", "testing library", "playwright", "happy-dom", "jsdom", "showModal is not a function", "browser mode", "unit test", "mock modal", "mock confirm", "e2e", "storybook"]
+related:
+  - /guides/open-from-anywhere
+  - /guides/close-everything
+  - /reference/client
+  - /guides/inspect
+---
+
+Your function asks “Delete Shop?” and deletes after a yes. In a test, nobody is there to click. So answer from the test:
+
+{/* example: claims/projects.test.ts */}
+
+```ts
+test("a yes deletes the project", async () => {
+  const result = removeProject("Shop");
+
+  expect(askFirst.current?.state.payload).toEqual({
+    title: "Delete Shop?",
+    action: "Delete",
+  });
+  await askFirst.dismiss(true);
+
+  expect(await result).toEqual(["Website"]);
+});
+
+test("a no keeps it", async () => {
+  const result = removeProject("Website");
+  await askFirst.dismiss(false);
+  expect(await result).toEqual(["Website"]);
+});
+```
+
+{/* end */}
+
+No browser, no component, nothing to mock. The function runs as in your app, with the same handle. `askFirst` and `removeProject` are from [Open from any code](/guides/open-from-anywhere). The test runs with Vitest, and any other tool works too.
+
+## The two steps
+
+1. **Call your code, and don’t wait yet.** It stops at the question.
+2. **Answer with `dismiss(answer)`.** Then your code goes on, and you can wait for its result.
+
+`current` is the layer that this handle has opened. `current.state.payload` is what your code asked, so you can check the words too. When nothing was asked, it is `null`.
+
+## Several questions
+
+| To | Use |
+| --- | --- |
+| Answer the one on top | `dialog.dismiss(answer)` |
+| See everything that is open | `dialog.stack.getSnapshot()` |
+| See what waits in line | `dialog.stack.getQueuedSnapshot()` |
+| Start fresh after each test | [Cancel every stack](/guides/close-everything#every-stack) |
+
+A question that comes after a request isn’t there at once. Wait for it, for example with `vi.waitFor(() => expect(dialog.current).not.toBeNull())`.
+
+## With your components
+
+Then the dialog is on the page like anything else. This test uses Testing Library, and the app is the one from the [quickstart](/start/quickstart):
+
+```package-install
+npm i -D vitest happy-dom @testing-library/react @testing-library/user-event
+```
+
+{/* example: component-test/react */}
+
+```tsx title="App.test.tsx"
+// @vitest-environment happy-dom
+import { cleanup, render, screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { afterEach, expect, test } from "vitest";
+
+import App from "./App";
+
+afterEach(cleanup);
+
+test("a yes deletes the project", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  await user.click(screen.getByRole("button", { name: "Delete project" }));
+  await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+  await screen.findByText("The project is deleted.");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+```
+
+{/* end */}
+
+`App` has the provider and the outlet in it. If you test a part of your app, put both around it.
+
+The first line chooses happy-dom as the browser of the test, because it knows `showModal()`. jsdom doesn’t: there, the test ends with “showModal is not a function”. Both only play a browser. They know nothing of the backdrop, and Escape doesn’t close anything.
+
+## In a real browser
+
+Vitest can also run a test in Chromium. This is the whole setup:
+
+```package-install
+npm i -D vitest @vitest/browser-playwright vitest-browser-react @vitejs/plugin-react
+```
+
+```bash
+npx playwright install chromium
+```
+
+{/* example: component-test/react/vitest.config.ts */}
+
+```ts title="vitest.config.ts"
+import react from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    include: ["**/*.browser.test.tsx"],
+    browser: {
+      enabled: true,
+      headless: true,
+      provider: playwright(),
+      instances: [{ browser: "chromium" }],
+    },
+  },
+});
+```
+
+{/* end */}
+
+{/* example: component-test/react/App.browser.test.tsx */}
+
+```tsx title="App.browser.test.tsx"
+import { expect, test } from "vitest";
+import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
+
+import App from "./App";
+
+test("Escape keeps the project", async () => {
+  const screen = await render(<App />);
+
+  await screen.getByRole("button", { name: "Delete project" }).click();
+  await expect.element(screen.getByRole("dialog")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+
+  await expect.element(screen.getByText("You kept the project.")).toBeVisible();
+  await expect
+    .element(screen.getByRole("button", { name: "Delete project" }))
+    .toHaveFocus();
+});
+```
+
+{/* end */}
+
+With Playwright alone, nothing special is needed either: click, look for `role="dialog"`, press Escape. Check three things that are easy to break: Escape gives an answer, the focus goes into the dialog, and it comes back afterwards.
+
+## With Jest
+
+Jest leaves the packages in `node_modules` as they are, and it can’t read ES modules. Then it says “Cannot use import statement outside a module”, “Must use import to load ES Module” or “Unexpected token 'export'”. Layers is an ES module, so tell Jest to compile it:
+
+```package-install
+npm i -D jest @babel/core @babel/preset-env
+```
+
+```js title="jest.config.js"
+module.exports = {
+  transform: { "\\.[mc]?[jt]sx?$": "babel-jest" },
+  transformIgnorePatterns: [
+    "node_modules/(?!(\\.pnpm|\\.bun|@stainless-code)/)",
+  ],
+};
+```
+
+```js title="babel.config.js"
+module.exports = {
+  presets: [["@babel/preset-env", { targets: { node: "current" } }]],
+};
+```
+
+The first test of this page runs like that. For components, add the preset of your framework. [React Native](/guides/react-native#in-tests-with-jest) has a preset of its own.

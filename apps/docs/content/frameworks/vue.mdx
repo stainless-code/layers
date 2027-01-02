@@ -1,0 +1,162 @@
+---
+title: Layers in Vue
+seo:
+  title: Await a dialog in Vue 3
+description: Install Layers, write your first dialog as a single-file component, and find every composable of the package for Vue 3.3 and newer.
+sidebar:
+  label: Vue
+search:
+  boost: 2
+  keywords: ["vue", "composable", "nuxt", "useLayer", "modal", "provide", "inject", "single-file component"]
+related:
+  - /examples/confirm-dialog
+  - /guides/open-from-anywhere
+  - /guides/server
+  - /ui/dialog-element
+---
+
+For Vue 3.3 and newer.
+
+```package-install
+npm i @stainless-code/vue-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/vue */}
+
+```vue title="ConfirmDialog.vue"
+<script setup lang="ts">
+import type { LayerComponentProps } from "@stainless-code/vue-layers";
+import { onBeforeUnmount, onMounted, useId, useTemplateRef } from "vue";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+defineProps<LayerComponentProps<Question, boolean>>();
+
+const dialog = useTemplateRef("dialog");
+const title = useId();
+
+onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    :aria-labelledby="title"
+    @cancel.prevent="call.end(false)"
+  >
+    <h2 :id="title">{{ payload.title }}</h2>
+    <button @click="call.end(false)">Keep it</button>
+    <button @click="call.end(true)">{{ payload.action }}</button>
+  </dialog>
+</template>
+```
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/vue-layers";
+
+import ConfirmDialog from "./ConfirmDialog.vue";
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```vue title="Project.vue"
+<script setup lang="ts">
+import { useLayer } from "@stainless-code/vue-layers";
+import { ref } from "vue";
+
+import { confirm } from "./confirm";
+
+const dialog = useLayer(confirm);
+const status = ref("The project is here.");
+
+async function remove() {
+  const ok = await dialog.open({
+    title: "Delete this project?",
+    action: "Delete",
+  });
+  status.value = ok ? "The project is deleted." : "You kept the project.";
+}
+</script>
+
+<template>
+  <button @click="remove">Delete project</button>
+  <p role="status">{{ status }}</p>
+</template>
+```
+
+```vue title="App.vue"
+<script setup lang="ts">
+import { provideLayerClient, StackOutlet } from "@stainless-code/vue-layers";
+
+import Project from "./Project.vue";
+
+provideLayerClient();
+</script>
+
+<template>
+  <Project />
+  <StackOutlet />
+</template>
+```
+
+{/* end */}
+
+## What each file does
+
+- **`ConfirmDialog.vue`** draws the dialog. It gets `call` and `payload` as props, and `call.end(answer)` sends the answer back. Its props name both types: what it gets, and what it answers.
+- **`confirm.ts`** describes the layer, and takes the types from the component.
+- **`Project.vue`** asks. The line with `await` waits until somebody answers.
+- **`App.vue`** holds what is open and draws it.
+
+**Ask one component below the one that provides.** Vue gives a provided value to the components below, not to the component that provides it. So `useLayer(confirm)` in `App.vue` would say "No LayerClient provided". If you need it there, pass the client along:
+
+```ts
+const client = provideLayerClient();
+const dialog = useLayer(confirm, client);
+```
+
+## All composables and components
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `provideLayerClient(client)`. Without `client`, it makes one |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default`. The name is read once, so give the outlet a `:key` if it changes |
+| Open a layer from a component | `useLayer(options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |
+| Know what waits | [`useQueuedStack`, `useLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Open from state or a route | [`createStackHook()`](/guides/open-from-state) |
+| Draw the layers yourself | [`useStackHandles(stack)`](/guides/draw-it-yourself) |
+| Read a stack inside a template | `<StackSubscribe>` with a slot |
+| Get the client | `useLayerClient()` |
+
+What they return is a `Ref`. `useLayer` gives you `state`, `queued` and `top` beside `open`, so `dialog.top.value` is the dialog on top, or `null`.
+
+Call them in `setup`. In an `effectScope` of your own, pass the client as the last argument. They stop listening when the component goes away. The dialog itself stays open, because it belongs to the client.
+
+## In older versions of Vue 3
+
+- `useId` and `useTemplateRef` in the example came with Vue 3.5. Before that, use an `id` of your own and `const dialog = ref<HTMLDialogElement>()`.
+- Before Vue 3.4.31, the compiler can’t read `defineProps<LayerComponentProps<…>>()`. Write the props out:
+
+```ts
+import type { LayerCallContext } from "@stainless-code/vue-layers";
+
+defineProps<{
+  call: LayerCallContext<Question, boolean>;
+  payload: Question;
+}>();
+```
+
+`defineProps` with an imported type needs the package `typescript` in your project, in every version of Vue.

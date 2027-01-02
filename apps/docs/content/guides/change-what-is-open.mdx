@@ -1,0 +1,69 @@
+---
+title: Change what is already open
+seo:
+  title: Update an open dialog instead of opening another
+description: Update a text or a number in an open layer, or make sure that only one of its kind exists.
+search:
+  boost: 2
+  keywords: ["update", "upsert", "singleton modal", "only one", "duplicate dialog", "dedupe", "change props", "rerender modal", "key"]
+related:
+  - /examples/progress
+  - /guides/one-at-a-time
+  - /concepts/keys-and-types
+  - /reference/client
+---
+
+A dialog is open, and something about it changes. Don’t open another one. There are two ways, and the difference is what happens when nothing is open:
+
+| When | `update(patch)` | `upsert(payload)` |
+| --- | --- | --- |
+| Is one open? | Changes the fields that you name | Replaces all of what it got |
+| Is none open? | Does nothing | Opens one |
+| Gives back | Nothing | The promise of the answer |
+| For | The next percent, a new title | “There is only one of these” |
+
+```ts
+const toast = createLayer(uploadToast, client);
+
+void toast.upsert({ file: "photo.jpg", percent: 0 });
+toast.update({ percent: 40 });
+```
+
+Your component gets the new `payload` as a prop and draws again. What somebody typed in there stays.
+
+## Which one is it?
+
+Layers finds an open layer by its `key`. Same key, same layer. So put into the key what makes two of them different:
+
+```ts
+key: ["upload"]; // one toast for all uploads
+key: ["upload", file.id]; // one for each file
+```
+
+- **Several with the same key are open?** Then the one on top is changed.
+- **You mean another one?** Name it: `toast.update({ percent: 40 }, { id })`. The `id` is in `toast.current` and in each entry of `toast.stack.getSnapshot()`.
+- **It still waits in line?** `update` reaches it too, when none with this key is open.
+
+## From inside
+
+The layer can change itself: `call.update({ percent: 40 })` in your component does the same.
+
+## Always only one
+
+Write `upsert: true` into the options. Then `open` does what `upsert` does, for everybody who opens it:
+
+```ts
+export const search = layerOptions({
+  key: ["search"],
+  component: SearchDialog,
+  upsert: true,
+});
+```
+
+Two calls share one dialog, and both get its answer.
+
+## Good to know
+
+- **After an answer, nothing comes back.** A late `update` on the handle does nothing when the layer is on its way out, and it doesn’t touch the next one either.
+- **`upsert` doesn’t load again,** unless the load has failed. Then it is [the second try](/guides/load-data).
+- **[Your check](/guides/check-the-input) runs for `open` and `upsert`,** not for `update`.

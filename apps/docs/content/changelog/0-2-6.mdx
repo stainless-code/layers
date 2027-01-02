@@ -1,0 +1,46 @@
+---
+title: Layers 0.2.6
+seo:
+  title: Layers 0.2.6, what changed
+description: "Dialogs appear in Angular 17 and 18, an answered one stays closed in Solid and Lit, two components can share one, and groups can show one at a time."
+type: changelog
+slug: changelog/0-2-6
+date: 2026-12-30
+changelog:
+  version: 0.2.6
+---
+
+## Fixed
+
+- **Dialogs appear in Angular 17 and 18.** In every version, an `effect` can open one, and a component declares only the inputs that it needs. ([#109](https://github.com/stainless-code/layers/pull/109)) ([#117](https://github.com/stainless-code/layers/pull/117))
+- **An answered dialog stays closed in Solid and Lit.** One that was opened with `AppLayer` came back when something else changed. ([#107](https://github.com/stainless-code/layers/pull/107)) ([#118](https://github.com/stainless-code/layers/pull/118))
+- **Two components can show the same dialog.** When one of them closes it, it stays for the other. ([#99](https://github.com/stainless-code/layers/pull/99))
+- **Dialogs inside a dialog can wait in line.** `useLayerGroup` follows its options `scope` and `gcTime` in React, Preact and Lit. ([#108](https://github.com/stainless-code/layers/pull/108))
+- **A failed load can be tried again.** `upsert` loads once more in the same layer, and its promise belongs to the second try. ([#98](https://github.com/stainless-code/layers/pull/98))
+- **`update` reaches a layer that waits in line,** when none with its key is open, or by its `id`. ([#98](https://github.com/stainless-code/layers/pull/98))
+- **A dialog closed while it opens slides out to the end.** The timer of the opening no longer cuts it off. ([#98](https://github.com/stainless-code/layers/pull/98))
+- **`dismissAll` always ends,** also when a layer was closed by force while its blocker was still deciding. ([#98](https://github.com/stainless-code/layers/pull/98))
+- **Two versions of the core get along.** An app with an older one keeps working, and `isLayerCancelledError` knows errors from both. ([#121](https://github.com/stainless-code/layers/pull/121))
+- **Svelte exports every name of the core,** such as `isLayerCancelledError`. ([#110](https://github.com/stainless-code/layers/pull/110))
+- **Lit waits for an element that is outside of the page** before its `AppLayer` opens. ([#112](https://github.com/stainless-code/layers/pull/112))
+- **Solid 2 isn’t installed by accident.** Your package manager warns or stops, because Layers doesn’t work there. ([#111](https://github.com/stainless-code/layers/pull/111))
+
+## Look at this before you update
+
+- If your app installs `@stainless-code/layers` itself, update it together with the package of your framework. With an older core, everything works as it did before, without the corrections for `AppLayer`.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.2.6) |
+| React | `@stainless-code/react-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.2.6) |
+| Preact | `@stainless-code/preact-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.2.6) |
+| Vue | `@stainless-code/vue-layers` | [0.2.7](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.2.7) |
+| Svelte | `@stainless-code/svelte-layers` | [0.2.7](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.2.7) |
+| Solid | `@stainless-code/solid-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.2.6) |
+| Angular | `@stainless-code/angular-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.2.6) |
+| Lit | `@stainless-code/lit-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.2.6) |
+| Alpine | `@stainless-code/alpine-layers` | [0.2.6](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.2.6) |
+| The panel | `@stainless-code/layers-devtools` | [0.2.7](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.2.7) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.2.7](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.2.7) |

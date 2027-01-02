@@ -1,0 +1,227 @@
+---
+title: Animate opening and closing
+seo:
+  title: Animate a dialog out before it closes
+description: Let a layer fade or slide out before it goes. With CSS, with Motion, and with less motion for those who ask for it.
+search:
+  boost: 2
+  keywords: ["animation", "exit animation", "framer motion", "motion", "AnimatePresence", "transition", "fade", "slide", "starting-style", "prefers-reduced-motion", "exitingDelay", "enteringDelay"]
+related:
+  - /examples/drawer
+  - /ui/base-ui
+  - /concepts/life-of-a-layer
+  - /reference/options
+---
+
+Coming in is easy: that is CSS. Going out is harder, because the element has to stay until the animation is over. `exitingDelay` keeps it:
+
+```ts
+exitingDelay: 250,
+```
+
+After an answer, `transition` is `"exiting"`, and the layer stays on the page for 250 milliseconds. The code that asked doesn’t wait for that. It has the answer at once.
+
+The rest is CSS. Give the element the transition, and say how it looks before it comes and on its way out:
+
+```tsx
+<dialog className="panel" data-transition={transition}>
+```
+
+{/* example: animate-css/react/panel.css */}
+
+```css title="panel.css"
+.panel {
+  width: min(20rem, 100vw);
+  height: 100dvh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  transition: translate 250ms ease;
+}
+
+.panel::backdrop {
+  transition: opacity 250ms ease;
+}
+
+.panel[data-transition="exiting"] {
+  translate: 100% 0;
+}
+
+.panel[data-transition="exiting"]::backdrop {
+  opacity: 0;
+}
+
+@starting-style {
+  .panel {
+    translate: 100% 0;
+  }
+
+  .panel::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel::backdrop {
+    transition: none;
+  }
+}
+```
+
+{/* end */}
+
+`transition` is one of the values that [your component gets](/reference/call). [The drawer](/examples/drawer) is a whole program with this, in eight frameworks.
+
+## Let the animation say when it is done
+
+Then the time stands in one place only, in your CSS. Call `call.settle()` when the animation ends:
+
+{/* example: animate-css/react/App.tsx */}
+
+```tsx
+function Panel({ call, transition }: LayerComponentProps<void>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="panel"
+      data-transition={transition}
+      aria-label="Panel"
+      onTransitionEnd={(event) => {
+        if (event.target === event.currentTarget) call.settle();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end();
+      }}
+    >
+      <button onClick={() => void call.end()}>Close</button>
+    </dialog>
+  );
+}
+
+export const panel = layerOptions({
+  key: ["panel"],
+  component: Panel,
+  exitingDelay: 1000,
+});
+```
+
+{/* end */}
+
+`exitingDelay` is the limit then, in case the end never comes. That happens when somebody [asked for less motion](#less-motion) and nothing moves. So keep it a little longer than the animation, and not much.
+
+`event.target === event.currentTarget` is there because the end of a transition inside, such as the one of a button, arrives here as well.
+
+## With Motion
+
+```package-install
+npm i @stainless-code/react-layers motion
+```
+
+{/* example: animate-motion/react */}
+
+```tsx title="hello.tsx"
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { motion } from "motion/react";
+import { useLayoutEffect, useRef } from "react";
+
+function HelloDialog({ call, transition }: LayerComponentProps<void>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const isLeaving = transition === "exiting";
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <motion.dialog
+      ref={dialog}
+      aria-label="Hello"
+      initial={{ opacity: 0, y: 40 }}
+      animate={isLeaving ? { opacity: 0, y: 40 } : { opacity: 1, y: 0 }}
+      onAnimationComplete={() => {
+        if (isLeaving) call.settle();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end();
+      }}
+    >
+      <button onClick={() => void call.end()}>Close</button>
+    </motion.dialog>
+  );
+}
+
+export const hello = layerOptions({
+  key: ["hello"],
+  component: HelloDialog,
+  exitingDelay: 1000,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { MotionConfig } from "motion/react";
+
+import { hello } from "./hello";
+
+function Page() {
+  const dialog = useLayer(hello);
+  return <button onClick={() => void dialog.open()}>Say hello</button>;
+}
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <StackProvider>
+        <Page />
+        <StackOutlet />
+      </StackProvider>
+    </MotionConfig>
+  );
+}
+```
+
+{/* end */}
+
+You don’t need `AnimatePresence`. It keeps an element that React wants to take away, and here Layers keeps it. So `animate` has two states, and `onAnimationComplete` ends the layer.
+
+## On the way in
+
+`enteringDelay` is the same for the start: `transition` is `"entering"` for that time, then `"settled"`. Most animations don’t need it. It helps when something should wait until the dialog stands still, such as a chart.
+
+## Less motion
+
+Some people get dizzy from movement and say so in the settings of their computer. CSS knows it:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel::backdrop {
+    transition: none;
+  }
+}
+```
+
+Motion has `<MotionConfig reducedMotion="user">` for it, as in the example.
+
+## Good to know
+
+- **While a layer goes out, it is no longer open.** A second `open` makes a new one, and `update` doesn’t reach it.
+- **On a stack that [shows one at a time](/guides/one-at-a-time),** the next one comes after the animation.
+- **`cancelAll` doesn’t animate.** It is [for the end of everything](/guides/close-everything).

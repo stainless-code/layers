@@ -1,0 +1,143 @@
+---
+title: Layers in Preact
+seo:
+  title: Await a dialog in Preact
+description: Install Layers, open your first dialog, and find every hook and component of the package for Preact 10.19 and newer. No alias for React needed.
+sidebar:
+  label: Preact
+search:
+  boost: 2
+  keywords: ["preact", "hook", "useLayer", "preact/compat", "modal"]
+related:
+  - /examples/confirm-dialog
+  - /guides/one-at-a-time
+  - /guides/server
+  - /ui/dialog-element
+---
+
+For Preact 10.19 and newer. The package is made for Preact, so you need no alias from `react` to `preact/compat`.
+
+```package-install
+npm i @stainless-code/preact-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/preact */}
+
+```tsx title="confirm.tsx"
+import { layerOptions } from "@stainless-code/preact-layers";
+import type { LayerComponentProps } from "@stainless-code/preact-layers";
+import { useId, useLayoutEffect, useRef } from "preact/hooks";
+
+interface Question {
+  title: string;
+  action: string;
+}
+
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+```tsx title="App.tsx"
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/preact-layers";
+import { useState } from "preact/hooks";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Project />
+      <StackOutlet />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+## What each part does
+
+- **`ConfirmDialog`** draws the dialog, and `call.end(answer)` sends the answer back. Its props name both types: what it gets, and what it answers.
+- **`layerOptions`** describes the layer, and takes the types from the component.
+- **`StackProvider`** holds what is open, and **`StackOutlet`** draws it.
+- **`useLayer`** gives you `open`. The line with `await` waits until somebody answers.
+
+## All hooks and components
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `<StackProvider client={client}>`. Without `client`, it makes one |
+| Draw a stack | `<StackOutlet stack="toasts" />`. Without `stack`, it is the one named `default` |
+| Open a layer from a component | `useLayer(options)` |
+| Open a layer from any other code | [`createLayer(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack({ stack, select })`, or `useLayerState({ key })` for one kind |
+| Know what waits | [`useQueuedStack`, `useLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Open from state or a route | [`createStackHook()`](/guides/open-from-state) |
+| Draw the layers yourself | [`useStackHandles(stack)`](/guides/draw-it-yourself) |
+| Read a stack inside JSX | `<StackSubscribe selector={…}>` |
+| Get the client | `useLayerClient()` |
+
+They have the same names as in [React](/frameworks/react), and what is good to know there counts here too: write the options outside of the component, and leave `call` out of the list of an effect that starts a timer.
+
+When TypeScript says `TS7022` for a component in `memo`, write that it returns `VNode | null`. [Why it asks](/concepts/keys-and-types#when-do-the-options-name-the-types).
+
+**“Cannot read properties of undefined (reading '__H')” on a server?** Preact 10 has one copy for `require()` and one for `import`, and Layers uses the second. In CommonJS code, load Preact and its renderer with `await import("preact")` and `await import("preact-render-to-string")`. Preact 11 works with both.

@@ -1,20 +1,29 @@
 {
   "name": "@stainless-code/react-layers",
   "version": "0.3.1",
-  "description": "React adapter for @stainless-code/layers — call a layer like an async function and await its response.",
+  "description": "Open dialogs, drawers and toasts from any code and await the answer, in React.",
   "keywords": [
+    "await",
+    "confirm",
     "dialog",
     "drawer",
     "headless",
-    "layer",
+    "hooks",
     "modal",
+    "modal-manager",
     "popover",
+    "promise",
     "react",
+    "react-dialog",
+    "react-modal",
+    "react-native",
+    "sheet",
     "stack",
     "tanstack-intent",
+    "toast",
     "typescript"
   ],
-  "homepage": "https://stainless-code.com/layers/adapters/react",
+  "homepage": "https://stainless-code.com/layers/frameworks/react",
   "bugs": {
     "url": "https://github.com/stainless-code/layers/issues"
   },

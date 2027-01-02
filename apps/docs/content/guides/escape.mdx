@@ -1,0 +1,111 @@
+---
+title: Escape in stacked dialogs
+seo:
+  title: Escape closes all stacked dialogs at once
+description: Somebody holds Escape a moment too long, and every open dialog is gone. A few lines that let one press close one dialog, in any framework.
+search:
+  boost: 2
+  keywords: ["escape", "esc key", "keydown", "event.repeat", "isComposing", "ime", "japanese", "chinese", "nested modal", "stacked modals", "closes both dialogs", "cancel event"]
+related:
+  - /guides/one-inside-another
+  - /ui/dialog-element
+  - /guides/ask-before-closing
+  - /ui
+---
+
+One dialog lies on another, and somebody presses Escape. The one on top should close, and only that one. Two things get in the way:
+
+- **A key that is held down repeats.** The first press closes the dialog on top. The next one comes a moment later and closes the dialog below.
+- **Escape can belong to a word.** Whoever types Japanese or Chinese puts a word together first, and Escape takes it back. The dialog should stay.
+
+A keyboard event tells you both: `event.repeat` and `event.isComposing`.
+
+## With the dialog element
+
+The browser’s `<dialog>` closes the next one, too, when the key is held down. Its `cancel` event doesn’t say that the key repeats, so stop the key before the dialog hears of it. Once for your whole app:
+
+{/* example: escape/react/escape.ts */}
+
+```ts title="escape.ts"
+// Import this once, in the file that starts your app in the browser.
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key !== "Escape") return;
+    if (!event.repeat && !event.isComposing) return;
+    // Held down, or part of a word that somebody is typing: close nothing.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  },
+  { capture: true },
+);
+```
+
+{/* end */}
+
+It needs no framework. With server rendering, import it only in the browser.
+
+## With a dialog of your own
+
+If you listen for Escape yourself, look at both values there:
+
+{/* example: escape/react/OwnDialog.tsx */}
+
+```tsx title="OwnDialog.tsx"
+import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
+
+interface OwnDialogProps {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function OwnDialog({ title, onClose, children }: OwnDialogProps) {
+  const dialog = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    return () => opener?.focus();
+  }, []);
+
+  return (
+    <div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        // The dialog below must not hear it, too.
+        event.stopPropagation();
+        if (event.repeat || event.nativeEvent.isComposing) return;
+        onClose();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+```
+
+{/* end */}
+
+Use it as `<OwnDialog title="Settings" onClose={() => void call.end()}>`. Listen on the dialog and not on the page: on the page, every open dialog hears the same press.
+
+## With a UI library
+
+| Library | Escape held down |
+| --- | --- |
+| [React Aria](/ui/react-aria) | Closes one |
+| [Base UI](/ui/base-ui), [Radix](/ui/radix), [UI SDK](/ui/ui-sdk) | Closes the next one, too. The lines for the whole app stop that |
+
+Tested with the versions in the examples of these pages.
+
+## Good to know
+
+- **Layers doesn’t listen to the keyboard.** Your dialog does, and calls `call.end`.
+- **Let go and press again** closes the next dialog, as people expect.
+- **A [blocker](/guides/ask-before-closing) is asked for each dialog.** It doesn’t replace these lines: a dialog without one would still close.

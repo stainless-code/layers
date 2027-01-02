@@ -1,0 +1,53 @@
+---
+title: How Layers fits together
+description: A client holds stacks, a stack holds layers, and an outlet draws them. What each one knows, and where your code begins.
+sidebar:
+  label: How it fits together
+search:
+  boost: 2
+  keywords: ["overview", "architecture", "how it works", "stack", "client", "outlet", "diagram", "LayerClient"]
+related:
+  - /concepts/life-of-a-layer
+  - /reference/words
+  - /guides/open-from-anywhere
+  - /frameworks/your-own
+---
+
+```text
+your code                    Layers                      your component
+
+await dialog.open(…)  ──▶  client                 ┌──▶  draws payload
+        ▲                   ├─ stack "default"  ──┤
+        │                   │    ├─ layer         └──▶  call.end(answer)
+        │                   │    └─ layer                     │
+        │                   └─ stack "toasts"                 │
+        └───────────────────────── the answer ────────────────┘
+```
+
+| Part | What it knows | You meet it as |
+| --- | --- | --- |
+| **Client** | Every stack of your app | [`LayerClient`](/reference/client), or the provider that makes one |
+| **Stack** | Which layers are open, in which order, and which wait | A name in the options, such as `stack: "toasts"` |
+| **Layer** | What it was given, how far it is, and who waits for it | What your component receives |
+| **Outlet** | Which stack it draws | `<StackOutlet stack="toasts" />` |
+| **Handle** | One kind of layer and its client | [`useLayer(options)`](/reference/client) |
+
+## What happens with one call
+
+1. `dialog.open(payload)` makes a layer, puts it on its stack, and returns a promise.
+2. The stack tells everybody who listens. The outlet is one of them, and draws your component.
+3. Somebody clicks, and your component calls `call.end(answer)`.
+4. The promise gets the answer, and your code goes on.
+5. The layer leaves the stack, at once or [after its animation](/guides/animate), and the outlet takes your component away.
+
+The core does all of this without a page. That is why [a test](/guides/test) can answer without a browser, and why eight frameworks behave in the same way.
+
+## Several stacks
+
+A stack is a pile of its own. Dialogs and toasts don’t belong together: a toast shouldn’t wait for a dialog, and “close all toasts” shouldn’t touch your dialogs. So give each of them a name, and put an outlet where it should appear.
+
+You don’t create a stack. It is there as soon as somebody uses its name. Options for a stack, such as [one at a time](/guides/one-at-a-time), stand in the client.
+
+## Where your code begins
+
+Layers never looks at the page. It doesn’t know what a dialog is, only that something is open and that somebody waits. Everything that people see, hear and press comes from [your component](/ui).

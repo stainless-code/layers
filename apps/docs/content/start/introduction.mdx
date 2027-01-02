@@ -1,0 +1,102 @@
+---
+title: What Layers is
+seo:
+  title: What is Layers? Dialogs you can await
+description: Layers opens dialogs, drawers and toasts from any line of your code and brings the answer back to that line. What it does, and what you choose.
+sidebar:
+  label: What Layers is
+search:
+  boost: 3
+  keywords: ["about", "what is layers", "overview", "introduction", "headless", "modal manager", "dialog manager", "popup", "licence"]
+---
+
+Someone clicks **Delete**. Your function has to stop, ask, and go on only after a yes. Usually that becomes a flag, a dialog that listens to it, and a callback that carries on somewhere else.
+
+With Layers it stays one line:
+
+```ts
+const ok = await confirm.open({ title: "Delete this project?" });
+```
+
+The dialog opens, somebody answers, and the next line has the answer. It works from a button, a store, a route or a request, because this line needs no component around it.
+
+A **layer** is anything that comes and goes on top of your page: a dialog, a drawer, a toast, a running upload. Such a thing belongs to no single component. So a line of code opens it, and then the line goes on, waits for the answer, or keeps changing what is open. Layers keeps track of what is open, what waits, and who gets which answer. Your components draw it.
+
+## What it knows, and what it doesn’t
+
+- **Your design, your components.** Layers is headless and brings no styles. Draw with Base UI, React Aria, Radix, UI SDK or your own components. Change the look while it’s open, and your code doesn’t notice: [one question with five looks](/cases#faces).
+- **Any code can answer.** The dialog, another file or a test can [answer, change or close](/guides/open-from-anywhere) what is open.
+- **Closing is an answer.** What you close it with goes to the line that waits. It gets [an error](/guides/errors) instead when you [cancel it](/guides/close-everything), when the dialog around it closes, or when its data doesn’t load or doesn’t fit.
+- **It has no clock.** A [toast](/examples/toast) that goes by itself brings its own timer.
+- **A reload clears everything.** What is open lives in memory. To bring something back, [open it from your state](/guides/open-from-state).
+
+## You choose three things
+
+| You choose | For example | Find yours |
+| --- | --- | --- |
+| **What you show** | A question, a form, a drawer, a menu, a toast, progress, several steps | [Pick an example](/examples) |
+| **Your framework** | React, Vue, Svelte, Solid, Angular, Preact, Lit, Alpine or none | [Find your framework](/frameworks) |
+| **What you draw it with** | The dialog element of the browser, Base UI, React Aria, Radix, UI SDK, or your own markup | [See how they meet](/ui) |
+
+Each of the first goes with each of the others. Change one later, and the other two stay as they are. [Why Layers is made like this](/concepts/principles).
+
+## What it looks like
+
+A layer is a component that says what it gets and what it answers. It answers with `call.end`:
+
+```tsx
+function ConfirmDialog({
+  call,
+  payload,
+}: LayerComponentProps<{ title: string }, boolean>) {
+  return (
+    <dialog open>
+      <h2>{payload.title}</h2>
+      <button onClick={() => call.end(false)}>Keep it</button>
+      <button onClick={() => call.end(true)}>Delete</button>
+    </dialog>
+  );
+}
+
+export const confirm = layerOptions({
+  key: ["confirm"],
+  component: ConfirmDialog,
+});
+```
+
+The attribute `open` keeps this short. In your app, `showModal()` also takes care of the focus and of Escape: see [the dialog element](/ui/dialog-element).
+
+Your editor knows both ends: a missing title is an error where you ask, a wrong answer is an error in the dialog.
+
+## What else it takes care of
+
+- [Three questions at once](/guides/one-at-a-time): show one, keep the others in line
+- [Unsaved work](/guides/ask-before-closing): ask before Escape or a button closes the dialog
+- [Data that has to load first](/guides/load-data), with an error and a second try
+- [Staying open while saving](/guides/save-before-closing), and closing when it worked
+- [A dialog inside a dialog](/guides/one-inside-another): when the outer one goes, the inner one goes
+- [Changing what is already open](/guides/change-what-is-open), such as the progress of an upload
+- [Sliding out before it goes](/guides/animate), while your code goes on
+- [Closing everything](/guides/close-everything), for example at logout
+
+## What stays yours
+
+Markup, look, focus, keyboard and what a screen reader says. Layers draws nothing. The [dialog element of the browser](/ui/dialog-element) does most of this for you, and so does a [UI library](/ui).
+
+## What it costs
+
+No money: Layers is open source under the MIT licence, also for use at work.
+
+In your bundle, everything for one confirm dialog in React is **6.5 kB**, minified and compressed. All of the core is 6.1 kB, and all of the package for React 1.9 kB on top. The core has no dependencies.
+
+## When you don’t need it
+
+Your app has a handful of dialogs, and each one opens from its own button? Then `useState`, or what your framework has for it, is enough. Layers is worth it when one of these is true:
+
+- Code outside of a component has to ask.
+- Several dialogs can be open, or have to wait for each other.
+- Nobody may lose a half-written text.
+
+You solve this in another way today? [See what differs](/compare). What comes next is on the [roadmap](/roadmap).
+
+Next: [your first dialog](/start/quickstart).

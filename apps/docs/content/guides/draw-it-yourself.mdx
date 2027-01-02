@@ -1,0 +1,122 @@
+---
+title: Draw the layers yourself
+seo:
+  title: Render the list of open dialogs yourself
+description: Leave out the ready-made outlet and draw the list of layers as you like, for example only the newest three toasts.
+search:
+  boost: 2
+  keywords: ["headless", "useStackHandles", "custom outlet", "render", "custom renderer", "toast limit", "max toasts", "getCall", "portal", "overlay"]
+related:
+  - /examples/toast
+  - /frameworks/your-own
+  - /reference/call
+  - /guides/one-at-a-time
+---
+
+`StackOutlet` draws every open layer, one after another. Sometimes you want more say: only the newest three toasts, or a line between them. Then take the list and draw it:
+
+```ts
+const { states, getCall } = useStackHandles("notes");
+```
+
+`states` is what is open, from the bottom to the top. `getCall(state)` gives you the `call` of a layer, to answer and to close.
+
+<Live example="draw-it-yourself" text="Add five notes. The three newest are there, with a number for the others. Close one, and an older one comes back." />
+
+## The whole program
+
+This is for React. Preact, Vue, Solid, Angular and Lit have `useStackHandles` too. In Svelte, [you draw the list anyway](/frameworks/svelte), and in Alpine it is `x-data="layerStack('notes')"`.
+
+```package-install
+npm i @stainless-code/react-layers
+```
+
+{/* example: draw-it-yourself/react */}
+
+```tsx title="notes.tsx"
+import { layerOptions, useStackHandles } from "@stainless-code/react-layers";
+import type { LayerState } from "@stainless-code/react-layers";
+
+export const note = layerOptions<{ text: string }>({
+  stack: "notes",
+  key: ["note"],
+});
+
+/** Shows the three newest notes, and says how many are behind them. */
+export function Notes() {
+  const { states, getCall } = useStackHandles("notes");
+  const notes = states as LayerState<{ text: string }>[];
+  const older = Math.max(0, notes.length - 3);
+
+  return (
+    <div className="toasts" aria-live="polite">
+      {older > 0 && <p>{older} more</p>}
+      {notes.slice(-3).map((state) => (
+        <div className="toast" key={state.id}>
+          {state.payload.text}
+          <button onClick={() => void getCall(state).end(undefined)}>
+            Close
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+```tsx title="App.tsx"
+import { StackProvider, useLayer } from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { note, Notes } from "./notes";
+
+function Page() {
+  const { open } = useLayer(note);
+  const [count, setCount] = useState(1);
+
+  return (
+    <button
+      onClick={() => {
+        void open({ text: `Note ${count}` });
+        setCount(count + 1);
+      }}
+    >
+      New note
+    </button>
+  );
+}
+
+export default function App() {
+  return (
+    <StackProvider>
+      <Page />
+      <Notes />
+    </StackProvider>
+  );
+}
+```
+
+{/* end */}
+
+The options have no `component` here, because `Notes` knows what a note looks like.
+
+## Three rules
+
+1. **Use `state.id` as the key.** With the number in the list, the next note would get the state of the one that has just gone.
+2. **Draw it until it is out of the list.** While a layer [slides out](/guides/animate), it is still there, with `transition` at `"exiting"`.
+3. **One place for each stack.** With an outlet and a list of your own, everything is drawn twice.
+
+## What is in a state
+
+`payload`, `data`, `error`, `phase`, `transition`, and where the layer stands: `index` counts from 0, and `stackSize` is how many there are. So `state.index === state.stackSize - 1` is the one on top. [Everything a layer receives](/reference/call).
+
+## Around the outlet
+
+Often the outlet can stay, and only what is around it should know what is open:
+
+```tsx
+const isOpen = useStack({ select: (layers) => layers.length > 0 });
+return <div inert={isOpen}>…</div>;
+```
+
+`select` picks what you need, and your component draws again only when that changes.

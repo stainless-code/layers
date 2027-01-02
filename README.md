@@ -4,108 +4,170 @@
   <img src="https://stainless-code.com/layers/icon.svg" alt="Layers" height="48" />
 </p>
 
-Modals are just async functions you forgot to `await`.
+**Open a dialog, drawer or toast from any line of your code and await the answer.**
 
-Headless layer/stack manager — modals, dialogs, drawers, popovers, toasts are **layers in named stacks**. Open any layer from anywhere and `await` a typed result. A zero-dependency core plus React, Preact, Solid, Angular, Vue, Lit, Alpine, and Svelte adapters. State coordination, not UI ownership: Layers owns ordering, keys, transitions, blockers, and the `await client.open(...)` contract; you own rendering, focus, portals, and a11y.
+```ts
+const ok = await confirm.open({ title: "Delete this project?" });
+```
+
+The dialog opens, somebody answers, and the next line has the answer. It works from a button, a store, a route or a request.
+
+Layers keeps track of what is open, what waits, and who gets which answer. Your components draw it: with the `<dialog>` element of the browser, with your UI library, or with your own markup.
+
+**[Read the docs](https://stainless-code.com/layers)** · [Your first dialog](https://stainless-code.com/layers/start/quickstart) · [Examples](https://stainless-code.com/layers/examples) · [Compare](https://stainless-code.com/layers/compare) · [Roadmap](https://stainless-code.com/layers/roadmap)
 
 [![core bundle size](https://deno.bundlejs.com/?q=@stainless-code/layers&badge=detailed)](https://bundlejs.com/?q=@stainless-code/layers)
 
-> Experimental — the API may change between minor releases. Pin your version. ([Stability & versioning](https://stainless-code.com/layers/concepts/stability))
+## Install
 
-Full docs: [stainless-code.com/layers](https://stainless-code.com/layers).
+Take the package of your framework. It contains the core, so it is the only one you need:
 
-## Packages
+```sh
+npm i @stainless-code/react-layers
+```
 
-| Package                                                            | Peer                                                                | Install                                            |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------- |
-| [`@stainless-code/layers`](packages/core)                          | —                                                                   | `bun add @stainless-code/layers`                   |
-| [`@stainless-code/react-layers`](packages/react)                   | `react`                                                             | `bun add @stainless-code/react-layers`             |
-| [`@stainless-code/preact-layers`](packages/preact)                 | `preact`                                                            | `bun add @stainless-code/preact-layers`            |
-| [`@stainless-code/solid-layers`](packages/solid)                   | `solid-js`                                                          | `bun add @stainless-code/solid-layers`             |
-| [`@stainless-code/angular-layers`](packages/angular)               | `@angular/core`                                                     | `bun add @stainless-code/angular-layers`           |
-| [`@stainless-code/vue-layers`](packages/vue)                       | `vue`                                                               | `bun add @stainless-code/vue-layers`               |
-| [`@stainless-code/lit-layers`](packages/lit)                       | `lit`, `@lit/context`                                               | `bun add @stainless-code/lit-layers`               |
-| [`@stainless-code/alpine-layers`](packages/alpine)                 | `alpinejs`                                                          | `bun add @stainless-code/alpine-layers`            |
-| [`@stainless-code/svelte-layers`](packages/svelte)                 | `svelte`                                                            | `bun add @stainless-code/svelte-layers`            |
-| [`@stainless-code/layers-devtools`](packages/devtools)             | — (Solid panel)                                                     | `bun add -d @stainless-code/layers-devtools`       |
-| [`@stainless-code/react-layers-devtools`](packages/react-devtools) | `react`, `@stainless-code/react-layers`, `@tanstack/react-devtools` | `bun add -d @stainless-code/react-layers-devtools` |
+| For                                                 | Package                                                                                                                    | How it works there                                                           |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| React 18 and 19                                     | [`@stainless-code/react-layers`](packages/react)                                                                           | [Layers in React](https://stainless-code.com/layers/frameworks/react)        |
+| Vue 3.3 and newer                                   | [`@stainless-code/vue-layers`](packages/vue)                                                                               | [Layers in Vue](https://stainless-code.com/layers/frameworks/vue)            |
+| Svelte 5.7 and newer, or Svelte 3 and 4 with stores | [`@stainless-code/svelte-layers`](packages/svelte)                                                                         | [Layers in Svelte](https://stainless-code.com/layers/frameworks/svelte)      |
+| Solid 1.6 and newer 1.x                             | [`@stainless-code/solid-layers`](packages/solid)                                                                           | [Layers in Solid](https://stainless-code.com/layers/frameworks/solid)        |
+| Angular 17 and newer                                | [`@stainless-code/angular-layers`](packages/angular)                                                                       | [Layers in Angular](https://stainless-code.com/layers/frameworks/angular)    |
+| Preact 10.19 and newer                              | [`@stainless-code/preact-layers`](packages/preact)                                                                         | [Layers in Preact](https://stainless-code.com/layers/frameworks/preact)      |
+| Lit 3.2 and newer                                   | [`@stainless-code/lit-layers`](packages/lit)                                                                               | [Layers in Lit](https://stainless-code.com/layers/frameworks/lit)            |
+| Alpine 3.13 and newer                               | [`@stainless-code/alpine-layers`](packages/alpine)                                                                         | [Layers in Alpine](https://stainless-code.com/layers/frameworks/alpine)      |
+| No framework, or your own                           | [`@stainless-code/layers`](packages/core)                                                                                  | [Without a framework](https://stainless-code.com/layers/frameworks/your-own) |
+| Seeing what is open                                 | [`@stainless-code/react-layers-devtools`](packages/react-devtools), [`@stainless-code/layers-devtools`](packages/devtools) | [The panel](https://stainless-code.com/layers/guides/inspect)                |
 
-Install only the adapter for your framework — it pulls the core in transitively and re-exports it, so adapter APIs (`StackProvider`, `useStack`, …) and core APIs (`LayerClient`, `layerOptions`, …) both come from the one package. Each adapter lists its framework as a required peer. Svelte ships two entries: `@stainless-code/svelte-layers` (runes, 5.7+) and `@stainless-code/svelte-layers/store` (stores, 3+). Devtools packages are optional; see [Devtools](https://stainless-code.com/layers/guides/devtools).
+## A confirm dialog in React
 
-## Taste (React)
+<!-- example: confirm-dialog/react -->
+
+`confirm.tsx`:
 
 ```tsx
-import {
-  layerOptions,
-  StackProvider,
-  StackOutlet,
-  useLayer,
-  type LayerComponentProps,
-} from "@stainless-code/react-layers";
+import { layerOptions } from "@stainless-code/react-layers";
+import type { LayerComponentProps } from "@stainless-code/react-layers";
+import { useId, useLayoutEffect, useRef } from "react";
 
-type ConfirmPayload = { title: string };
-type ConfirmResponse = boolean;
+interface Question {
+  title: string;
+  action: string;
+}
 
 function ConfirmDialog({
   call,
   payload,
-}: LayerComponentProps<ConfirmPayload, ConfirmResponse>) {
+}: LayerComponentProps<Question, boolean>) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
   return (
-    <div role="dialog">
-      <h2>{payload.title}</h2>
-      <button onClick={() => void call.end(true)}>Yes</button>
-      <button onClick={() => void call.end(false)}>No</button>
-    </div>
+    <dialog
+      ref={dialog}
+      aria-labelledby={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        void call.end(false);
+      }}
+    >
+      <h2 id={title}>{payload.title}</h2>
+      <button onClick={() => void call.end(false)}>Keep it</button>
+      <button onClick={() => void call.end(true)}>{payload.action}</button>
+    </dialog>
   );
 }
 
-const confirm = layerOptions<ConfirmPayload, ConfirmResponse>({
-  stack: "confirm",
-  key: ["confirm", "remove"],
+export const confirm = layerOptions({
+  key: ["confirm"],
   component: ConfirmDialog,
 });
+```
 
-function App() {
+`App.tsx`:
+
+```tsx
+import {
+  StackOutlet,
+  StackProvider,
+  useLayer,
+} from "@stainless-code/react-layers";
+import { useState } from "react";
+
+import { confirm } from "./confirm";
+
+function Project() {
+  const dialog = useLayer(confirm);
+  const [status, setStatus] = useState("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    setStatus(ok ? "The project is deleted." : "You kept the project.");
+  }
+
+  return (
+    <>
+      <button onClick={remove}>Delete project</button>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+export default function App() {
   return (
     <StackProvider>
-      <StackOutlet stack="confirm" />
+      <Project />
+      <StackOutlet />
     </StackProvider>
   );
 }
-
-function useRemove() {
-  const c = useLayer(confirm);
-  return async () => {
-    const ok = await c.open({ title: "Remove?" });
-    //    ^? boolean
-  };
-}
 ```
 
-## Docs
+<!-- end -->
 
-- [Getting started](https://stainless-code.com/layers/guides/getting-started)
-- [When to use Layers](https://stainless-code.com/layers/concepts/when-to-use)
-- [Concepts](https://stainless-code.com/layers/concepts)
-- [Adapters](https://stainless-code.com/layers/adapters)
-- [Reference](https://stainless-code.com/layers/reference)
-- [Changelog](https://stainless-code.com/layers/changelog)
+The same [in eight frameworks](https://stainless-code.com/layers/examples/confirm-dialog).
 
-## Concepts
+## What else it takes care of
 
-- **`useLayer(options)`** — wired handle (drive + observe). **`useLayerState`** / **`useLayerQueuedState`** / **`useQueuedStack`** — observe-only. Core **`createLayer(options, client)`** for headless callers. See [Concepts](https://stainless-code.com/layers/concepts).
+<!-- page: start/introduction#what-else-it-takes-care-of -->
 
-## Develop
+- [Three questions at once](https://stainless-code.com/layers/guides/one-at-a-time): show one, keep the others in line
+- [Unsaved work](https://stainless-code.com/layers/guides/ask-before-closing): ask before Escape or a button closes the dialog
+- [Data that has to load first](https://stainless-code.com/layers/guides/load-data), with an error and a second try
+- [Staying open while saving](https://stainless-code.com/layers/guides/save-before-closing), and closing when it worked
+- [A dialog inside a dialog](https://stainless-code.com/layers/guides/one-inside-another): when the outer one goes, the inner one goes
+- [Changing what is already open](https://stainless-code.com/layers/guides/change-what-is-open), such as the progress of an upload
+- [Sliding out before it goes](https://stainless-code.com/layers/guides/animate), while your code goes on
+- [Closing everything](https://stainless-code.com/layers/guides/close-everything), for example at logout
 
-This is a [bun workspaces](https://bun.sh/docs/install/workspaces) monorepo; root scripts fan out across packages with `bun run --filter '*' <script>`.
+<!-- end -->
 
-```bash
+## For coding agents
+
+Each package has a skill in `skills/`, and every page of the site is there as Markdown: [llms.txt](https://stainless-code.com/layers/llms.txt).
+
+## Before version 1.0
+
+A patch fixes something and breaks nothing on purpose. A minor version can change a name or a behaviour, and the [changelog](https://stainless-code.com/layers/changelog) says what to look at. [What to expect](https://stainless-code.com/layers/concepts/principles#before-version-10).
+
+## Work on Layers
+
+This repository uses [Bun workspaces](https://bun.sh/docs/install/workspaces):
+
+```sh
 bun install
-bun run check          # build (core-first) + format + lint + test + test:dom + typecheck
+bun run check # build, format, lint, tests and types
 ```
 
-See [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md) to contribute and [`AGENTS.md`](AGENTS.md) for agent instructions.
+[CONTRIBUTING.md](.github/CONTRIBUTING.md) says how to contribute, [AGENTS.md](AGENTS.md) what coding agents need to know.
 
-## License
-
-MIT.
+MIT licence.

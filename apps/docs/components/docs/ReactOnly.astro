@@ -1,0 +1,48 @@
+---
+/**
+ * One sentence above a program that is there for React only: what is the same elsewhere,
+ * and the page of the framework that this reader has chosen before.
+ */
+import { contentHref } from "blume/components/content/base-href.ts";
+
+import { product } from "../../product.ts";
+
+interface Props {
+  /** What the program is about, and that it is the same: "`call.update` is the same". */
+  same: string;
+}
+
+const { same } = Astro.props;
+const html = same.replaceAll(/`([^`]+)`/gu, "<code>$1</code>");
+---
+
+<p>
+  This program is in React. <Fragment set:html={html} /> in every framework.{" "}
+  <a data-frameworks={contentHref("/frameworks")} href={contentHref("/frameworks")}
+    >{product.name} in your framework</a
+  > shows how a dialog looks there.
+</p>
+
+<script>
+  import { VIEW_STORAGE_KEY } from "blume/components/content/view-switcher.ts";
+
+  import { product } from "../../product.ts";
+
+  document.addEventListener("astro:page-load", () => {
+    let name: string | null = null;
+    try {
+      name = localStorage.getItem(VIEW_STORAGE_KEY);
+    } catch {
+      // Without storage, the link leads to all of them.
+    }
+    if (!name || !(product.frameworks as readonly string[]).includes(name)) {
+      return;
+    }
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      "[data-frameworks]",
+    )) {
+      link.href = `${link.dataset.frameworks}/${name.toLowerCase()}`;
+      link.textContent = `${product.name} in ${name}`;
+    }
+  });
+</script>

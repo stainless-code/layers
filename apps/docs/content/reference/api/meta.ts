@@ -6,12 +6,14 @@ export default defineMeta({
   pages: [
     "core",
     "react",
-    "preact",
-    "solid",
-    "angular",
     "vue",
     "svelte",
     "svelte-store",
-    "core-Namespace-StandardSchemaV1",
+    "solid",
+    "angular",
+    "preact",
+    "lit",
+    "alpine",
+    "standard-schema",
   ],
 });

@@ -1,0 +1,11 @@
+{
+  "files": [
+    "ConfirmDialog.vue",
+    "confirm.ts",
+    "SettingsDrawer.vue",
+    "settings.ts",
+    "Project.vue",
+    "App.vue",
+    "styles.css"
+  ]
+}

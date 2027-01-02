@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="logo-svg" aria-hidden="true">
-  <rect x="2" y="17" width="20" height="3.5" rx="1" fill="currentColor" opacity="0.3"/>
-  <rect x="3" y="12" width="18" height="3.5" rx="1" fill="currentColor" opacity="0.45"/>
-  <rect class="logo-active" x="5" y="7" width="16" height="3.5" rx="1" fill="#0d9488"/>
-  <rect class="logo-top" x="4" y="2" width="14" height="3.5" rx="1" fill="currentColor" opacity="0.55"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 40 40" class="logo-svg" aria-hidden="true"><path fill="currentColor" d="M6 4.9Q6 4 6.9 4L18.1 4Q19 4 19 4.9L19 15.1Q19 16 18.1 16L6.9 16Q6 16 6 15.1ZM6 18.9Q6 18 6.9 18L18.1 18Q19 18 19 18.9L19 29.1Q19 30 18.1 30L6.9 30Q6 30 6 29.1Z"/><path fill="#0fa389" d="M6 32.9Q6 32 6.9 32L41.1 32Q42 32 42 32.9L42 43.1Q42 44 41.1 44L6.9 44Q6 44 6 43.1Z"/></svg>

@@ -1,0 +1,226 @@
+---
+title: Layers in Svelte
+seo:
+  title: Await a dialog in Svelte 5
+description: Install Layers, open your first dialog with runes in Svelte 5, find every function of the package, and use stores in Svelte 3 and 4.
+sidebar:
+  label: Svelte
+search:
+  boost: 2
+  keywords: ["svelte", "sveltekit", "runes", "stores", "createLayer", "modal", "svelte 4", "svelte 3"]
+related:
+  - /examples/confirm-dialog
+  - /guides/open-from-anywhere
+  - /guides/server
+  - /ui/dialog-element
+---
+
+For Svelte 5.7 and newer. [Svelte 3 and 4](#svelte-3-and-4) have an import of their own.
+
+```package-install
+npm i @stainless-code/svelte-layers
+```
+
+## A confirm dialog
+
+{/* example: confirm-dialog/svelte */}
+
+```svelte title="ConfirmDialog.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import type { Question } from "./confirm";
+
+  let {
+    call,
+    payload,
+  }: { call: LayerCallContext<Question, boolean>; payload: Question } =
+    $props();
+
+  const title = $props.id();
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return () => opener?.focus();
+  }
+
+  function cancel(event: Event) {
+    event.preventDefault();
+    void call.end(false);
+  }
+</script>
+
+<dialog {@attach modal} aria-labelledby={title} oncancel={cancel}>
+  <h2 id={title}>{payload.title}</h2>
+  <button onclick={() => call.end(false)}>Keep it</button>
+  <button onclick={() => call.end(true)}>{payload.action}</button>
+</dialog>
+```
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/svelte-layers";
+
+export interface Question {
+  title: string;
+  action: string;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import { createLayer, setLayerClient, useStack } from "@stainless-code/svelte-layers";
+  import type { LayerCallContext } from "@stainless-code/svelte-layers";
+
+  import { confirm } from "./confirm";
+  import type { Question } from "./confirm";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+
+  setLayerClient();
+  const layers = useStack();
+  const dialog = createLayer(confirm);
+  let status = $state("The project is here.");
+
+  async function remove() {
+    const ok = await dialog.open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    status = ok ? "The project is deleted." : "You kept the project.";
+  }
+</script>
+
+<button onclick={remove}>Delete project</button>
+<p role="status">{status}</p>
+
+{#each layers.current as layer (layer.id)}
+  {@const call = layers.callFor(layer)}
+  {#if call}
+    <ConfirmDialog
+      call={call as LayerCallContext<Question, boolean>}
+      payload={layer.payload as Question}
+    />
+  {/if}
+{/each}
+```
+
+{/* end */}
+
+`{@attach modal}` needs Svelte 5.29. Before that, use an action: `use:modal`, and return `{ destroy }` from it.
+
+## What each file does
+
+- **`confirm.ts`** describes the layer: the first type is what it gets, the second is what it answers. In Svelte, the options name them, because you draw the component yourself and the options don’t know it.
+- **`ConfirmDialog.svelte`** draws it, and `call.end(answer)` sends the answer back.
+- **`App.svelte`** holds what is open, asks, and draws. There is no outlet: you write the `{#each}` yourself.
+
+With several kinds of dialogs, give each kind a stack of its own, or choose the component by the first part of `layer.key`:
+
+```svelte
+{#if layer.key[0] === "confirm"}
+```
+
+Keep the id in the `{#each}`. Without it, Svelte reuses the dialog of the layer that has just gone.
+
+## All functions
+
+| You want to | Use |
+| --- | --- |
+| Hold what is open | `setLayerClient(client)`. Without `client`, it makes one |
+| Draw a stack | `useStack({ stack })`, with `.current` and `.callFor(layer)` |
+| Open a layer from a component | `createLayer(options)` |
+| Open a layer from any other code | [`createLayerHandle(options, client)`](/guides/open-from-anywhere) |
+| Know what is open | `useStack({ stack, select })`, or `createLayerState({ key })` for one kind |
+| Know what waits | [`createQueuedStack`, `createLayerQueuedState`](/guides/one-at-a-time) |
+| Stay open while saving | [`useMutationFlow(call)`](/guides/save-before-closing) |
+| Open a dialog inside a dialog | [`useLayerGroup(call)`](/guides/one-inside-another) |
+| Get the client | `useLayerClient()` |
+
+`createLayer` gives you `state`, `queued` and `top` beside `open`. Read them in the markup, in `$derived` or in `$effect`, and Svelte follows them: `dialog.top` is the dialog on top, or `null`. Don’t take them apart with `{ top }`, or Svelte loses track.
+
+## Svelte 3 and 4
+
+Import from `@stainless-code/svelte-layers/store`. The functions have the same names and return stores, so you read them with `$`. For the markup there is `callFor(client, stack, layer)`.
+
+{/* example: confirm-dialog/svelte-store */}
+
+```svelte title="ConfirmDialog.svelte"
+<script lang="ts">
+  import type { LayerCallContext } from "@stainless-code/svelte-layers/store";
+
+  import type { Question } from "./confirm";
+
+  export let call: LayerCallContext<Question, boolean>;
+  export let payload: Question;
+
+  function modal(dialog: HTMLDialogElement) {
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.showModal();
+    return { destroy: () => opener?.focus() };
+  }
+</script>
+
+<dialog
+  use:modal
+  aria-label={payload.title}
+  on:cancel|preventDefault={() => call.end(false)}
+>
+  <h2>{payload.title}</h2>
+  <button on:click={() => call.end(false)}>Keep it</button>
+  <button on:click={() => call.end(true)}>{payload.action}</button>
+</dialog>
+```
+
+```ts title="confirm.ts"
+import { layerOptions } from "@stainless-code/svelte-layers/store";
+
+export interface Question {
+  title: string;
+  action: string;
+}
+
+export const confirm = layerOptions<Question, boolean>({
+  key: ["confirm"],
+});
+```
+
+```svelte title="App.svelte"
+<script lang="ts">
+  import { callFor, createLayer, setLayerClient } from "@stainless-code/svelte-layers/store";
+  import type { LayerCallContext, LayerState } from "@stainless-code/svelte-layers/store";
+
+  import { confirm } from "./confirm";
+  import type { Question } from "./confirm";
+  import ConfirmDialog from "./ConfirmDialog.svelte";
+
+  const client = setLayerClient();
+  const { open, state: layers } = createLayer(confirm);
+  let status = "The project is here.";
+
+  const callOf = (layer: LayerState<Question, boolean>) =>
+    callFor(client, "default", layer as LayerState) as LayerCallContext<Question, boolean>;
+
+  async function remove() {
+    const ok = await open({
+      title: "Delete this project?",
+      action: "Delete",
+    });
+    status = ok ? "The project is deleted." : "You kept the project.";
+  }
+</script>
+
+<button on:click={remove}>Delete project</button>
+<p role="status">{status}</p>
+
+{#each $layers as layer (layer.id)}
+  <ConfirmDialog call={callOf(layer)} payload={layer.payload} />
+{/each}
+```
+
+{/* end */}
+
+This import works in Svelte 5 too. Use one of the two in an app, not both: each has a client of its own.

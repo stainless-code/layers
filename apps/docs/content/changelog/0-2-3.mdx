@@ -1,0 +1,42 @@
+---
+title: Layers 0.2.3
+seo:
+  title: Layers 0.2.3, what changed
+description: "Cancelling a layer gives the waiting code an error of its own, a failed load holds the line, and wrong keys are noticed at once."
+type: changelog
+slug: changelog/0-2-3
+date: 2026-07-19
+changelog:
+  version: 0.2.3
+---
+
+## New
+
+- **`cancelAll` and `LayerCancelledError`** for a layer without an answer. A layer that goes away without an answer, for example with the dialog around it, rejects instead of answering `undefined`. ([#30](https://github.com/stainless-code/layers/pull/30))
+- **The option `onLoadError`** decides what a failed load does to those who wait. ([#27](https://github.com/stainless-code/layers/pull/27))
+
+## Fixed
+
+- **A failed load holds the line.** Before, the next layer could appear beside it. ([#27](https://github.com/stainless-code/layers/pull/27))
+- **A key with a date, a function or `undefined`** throws a `LayerKeyError`. Before, two different keys could count as the same. ([#29](https://github.com/stainless-code/layers/pull/29))
+
+## Look at this before you update
+
+- Code that waits for a dialog inside of another one gets an error when the outer one closes. [Catch it](/guides/errors) where that can happen.
+- To let the next one in after a failed load, set `onLoadError: "advance"`.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.2.3) |
+| React | `@stainless-code/react-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.2.3) |
+| Preact | `@stainless-code/preact-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.2.3) |
+| Vue | `@stainless-code/vue-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.2.4) |
+| Svelte | `@stainless-code/svelte-layers` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.2.4) |
+| Solid | `@stainless-code/solid-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.2.3) |
+| Angular | `@stainless-code/angular-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.2.3) |
+| Lit | `@stainless-code/lit-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.2.3) |
+| Alpine | `@stainless-code/alpine-layers` | [0.2.3](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.2.3) |
+| The panel | `@stainless-code/layers-devtools` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.2.4) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.2.4](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.2.4) |

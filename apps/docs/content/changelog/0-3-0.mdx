@@ -1,0 +1,87 @@
+---
+title: Layers 0.3.0
+seo:
+  title: Layers 0.3.0, what changed
+description: "Your editor knows the answer of every dialog. Before, it was unknown. The component names the types, and you write them only once."
+type: changelog
+slug: changelog/0-3-0
+date: 2026-12-30
+changelog:
+  version: 0.3.0
+---
+
+## The types tell the truth
+
+- **The answer has its type.** Until 0.2.6, the answer of `createLayer`, `useLayer` and `injectLayer` was `unknown`, whatever you wrote. From 0.3.0 on, it is what you named. ([#113](https://github.com/stainless-code/layers/pull/113))
+- **The component names the types, once.** `layerOptions` takes the payload and the answer from it, in React, Preact, Solid, Vue, Lit and Angular. ([#113](https://github.com/stainless-code/layers/pull/113))
+- **`onResolved` says that nobody may have answered.** It got `undefined` then, and the type didn’t say so. In Lit, it isn’t called. ([#113](https://github.com/stainless-code/layers/pull/113))
+
+```tsx
+function FilePicker({ call }: LayerComponentProps<Folder, File | undefined>) {
+  // …
+}
+
+const picker = useLayer(layerOptions({ key: ["file"], component: FilePicker }));
+const file = await picker.open(folder);
+//    File | undefined
+if (file) upload(file.name);
+```
+
+Before, this needed a cast: `(await picker.open(folder)) as File`. When somebody closed the dialog, `file.name` failed, and the editor had said nothing.
+
+Only types have changed. While your app runs, everything is as before.
+
+## Look at this before you update
+
+Run your type check after the update, for example `npx tsc --noEmit`. It points at the lines below, and nothing else has to change. Your casts still compile. Take them out one after another, because only without them does your editor show you a missing check.
+
+**`dismiss` and `cancelQueued` ask for an answer,** unless its type allows `undefined`:
+
+| Before | From 0.3.0 on |
+| --- | --- |
+| `confirm.dismiss()` | `confirm.dismiss(false)` |
+| `onClick={toast.dismiss}` | `onClick={() => toast.dismiss()}` |
+
+The second one was a fault: the click event became the answer.
+
+**`open` and `update` check what you pass** when only the component names it. A field that is missing, misspelled or too much is an error, and so is `undefined` for a text.
+
+**`onResolved` of an `AppLayer` may get `undefined`,** for example after `open={false}`. `AppLayer` is the component that `createStackHook()` gives you:
+
+| Before | From 0.3.0 on |
+| --- | --- |
+| `(ok: boolean) => save(ok)` | `(ok) => ok !== undefined && save(ok)` |
+
+**`layerOptions` takes no `rootProps`.** They were never read there. Give them to the outlet:
+
+| Before | From 0.3.0 on |
+| --- | --- |
+| `layerOptions({ rootProps, … })` | `<StackOutlet rootProps={…} />` |
+
+You draw with the `<AppHost />` of `createStackHook()`? There is no `rootProps` to pass, because its own props arrive as `call.root`. Name their type once:
+
+```tsx
+const { AppHost } = createStackHook<{ user: User }>({});
+
+<AppHost user={user} />;
+```
+
+**Types that you wrote by hand** need the same answer, such as `LayerHandle<Props, unknown>` or a wrapper that passes on `onResolved`.
+
+**If your app installs `@stainless-code/layers` itself,** update it together with the package of your framework. Otherwise TypeScript sees two different clients.
+
+## Packages
+
+| For | Package | Version |
+| --- | --- | --- |
+| Core | `@stainless-code/layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers%400.3.0) |
+| React | `@stainless-code/react-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers%400.3.0) |
+| Preact | `@stainless-code/preact-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/preact-layers%400.3.0) |
+| Vue | `@stainless-code/vue-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/vue-layers%400.3.0) |
+| Svelte | `@stainless-code/svelte-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/svelte-layers%400.3.0) |
+| Solid | `@stainless-code/solid-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/solid-layers%400.3.0) |
+| Angular | `@stainless-code/angular-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/angular-layers%400.3.0) |
+| Lit | `@stainless-code/lit-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/lit-layers%400.3.0) |
+| Alpine | `@stainless-code/alpine-layers` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/alpine-layers%400.3.0) |
+| The panel | `@stainless-code/layers-devtools` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/layers-devtools%400.3.0) |
+| The panel in React | `@stainless-code/react-layers-devtools` | [0.3.0](https://github.com/stainless-code/layers/releases/tag/%40stainless-code/react-layers-devtools%400.3.0) |

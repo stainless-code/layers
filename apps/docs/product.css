@@ -1,0 +1,18 @@
+/* The colour of the product. `--sc-mark` is the one of the logo. Text takes a darker or
+   lighter step of it, for 4.5:1. The rest of the theme is the same for every tool. */
+:root {
+  --sc-mark: #0fa389;
+  --blume-accent: #0a6f5e;
+  --blume-accent-foreground: #ffffff;
+  /* The button that goes on, also in the dark: white on it has more than 4.5:1. */
+  --sc-main: linear-gradient(180deg, #0c7f6b, #0a6f5e);
+  --sc-main-edge: #064a3f;
+  /* On the dark screens that both themes have. */
+  --sc-on-screen: #54dcc3;
+}
+
+:root[data-theme="dark"] {
+  --sc-mark: #54dcc3;
+  --blume-accent: #54dcc3;
+  --blume-accent-foreground: #111110;
+}

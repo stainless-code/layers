@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Archive a letter</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("inbox", () => ({
+          letters: 3,
+          async archive() {
+            this.letters -= 1;
+            const undo = await this.$layers.open({
+              stack: "toasts",
+              key: ["toast"],
+              payload: { text: "Letter archived" },
+            });
+            if (undo) this.letters += 1;
+          },
+        }));
+        Alpine.data("toast", () => ({
+          init() {
+            this.start();
+          },
+          destroy() {
+            this.hold();
+          },
+          start() {
+            this.timer = setTimeout(() => this.$layer.call.end(false), 5000);
+          },
+          hold() {
+            clearTimeout(this.timer);
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="inbox">
+    <button @click="archive" :disabled="letters === 0">Archive a letter</button>
+    <p role="status" x-text="`Letters in your inbox: ${letters}.`"></p>
+
+    <div class="toasts" aria-live="polite">
+      <template x-layer-outlet="'toasts'">
+        <div
+          x-data="toast"
+          class="toast"
+          @pointerenter="hold"
+          @pointerleave="start"
+          @focusin="hold"
+          @focusout="start"
+        >
+          <span x-text="$layer.payload.text"></span>
+          <button @click="$layer.call.end(true)">Undo</button>
+        </div>
+      </template>
+    </div>
+  </body>
+</html>

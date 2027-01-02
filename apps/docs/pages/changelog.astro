@@ -1,0 +1,720 @@
+---
+import { getCollection } from "astro:content";
+import data from "blume:data";
+import { contentHref } from "blume/components/content/base-href.ts";
+
+import PageLayout from "../components/blume/PageLayout.astro";
+import { product } from "../product.ts";
+import { toReleases } from "./_changelog/releases.ts";
+import { changelog, share } from "./_signature/index.ts";
+import ReleaseLine from "./_signature/ReleaseLine.astro";
+
+const { config } = data;
+const releases = toReleases(await getCollection("docs"));
+const newest = releases[0]!;
+const nameOf = (framework: string) =>
+  `${product.install.replace("react", framework.toLowerCase())}@latest`;
+const title = "Layers changelog: what is new since your version";
+const description =
+  "Every Layers release, newest first. Pick the version you have to see what is new for you, and what to look at before you update.";
+
+const day = new Intl.DateTimeFormat("en", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+const html = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(/`([^`]+)`/gu, "<code>$1</code>");
+const count = (points: readonly string[]) =>
+  `${points.length} ${points.length === 1 ? "change" : "changes"}`;
+---
+
+<PageLayout
+  analytics={config.analytics}
+  appleIcon={config.appleIcon}
+  banner={config.banner}
+  favicon={config.favicon}
+  fontCssVars={data.fontCssVars}
+  logo={config.logo}
+  navigation={data.navigation}
+  ogImage={share.home.src}
+  ogImageAlt={share.home.alt}
+  ogImageSize={{ width: share.home.width, height: share.home.height }}
+  page={{ description, route: "/changelog", title }}
+  searchEnabled={config.search.enabled}
+  site={{ description: config.description, title: config.title }}
+  siteUrl={config.site}
+  themeMode={config.theme.mode}
+  x={config.x}
+>
+  <div class="changelog" data-changelog data-newest={newest.version}>
+    <header>
+      <h1>What is new <span>since your version.</span></h1>
+      <p class="lead">{changelog.lead} <span class="pick">{changelog.pick}</span></p>
+    </header>
+
+    <div class="side">
+      <div class="panel" data-panel>
+        <label>
+          <span>You have</span>
+          <span class="sc-key">
+            <select data-have>
+              <option value="">pick a version</option>
+              {releases.map(({ version }) => <option>{version}</option>)}
+            </select>
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
+          </span>
+        </label>
+        <p class="screen" data-answer role="status">
+          The newest is {newest.version}.
+        </p>
+        {
+          releases.map(({ urgent, route, version }) => urgent && (
+            <div class="hole" data-urgent={version} hidden>
+              <h2>{urgent.for}? Update now.</h2>
+              <p>{urgent.text} {version} fixes it.</p>
+              <a href={`${contentHref(route)}${urgent.part}`}>What happened</a>
+            </div>
+          ))
+        }
+        <div class="before" data-before hidden>
+          <h2>Before you update</h2>
+          <ul>
+            {
+              releases.filter(({ work }) => work).map(({ before, headline, version, work }) => (
+                <li data-step={version}>
+                  <a href={contentHref(work!)}>{version}</a>{" "}
+                  <Fragment set:html={html(before ?? headline)} />
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="update" data-update hidden>
+          <label>
+            <span>Update for</span>
+            <span class="sc-key">
+              <select data-framework>
+                {product.frameworks.map((name) => <option>{name}</option>)}
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" /></svg>
+            </span>
+          </label>
+          <button class="sc-key copy" data-copy-update type="button">
+            <code>{nameOf(product.frameworks[0])}</code>
+            <span data-state>Copy</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <ol>
+      {
+        releases.map((release, index) => (
+          <li
+            class:list={[release.isSmall && "small"]}
+            data-first={index === 0 ? "" : undefined}
+            data-broken={release.isBroken ? "" : undefined}
+            data-release={release.version}
+            id={`v${release.version}`}
+          >
+            <ReleaseLine
+              isSmall={release.isSmall}
+              version={release.version}
+            />
+            <article>
+              <p class="when">
+                <time datetime={release.date.toISOString().slice(0, 10)}>
+                  {day.format(release.date)}
+                </time>
+                {release.points.length > 0 && <span>{count(release.points)}</span>}
+                <span class="yours" data-yours hidden>You have this one</span>
+              </p>
+              <h2>
+                <a href={contentHref(release.route)}>
+                  <span class="sr-only">{release.version}: </span>
+                  <Fragment set:html={html(release.headline)} />
+                </a>
+              </h2>
+              {!release.isSmall && release.points.length > 0 && (
+                <ul>
+                  {release.points.slice(0, 4).map((point) => <li set:html={html(point)} />)}
+                </ul>
+              )}
+              {release.urgent && (
+                <div class="hole">
+                  <h3>{release.urgent.for}? Update now.</h3>
+                  <p>{release.urgent.text}</p>
+                  <a href={`${contentHref(release.route)}${release.urgent.part}`}>
+                    What happened<span class="sr-only"> in {release.urgent.for}</span>
+                  </a>
+                </div>
+              )}
+              {release.isBroken && (
+                <p class="broken">Published without the built files. Use 0.2.2 or newer.</p>
+              )}
+              {release.work && (
+                <div class="note">
+                  <h3>Before you update</h3>
+                  {release.before && <p set:html={html(release.before)} />}
+                  <a href={contentHref(release.work)}>
+                    What to look at<span class="sr-only"> before {release.version}</span>
+                  </a>
+                </div>
+              )}
+            </article>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</PageLayout>
+
+<style>
+  .changelog {
+    display: grid;
+    grid-template: "title side" auto "list side" 1fr / minmax(0, 1fr) 24rem;
+    column-gap: 4rem;
+    max-width: 85rem;
+    margin-inline: auto;
+    padding: clamp(2.5rem, 6vw, 5rem) var(--gutter) 5rem;
+  }
+
+  header {
+    grid-area: title;
+  }
+
+  /* Beside the plates and in sight, so a choice moves nothing. */
+  .side {
+    grid-area: side;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: clamp(2.75rem, 6.2vw, 5.5rem);
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.92;
+    text-wrap: balance;
+  }
+
+  h1 span {
+    display: block;
+    color: var(--sc-ghost);
+  }
+
+  h2,
+  h3,
+  p,
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+  }
+
+  ul,
+  ol {
+    list-style: none;
+  }
+
+  .lead {
+    max-width: 30rem;
+    margin-top: 1.5rem;
+    color: var(--sc-label-strong);
+    font-size: 1.125rem;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+
+  @media (scripting: none) {
+    .pick {
+      display: none;
+    }
+  }
+
+  .changelog :global(code) {
+    font-family: var(--blume-font-mono);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  /* The question of this page, on steel. */
+  .panel {
+    position: sticky;
+    top: 5rem;
+    display: grid;
+    max-height: calc(100svh - 6rem);
+    overflow-y: auto;
+    gap: 0.875rem;
+    padding: 1.125rem;
+    border-radius: 1.25rem;
+    background: var(--sc-steel);
+    box-shadow: var(--sc-steel-shadow);
+  }
+
+  .panel [hidden] {
+    display: none;
+  }
+
+  /* It only answers with a script. */
+  @media (scripting: none) {
+    .panel {
+      display: none;
+    }
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-inline-start: 0.25rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  label .sc-key {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  label .sc-key:has(:focus-visible) {
+    outline: 2px solid var(--sc-ink);
+    outline-offset: 3px;
+  }
+
+  select {
+    appearance: none;
+    min-height: 2.75rem;
+    padding: 0 2.5rem 0 1rem;
+    border: 0;
+    border-radius: inherit;
+    outline: 0;
+    background: none;
+    color: var(--sc-ink);
+    font: 650 0.9375rem var(--blume-font-mono);
+    cursor: pointer;
+  }
+
+  option {
+    background: var(--sc-plate);
+  }
+
+  label svg {
+    position: absolute;
+    inset-inline-end: 0.875rem;
+    width: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    pointer-events: none;
+  }
+
+  .screen {
+    padding: 0.875rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--sc-screen);
+    box-shadow: var(--sc-screen-shadow);
+    color: var(--sc-on-screen);
+    font: 500 0.875rem / 1.5 var(--blume-font-mono);
+  }
+
+  .before {
+    padding: 0.875rem 1rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--sc-plate);
+    box-shadow: var(--sc-plate-shadow);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+
+  .before h2 {
+    margin-bottom: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .before li + li {
+    margin-top: 0.625rem;
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--sc-rule);
+  }
+
+  .update {
+    display: grid;
+    gap: 0.625rem;
+  }
+
+  .update label {
+    font-size: 0.9375rem;
+  }
+
+  .broken {
+    margin-top: 0.875rem;
+    color: var(--sc-label-strong);
+    font-weight: 600;
+  }
+
+  .copy {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    text-align: start;
+  }
+
+  .copy code {
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .copy span {
+    flex: none;
+    min-width: 2.75rem;
+    color: var(--sc-key-label);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-align: end;
+  }
+
+  ol {
+    --gap: 2.25rem;
+    grid-area: list;
+    margin-top: clamp(2.5rem, 5vw, 3.5rem);
+  }
+
+  ol > li {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 2.5rem;
+    padding-block: var(--gap);
+    scroll-margin-top: 5rem;
+  }
+
+  article {
+    max-width: 46rem;
+  }
+
+  .when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--sc-label);
+    font: 0.8125rem / 1.5 var(--blume-font-mono);
+  }
+
+  .yours {
+    color: var(--blume-accent);
+    font-weight: 700;
+  }
+
+  .yours[hidden] {
+    display: none;
+  }
+
+  article h2 {
+    margin-top: 0.25rem;
+    font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  .small article h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+
+  article h2 a {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.18em;
+    transition: text-decoration-color 150ms ease;
+  }
+
+  article h2 a:hover {
+    text-decoration-color: var(--sc-mark);
+  }
+
+  article ul {
+    margin-top: 0.875rem;
+    color: var(--sc-label-strong);
+    line-height: 1.55;
+  }
+
+  article ul li {
+    position: relative;
+    padding-inline-start: 1.25rem;
+    text-wrap: pretty;
+  }
+
+  article ul li + li {
+    margin-top: 0.375rem;
+  }
+
+  article ul li::before {
+    content: "";
+    position: absolute;
+    top: 0.625em;
+    inset-inline-start: 0;
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 50%;
+    background: var(--sc-ghost);
+  }
+
+  .note {
+    margin-top: 1.125rem;
+    padding: 0.875rem 1.125rem 1rem;
+    border-radius: 0.875rem;
+    background: var(--sc-plate);
+    box-shadow: var(--sc-plate-shadow);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .note h3 {
+    margin-bottom: 0.125rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .note p + a,
+  .hole a {
+    display: inline-block;
+    margin-top: 0.375rem;
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--sc-ghost);
+    text-underline-offset: 0.3em;
+  }
+
+  /* What some should fix at once, here and in the panel. */
+  .hole {
+    padding: 0.875rem 1.125rem 1rem;
+    border-radius: 0.875rem;
+    background: #8a4b00;
+    color: #ffffff;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  .hole h2,
+  .hole h3 {
+    margin: 0 0 0.125rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: inherit;
+  }
+
+  .hole a {
+    text-decoration-color: currentcolor;
+  }
+
+  article .hole {
+    margin-top: 1.125rem;
+  }
+
+  .before a {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--sc-ghost);
+    text-underline-offset: 0.25em;
+  }
+
+  /* Too tall to stay in sight as a whole: it scrolls along. */
+  @media (max-height: 48rem) {
+    .panel {
+      position: static;
+      max-height: none;
+    }
+  }
+
+  @media (max-width: 63.99rem) {
+    .changelog {
+      grid-template: "title" auto "side" auto "list" auto / minmax(0, 1fr);
+    }
+
+    .side {
+      margin-top: 2rem;
+    }
+
+    .panel {
+      position: static;
+      max-height: none;
+      max-width: 32rem;
+    }
+  }
+
+  @media (max-width: 47rem) {
+    ol {
+      --gap: 1.5rem;
+    }
+
+    ol > li {
+      grid-template-columns: 6.25rem minmax(0, 1fr);
+      gap: 1rem;
+    }
+
+    .copy code {
+      font-size: 0.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    article h2 a {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { VIEW_STORAGE_KEY } from "blume/components/content/view-switcher.ts";
+
+  const KEY = "layers-changelog-version";
+  const read = () => {
+    try {
+      return localStorage.getItem(KEY) ?? "";
+    } catch {
+      return "";
+    }
+  };
+  const write = (version: string) => {
+    try {
+      if (version) {
+        localStorage.setItem(KEY, version);
+      } else {
+        localStorage.removeItem(KEY);
+      }
+    } catch {
+      // The page works without it.
+    }
+  };
+
+  const start = () => {
+    const page = document.querySelector<HTMLElement>("[data-changelog]");
+    if (!page || page.dataset.ready) {
+      return;
+    }
+    page.dataset.ready = "";
+    const find = <T extends HTMLElement>(name: string) =>
+      page.querySelector<T>(`[data-${name}]`)!;
+    const [have, answer, before, update] = [
+      find<HTMLSelectElement>("have"),
+      find("answer"),
+      find("before"),
+      find("update"),
+    ];
+    const releases = [
+      ...page.querySelectorAll<HTMLElement>("[data-release]"),
+    ];
+    const urgent = [...page.querySelectorAll<HTMLElement>("[data-urgent]")];
+    const copy = find<HTMLButtonElement>("copy-update");
+    const command = copy.querySelector("code")!;
+    const framework = find<HTMLSelectElement>("framework");
+    const newest = page.dataset.newest!;
+
+    const show = () => {
+      const yours = releases.findIndex(
+        ({ dataset }) => dataset.release === have.value,
+      );
+      const chosen = yours !== -1;
+      const isNew = (version?: string) =>
+        chosen &&
+        releases.findIndex(({ dataset }) => dataset.release === version) <
+          yours;
+      page.toggleAttribute("data-chosen", chosen);
+      for (const [index, release] of releases.entries()) {
+        release.toggleAttribute("data-new", chosen && index < yours);
+        release.toggleAttribute("data-first", !chosen && index === 0);
+        // One after the other, from yours to the newest, in a second at the most.
+        const wait = Math.min(60, 1000 / Math.max(yours, 1));
+        release.style.setProperty(
+          "--turn",
+          `${Math.round(Math.max(yours - 1 - index, 0) * wait)}ms`,
+        );
+        release.querySelector<HTMLElement>("[data-yours]")!.hidden =
+          index !== yours;
+      }
+      const steps = [
+        ...before.querySelectorAll<HTMLElement>("[data-step]"),
+      ].filter((step) => {
+        step.hidden = !isNew(step.dataset.step);
+        return !step.hidden;
+      });
+      before.hidden = steps.length === 0;
+      for (const note of urgent) note.hidden = !isNew(note.dataset.urgent);
+      update.hidden = !chosen || yours === 0;
+      answer.textContent = !chosen
+        ? `The newest is ${newest}.`
+        : yours === 0
+          ? "You have the newest one."
+          : [
+              releases[yours]!.hasAttribute("data-broken")
+                ? "This one can’t be used: it has no built files."
+                : "",
+              `${yours} ${yours === 1 ? "release" : "releases"} since then.`,
+              steps.length === 0
+                ? "Nothing to look at first."
+                : `${steps.length} ${steps.length === 1 ? "thing" : "things"} to look at first.`,
+            ]
+              .filter(Boolean)
+              .join(" ");
+    };
+
+    have.value = read();
+    if (have.selectedIndex === -1) {
+      have.value = "";
+    }
+    have.addEventListener("change", () => {
+      write(have.value);
+      show();
+    });
+    const first = command.textContent!;
+    const choose = () => {
+      command.textContent = first.replace(
+        "react",
+        framework.value.toLowerCase(),
+      );
+    };
+    try {
+      // The choice of the docs.
+      const known = localStorage.getItem(VIEW_STORAGE_KEY);
+      if ([...framework.options].some(({ value }) => value === known))
+        framework.value = known!;
+    } catch {
+      // Then it is React.
+    }
+    framework.addEventListener("change", choose);
+    choose();
+    copy.addEventListener("click", async () => {
+      const state = copy.querySelector("[data-state]")!;
+      try {
+        await navigator.clipboard.writeText(
+          command.textContent!,
+        );
+        state.textContent = "Copied";
+      } catch {
+        state.textContent = "Select it";
+      }
+      setTimeout(() => {
+        state.textContent = "Copy";
+      }, 1600);
+    });
+    show();
+  };
+
+  document.addEventListener("astro:page-load", start);
+  start();
+</script>

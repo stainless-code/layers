@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Write a letter</title>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@stainless-code/alpine-layers/cdn/+esm"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"
+    ></script>
+    <script>
+      document.addEventListener("alpine:init", () => {
+        Alpine.data("letter", () => ({
+          saved: "Dear Ada,",
+          text: "Dear Ada,",
+          isWriting: true,
+          async goToInbox() {
+            if (this.text !== this.saved) {
+              const answer = await this.$layers.open({ key: ["leave"] });
+              if (answer === "stay") return;
+              if (answer === "save") this.saved = this.text;
+              else this.text = this.saved;
+            }
+            this.isWriting = false;
+          },
+        }));
+        Alpine.data("modal", () => ({
+          init() {
+            this.$el.showModal();
+          },
+          destroy() {
+            this.$el.close();
+          },
+        }));
+      });
+    </script>
+  </head>
+  <body x-data="letter">
+    <template x-if="isWriting">
+      <div>
+        <label>Your letter <input x-model="text" /></label>
+        <button @click="goToInbox">Inbox</button>
+      </div>
+    </template>
+    <template x-if="!isWriting">
+      <div>
+        <p role="status" x-text="'In your inbox: ' + saved"></p>
+        <button @click="isWriting = true">Write</button>
+      </div>
+    </template>
+
+    <template x-layer-outlet="'default'">
+      <dialog
+        x-data="modal"
+        aria-label="Save your changes?"
+        @cancel.prevent="$layer.call.end('stay')"
+      >
+        <h2>Save your changes?</h2>
+        <button @click="$layer.call.end('stay')">Stay here</button>
+        <button @click="$layer.call.end('discard')">Don’t save</button>
+        <button @click="$layer.call.end('save')">Save</button>
+      </dialog>
+    </template>
+  </body>
+</html>
