@@ -44,7 +44,7 @@ export const product = {
   name: "Layers",
   mark: "layers",
   description:
-    "Open a dialog, drawer or toast from any line of your code and await the answer. For React, Vue, Svelte, Solid, Angular and more. Free, MIT.",
+    "Open a dialog, drawer or toast from any line of your code and await the answer. For React, Vue, Svelte, Solid, Angular and more. Headless, free, MIT.",
   package: "@stainless-code/layers",
   install: "npm i @stainless-code/react-layers",
   repo: "layers",

@@ -90,7 +90,7 @@ const codeThemes = {
 
     <section>
       <h2>It holds them, you draw them</h2>
-      <ul class="plates">
+      <ul class="plates pairs">
         {
           truths.map(({ title: truth, text, href, link }) => (
             <li class="sc-plate">
@@ -335,7 +335,8 @@ const codeThemes = {
   }
 
 
-  .two {
+  .two,
+  .pairs {
     grid-template-columns: 1fr 1fr;
   }
 

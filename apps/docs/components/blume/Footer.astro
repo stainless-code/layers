@@ -88,3 +88,10 @@ const groups = [
     }
   }
 </style>
+
+<script>
+  // The footer is on every page, so the install tabs of each page are followed.
+  import { followTabs } from "../../pages/_home/managers.ts";
+
+  followTabs();
+</script>

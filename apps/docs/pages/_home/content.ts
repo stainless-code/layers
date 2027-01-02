@@ -13,8 +13,8 @@ export const ways = {
 /** What Layers holds, and what it leaves to you. */
 export const truths = [
   {
-    title: "It doesn’t know what a thing looks like",
-    text: "It keeps what you gave it, and which line waits. Change the look while it’s open, and your code doesn’t notice.",
+    title: "Your design, your components",
+    text: "Layers is headless and brings no styles. Draw with Base UI, React Aria, Radix, UI SDK or your own components. Change the look while it’s open, and your code doesn’t notice.",
     href: "/cases#faces",
     link: "Change it yourself",
   },
@@ -31,20 +31,8 @@ export const truths = [
     link: "Stop an export",
   },
   {
-    title: "It has no clock",
-    text: "A toast that goes by itself brings its own timer. So you decide when it stands still.",
-    href: "/examples/toast",
-    link: "Build a toast",
-  },
-  {
-    title: "A reload clears everything",
-    text: "What is open lives in memory. If a dialog has to come back, keep that in your own state, and open it from there.",
-    href: "/guides/open-from-state",
-    link: "Open from state",
-  },
-  {
     title: "See it at work",
-    text: "One question with five looks, an export that goes on when you leave the page, and a delete with a way back.",
+    text: "One question with five looks, an export that goes on when you switch to another tab of the app, and a delete with a way back.",
     href: "/cases",
     link: "Open the three cases",
   },

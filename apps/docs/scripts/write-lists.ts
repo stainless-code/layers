@@ -49,7 +49,7 @@ write("index", [
   "",
   ways.withLayers.text,
   "",
-  "## What it doesn’t know",
+  "## It holds them, you draw them",
   "",
   ...truths.map(
     ({ title, text, href, link }) =>
