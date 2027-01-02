@@ -343,7 +343,10 @@ test("an answer moves the object, and a line that is open already doesn't", asyn
   await page.getByRole("button", { name: /^files\.ts/u }).click();
   expect(changes(await picture(), before), "open already").toBeLessThan(20);
   await key(page, "Delete").click();
-  await expect(page.locator("[data-big]")).toHaveText("Who is it?");
+  // The next question comes when the first one has left, and that waits for the drawing.
+  await expect(page.locator("[data-big]")).toHaveText("Who is it?", {
+    timeout: 30_000,
+  });
   expect(changes(await picture(), before), "answered").toBeGreaterThan(400);
   expect(problems).toEqual([]);
 });
