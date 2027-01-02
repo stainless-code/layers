@@ -88,6 +88,7 @@ for (const { library, left } of [
   { library: "base-ui", left: 0 },
   { library: "radix", left: 0 },
   { library: "react-aria", left: 1 },
+  { library: "ui-sdk", left: 0 },
 ]) {
   for (const hasListener of [false, true]) {
     test(`Escape held down in ${library}, listener: ${hasListener}`, async ({

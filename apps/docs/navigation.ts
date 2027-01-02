@@ -53,6 +53,7 @@ export const sidebar = [
       "/ui/base-ui",
       "/ui/react-aria",
       "/ui/radix",
+      "/ui/ui-sdk",
     ],
   },
   {

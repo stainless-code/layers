@@ -160,7 +160,7 @@ button.addEventListener("click", async () => {
 
 - [Layers without a framework](https://stainless-code.com/layers/frameworks/your-own): what an outlet needs, and a whole example
 - [Examples](https://stainless-code.com/layers/examples): a form, a drawer, a toast, progress, several steps, unsaved changes
-- [Your UI library](https://stainless-code.com/layers/ui): the `<dialog>` element, Base UI, React Aria, Radix
+- [Your UI library](https://stainless-code.com/layers/ui): the `<dialog>` element, Base UI, React Aria, Radix, UI SDK
 - [All options](https://stainless-code.com/layers/reference/options) and [everything a component receives](https://stainless-code.com/layers/reference/call)
 - [Questions and problems](https://stainless-code.com/layers/help)
 - [Changelog](https://stainless-code.com/layers/changelog)

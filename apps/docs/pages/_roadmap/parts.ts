@@ -42,7 +42,7 @@ export const parts: Part[] = [
     name: "Your look",
     state: "today",
     question: "Can I keep my UI library?",
-    text: "Base UI, React Aria, Radix and shadcn/ui, the dialog element of the browser, or your own markup.",
+    text: "Base UI, React Aria, Radix and shadcn/ui, UI SDK, the dialog element of the browser, or your own markup.",
     page: "/ui",
   },
   {

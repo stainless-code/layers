@@ -65,7 +65,7 @@ export const choices = [
   },
   {
     title: "Your UI library",
-    text: "The dialog element of the browser, Base UI, React Aria, Radix or your own markup.",
+    text: "The dialog element of the browser, Base UI, React Aria, Radix, UI SDK or your own markup.",
     href: "/ui",
     link: "See how they meet",
   },
