@@ -505,6 +505,31 @@ const box = [
     }
   }
 
+  /* On a phone, the lines explain the most, so they come before the object. The keys that
+     answer stay below it. */
+  @media (max-width: 47rem) {
+    .desk {
+      display: contents;
+    }
+
+    .desk > * {
+      order: 1;
+    }
+
+    .desk > .lines {
+      order: 0;
+    }
+
+    .sky {
+      order: 1;
+    }
+
+    .start,
+    .maker {
+      order: 2;
+    }
+  }
+
   @media (max-width: 27rem) {
     .facts ul {
       gap: 0.5rem;

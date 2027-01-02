@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import sharp from "sharp";
 
 import { ASPECT, HOME, project } from "../pages/_signature/loft/layout";
 import { product } from "../product";
@@ -323,26 +324,27 @@ test("an answer moves the object, and a line that is open already doesn't", asyn
   const canvas = page.locator("[data-stage] canvas");
   const picture = async () => {
     await atRest(page);
-    // Away from the header, always at the same place.
-    await page.evaluate(() => scrollTo({ top: 260, behavior: "instant" }));
-    return canvas.screenshot();
+    await canvas.evaluate((one) =>
+      one.scrollIntoView({ behavior: "instant", block: "center" }),
+    );
+    return sharp(await canvas.screenshot())
+      .greyscale()
+      .raw()
+      .toBuffer();
   };
+  /** How many points are clearly another shade. The last shadow fades by one or two. */
+  const changes = (one: Buffer, other: Buffer): number =>
+    one.filter((shade, index) => Math.abs(shade - other[index]!) > 24).length;
   // The upload would change the picture all the time.
   await key(page, "Stop upload").click();
   await expect(stateOf(page, "upload.ts")).toHaveText("run");
   await expect(stateOf(page, "save.ts")).toHaveText("run", { timeout: 30_000 });
-  // The last shadow may still fade by a shade or two.
-  let before = await picture();
-  await expect(async () => {
-    const earlier = before;
-    before = await picture();
-    expect(before.equals(earlier), "at rest").toBe(true);
-  }).toPass({ timeout: 30_000 });
+  const before = await picture();
   await page.getByRole("button", { name: /^files\.ts/u }).click();
-  expect((await picture()).equals(before), "open already").toBe(true);
+  expect(changes(await picture(), before), "open already").toBeLessThan(20);
   await key(page, "Delete").click();
   await expect(page.locator("[data-big]")).toHaveText("Who is it?");
-  expect((await picture()).equals(before), "answered").toBe(false);
+  expect(changes(await picture(), before), "answered").toBeGreaterThan(400);
   expect(problems).toEqual([]);
 });
 
@@ -385,6 +387,13 @@ test("a key that is pressed before the script arrives still counts", async ({
   await expect(stateOf(page, "files.ts")).toHaveText("waits");
   release();
   await expect(stateOf(page, "files.ts")).toHaveText("= false");
+});
+
+test("on a phone, the four lines are on the first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(noGraphics);
+  await page.goto(home);
+  await expect(page.locator(".lines")).toBeInViewport({ ratio: 1 });
 });
 
 test("the focus goes down the page on a phone", async ({ page }) => {
